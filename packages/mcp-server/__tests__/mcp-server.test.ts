@@ -1,0 +1,799 @@
+import { spawn } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import Ajv2020 from "ajv/dist/2020.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { afterEach, describe, expect, it } from "vitest";
+import type { UniversalDiagramSceneGraph } from "@udsg/schema";
+import {
+  createUdsgMcpServer,
+  MCP_SERVER_NAME,
+  MCP_SERVER_VERSION,
+} from "@udsg/mcp-server";
+
+const REPO_ROOT = resolve(import.meta.dirname, "../../..");
+const MCP_DIST_ENTRY = resolve(REPO_ROOT, "packages/mcp-server/dist/index.js");
+const EXAMPLES_DIR = resolve(REPO_ROOT, "examples");
+const OPENCODE_CONFIG_PATH = resolve(REPO_ROOT, "opencode.json");
+const CLAUDE_PLUGIN_MANIFEST_PATH = resolve(
+  REPO_ROOT,
+  ".claude-plugin/plugin.json"
+);
+const README_PATH = resolve(REPO_ROOT, "README.md");
+
+const createdTempDirs: string[] = [];
+
+function createTempWorkspace(): string {
+  const baseRoot = existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir();
+  mkdirSync(baseRoot, { recursive: true });
+  const dir = mkdtempSync(join(baseRoot, "udsg-mcp-test-"));
+  createdTempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (createdTempDirs.length > 0) {
+    const dir = createdTempDirs.pop()!;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function readPngHeaderDimensions(pngBytes: Uint8Array): {
+  width: number;
+  height: number;
+} {
+  expect(Array.from(pngBytes.slice(0, 8))).toEqual([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+  ]);
+  const view = new DataView(
+    pngBytes.buffer,
+    pngBytes.byteOffset,
+    pngBytes.byteLength
+  );
+  return {
+    width: view.getUint32(16, false),
+    height: view.getUint32(20, false),
+  };
+}
+
+function extractTextAndImageFromResult(result: CallToolResult): {
+  metadata: Record<string, unknown>;
+  pngBytes: Buffer;
+} {
+  expect(result.isError).toBeFalsy();
+
+  const textBlock = result.content.find((block) => block.type === "text");
+  expect(textBlock).toBeDefined();
+  if (!textBlock || textBlock.type !== "text") {
+    throw new Error("Expected text content block in MCP CallToolResult");
+  }
+
+  const imageBlock = result.content.find((block) => block.type === "image");
+  expect(imageBlock).toBeDefined();
+  if (!imageBlock || imageBlock.type !== "image") {
+    throw new Error("Expected image content block in MCP CallToolResult");
+  }
+  expect(imageBlock.mimeType).toBe("image/png");
+
+  const metadata = JSON.parse(textBlock.text) as Record<string, unknown>;
+  if (result.structuredContent) {
+    expect(result.structuredContent).toEqual(metadata);
+  }
+
+  const pngBytes = Buffer.from(imageBlock.data, "base64");
+  return { metadata, pngBytes };
+}
+
+describe("UDSG MCP Server & Harness Integration (@udsg/mcp-server)", () => {
+  it("builds dist/index.js with #!/usr/bin/env node shebang and executable permissions", () => {
+    expect(existsSync(MCP_DIST_ENTRY)).toBe(true);
+    const source = readFileSync(MCP_DIST_ENTRY, "utf8");
+    expect(source.split(/\r?\n/, 1)[0]).toBe("#!/usr/bin/env node");
+
+    const stats = statSync(MCP_DIST_ENTRY);
+    expect(stats.mode & 0o111).not.toBe(0);
+  });
+
+  it("executes inspect_tokens -> create_diagram -> patch_diagram -> switch_theme roundtrip over InMemoryTransport", async () => {
+    const workspace = createTempWorkspace();
+    const server = createUdsgMcpServer({ cwd: workspace });
+    const client = new Client({
+      name: "udsg-test-client",
+      version: "1.0.0",
+    });
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      expect(client.getServerVersion()).toEqual({
+        name: MCP_SERVER_NAME,
+        version: MCP_SERVER_VERSION,
+      });
+
+      const listed = await client.listTools();
+      const toolNames = listed.tools.map((t) => t.name).sort();
+      expect(toolNames).toEqual([
+        "create_diagram",
+        "inspect_tokens",
+        "patch_diagram",
+        "switch_theme",
+      ]);
+      for (const tool of listed.tools) {
+        expect(tool.inputSchema.type).toBe("object");
+      }
+
+      // 1. inspect_tokens (default + explicit theme)
+      const inspectDefault = (await client.callTool({
+        name: "inspect_tokens",
+        arguments: {},
+      })) as CallToolResult;
+      expect(inspectDefault.isError).toBeFalsy();
+      const inspectText = inspectDefault.content.find((b) => b.type === "text");
+      expect(inspectText?.type).toBe("text");
+      const tokenCatalog = JSON.parse(
+        inspectText?.type === "text" ? inspectText.text : "{}"
+      ) as {
+        themeId: string;
+        availableThemes: string[];
+        semanticRoles: Record<string, unknown>;
+        resolvedSemanticRoles: Record<string, { fill: string }>;
+        primitives: Record<string, unknown>;
+      };
+      expect(tokenCatalog.themeId).toBe("blueprint-light");
+      expect(tokenCatalog.availableThemes).toEqual([
+        "blueprint-light",
+        "blueprint-dark",
+        "monochrome-print",
+        "sketch-whiteboard",
+      ]);
+      expect(tokenCatalog.semanticRoles["entity.primary"]).toBeDefined();
+      expect(tokenCatalog.resolvedSemanticRoles["entity.primary"]?.fill).toBe(
+        "#FFFFFF"
+      );
+      expect(tokenCatalog.primitives["color"]).toBeDefined();
+
+      // 2. create_diagram (golden sequence macro parity + PNG base64 inspection)
+      const goldenMacro = JSON.parse(
+        readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.macro.json"), "utf8")
+      ) as Record<string, unknown>;
+
+      const createResult = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          input: goldenMacro,
+          outputPath: "docs/auth-flow",
+        },
+      })) as CallToolResult;
+
+      const created = extractTextAndImageFromResult(createResult);
+      const udsgPath = join(workspace, "docs/auth-flow.udsg.json");
+      const svgPath = join(workspace, "docs/auth-flow.svg");
+      const pngPath = join(workspace, "docs/auth-flow.png");
+
+      expect(created.metadata.operation).toBe("create_diagram");
+      expect(created.metadata.inputKind).toBe("macro");
+      expect(created.metadata.macro).toBe("sequence");
+      expect(created.metadata.themeId).toBe("blueprint-light");
+      expect(created.metadata.udsgPath).toBe(udsgPath);
+      expect(created.metadata.svgPath).toBe(svgPath);
+      expect(created.metadata.pngPath).toBe(pngPath);
+
+      expect(readFileSync(udsgPath, "utf8")).toBe(
+        readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.udsg.json"), "utf8")
+      );
+      expect(readFileSync(svgPath, "utf8")).toBe(
+        readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.svg"), "utf8")
+      );
+      const diskCreatePng = readFileSync(pngPath);
+      expect(diskCreatePng.equals(created.pngBytes)).toBe(true);
+      expect(
+        diskCreatePng.equals(
+          readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.png"))
+        )
+      ).toBe(true);
+
+      const canvasBounds = created.metadata.canvasBounds as {
+        width: number;
+        height: number;
+      };
+      const createPngDims = readPngHeaderDimensions(created.pngBytes);
+      expect(createPngDims.width).toBe(Math.round(canvasBounds.width * 2));
+      expect(createPngDims.height).toBe(Math.round(canvasBounds.height * 2));
+
+      // 3. patch_diagram (surgical RFC 6902 highlight + label update, plus atomic rollback test)
+      const patchResult = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath: "docs/auth-flow.udsg.json",
+          patch: [
+            {
+              op: "add",
+              path: "/entities/regions/reg_part_api/tokenOverrides",
+              value: {
+                fill: "{primitives.color.rose.50}",
+                stroke: "{primitives.color.rose.500}",
+              },
+            },
+            {
+              op: "replace",
+              path: "/entities/glyphs/glyph_part_api/content/text",
+              value: "API Gateway (MFA)",
+            },
+          ],
+        },
+      })) as CallToolResult;
+
+      const patched = extractTextAndImageFromResult(patchResult);
+      expect(patched.metadata.operation).toBe("patch_diagram");
+      expect(patched.metadata.appliedOperations).toBe(2);
+
+      const patchedSvg = readFileSync(svgPath, "utf8");
+      expect(patchedSvg).toContain("API Gateway (MFA)");
+      expect(patchedSvg).toContain("#FFF1F2");
+      const diskPatchedPng = readFileSync(pngPath);
+      expect(diskPatchedPng.equals(patched.pngBytes)).toBe(true);
+      expect(diskPatchedPng.equals(diskCreatePng)).toBe(false);
+      readPngHeaderDimensions(patched.pngBytes);
+
+      // Broken patch must return isError: true without corrupting files on disk
+      const snapshotUdsgBeforeBadPatch = readFileSync(udsgPath, "utf8");
+      const brokenPatchResult = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath,
+          patch: [
+            {
+              op: "replace",
+              path: "/entities/regions/reg_part_api/fieldId",
+              value: "field_nonexistent",
+            },
+          ],
+        },
+      })) as CallToolResult;
+      expect(brokenPatchResult.isError).toBe(true);
+      expect(readFileSync(udsgPath, "utf8")).toBe(snapshotUdsgBeforeBadPatch);
+
+      // 4. switch_theme (persistTheme default true, then persistTheme: false)
+      const darkResult = (await client.callTool({
+        name: "switch_theme",
+        arguments: {
+          udsgPath,
+          themeId: "blueprint-dark",
+        },
+      })) as CallToolResult;
+
+      const switchedDark = extractTextAndImageFromResult(darkResult);
+      expect(switchedDark.metadata.operation).toBe("switch_theme");
+      expect(switchedDark.metadata.previousThemeId).toBe("blueprint-light");
+      expect(switchedDark.metadata.themeId).toBe("blueprint-dark");
+      expect(switchedDark.metadata.persistedTheme).toBe(true);
+
+      const darkGraphOnDisk = JSON.parse(
+        readFileSync(udsgPath, "utf8")
+      ) as UniversalDiagramSceneGraph;
+      expect(darkGraphOnDisk.themeId).toBe("blueprint-dark");
+      expect(
+        darkGraphOnDisk.entities.regions["reg_part_api"]?.tokenOverrides
+      ).toEqual({
+        fill: "{primitives.color.rose.50}",
+        stroke: "{primitives.color.rose.500}",
+      });
+
+      const darkSvg = readFileSync(svgPath, "utf8");
+      expect(darkSvg).toContain("#0F172A");
+      const diskDarkPng = readFileSync(pngPath);
+      expect(diskDarkPng.equals(switchedDark.pngBytes)).toBe(true);
+      expect(diskDarkPng.equals(diskPatchedPng)).toBe(false);
+      readPngHeaderDimensions(switchedDark.pngBytes);
+
+      // Non-persisting theme preview (persistTheme: false) leaves .udsg.json themeId unchanged
+      const monoPreviewResult = (await client.callTool({
+        name: "switch_theme",
+        arguments: {
+          udsgPath,
+          themeId: "monochrome-print",
+          persistTheme: false,
+        },
+      })) as CallToolResult;
+      const monoPreview = extractTextAndImageFromResult(monoPreviewResult);
+      expect(monoPreview.metadata.themeId).toBe("monochrome-print");
+      expect(monoPreview.metadata.persistedTheme).toBe(false);
+      expect(
+        (JSON.parse(readFileSync(udsgPath, "utf8")) as UniversalDiagramSceneGraph)
+          .themeId
+      ).toBe("blueprint-dark");
+      expect(readFileSync(pngPath).equals(monoPreview.pngBytes)).toBe(true);
+
+      // 5. Raw atomic UniversalDiagramSceneGraph (BooleanGeometry Venn) with formats: ["svg"] & scale: 1
+      const atomicVennGraph: UniversalDiagramSceneGraph = {
+        version: "1.0.0",
+        rootFieldId: "field_root",
+        themeId: "blueprint-light",
+        entities: {
+          fields: {
+            field_root: {
+              id: "field_root",
+              kind: "field",
+              zIndex: 0,
+              semanticRole: "canvas.root",
+              parentRegionId: null,
+              mode: "cartesian",
+              collisionPolicy: "permeable",
+            },
+          },
+          regions: {
+            reg_a: {
+              id: "reg_a",
+              kind: "region",
+              zIndex: 1,
+              semanticRole: "zone.overlap.venn_a",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: {
+                mode: "parametric",
+                shape: "ellipse",
+                width: 160,
+                height: 160,
+              },
+            },
+            reg_b: {
+              id: "reg_b",
+              kind: "region",
+              zIndex: 1,
+              semanticRole: "zone.overlap.venn_b",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: {
+                mode: "parametric",
+                shape: "ellipse",
+                width: 160,
+                height: 160,
+              },
+            },
+            reg_ab: {
+              id: "reg_ab",
+              kind: "region",
+              zIndex: 2,
+              semanticRole: "zone.overlap.intersection",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: {
+                mode: "derived",
+                sourceOperatorId: "bool_ab",
+              },
+            },
+          },
+          paths: {},
+          glyphs: {
+            glyph_ab: {
+              id: "glyph_ab",
+              kind: "glyph",
+              zIndex: 3,
+              semanticRole: "glyph.label.node",
+              fieldId: "field_root",
+              content: {
+                contentType: "text",
+                text: "Shared Core",
+                align: "center",
+              },
+            },
+          },
+        },
+        operators: {
+          booleans: [
+            {
+              id: "bool_ab",
+              operation: "intersect",
+              operandRegionIds: ["reg_a", "reg_b"],
+              outputRegionId: "reg_ab",
+            },
+          ],
+          constraints: [
+            {
+              id: "cst_offset_b",
+              type: "offset",
+              entityId: "reg_b",
+              referenceEntityId: "reg_a",
+              delta: { dx: 100, dy: 0 },
+            },
+            {
+              id: "cst_anchor_ab",
+              type: "anchor",
+              entityId: "glyph_ab",
+              targetId: "reg_ab",
+              position: "center",
+            },
+          ],
+        },
+      };
+
+      const vennRes = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          input: atomicVennGraph as unknown as Record<string, unknown>,
+          outputPath: "docs/venn.svg",
+          formats: ["svg"],
+          scale: 1,
+        },
+      })) as CallToolResult;
+      const vennExtracted = extractTextAndImageFromResult(vennRes);
+      expect(vennExtracted.metadata.inputKind).toBe("scene_graph");
+      expect(vennExtracted.metadata.pngPath).toBeNull();
+      expect(existsSync(join(workspace, "docs/venn.udsg.json"))).toBe(true);
+      expect(existsSync(join(workspace, "docs/venn.svg"))).toBe(true);
+      expect(existsSync(join(workspace, "docs/venn.png"))).toBe(false);
+      readPngHeaderDimensions(vennExtracted.pngBytes);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("connects via spawned StdioClientTransport child process and preserves pure JSON-RPC stdout hygiene", async () => {
+    const workspace = createTempWorkspace();
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [MCP_DIST_ENTRY],
+      cwd: workspace,
+      stderr: "pipe",
+    });
+
+    let stderrOutput = "";
+    transport.stderr?.on("data", (chunk: Buffer | string) => {
+      stderrOutput += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+    });
+
+    const client = new Client({
+      name: "udsg-stdio-test-client",
+      version: "1.0.0",
+    });
+
+    await client.connect(transport);
+
+    try {
+      // 1. inspect_tokens over child-process stdio
+      const inspectRes = (await client.callTool({
+        name: "inspect_tokens",
+        arguments: { themeId: "sketch-whiteboard" },
+      })) as CallToolResult;
+      expect(inspectRes.isError).toBeFalsy();
+
+      // 2. create_diagram with topological flowchart + intentional unknown semanticRole & token ref
+      //    to trigger DesignTokenResolver console.warn diagnostics during live stdio execution!
+      const createRes = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          outputPath: "arch/service-map",
+          themeId: "blueprint-light",
+          input: {
+            macro: "flowchart",
+            direction: "LR",
+            groups: [
+              {
+                id: "core",
+                label: "Core Tier",
+                nodeIds: ["gateway", "cache", "db"],
+              },
+            ],
+            nodes: [
+              {
+                id: "gateway",
+                label: "Edge Gateway",
+                icon: "globe",
+                semanticRole: "entity.accent",
+              },
+              {
+                id: "cache",
+                label: "Redis Cache",
+                icon: "zap",
+                semanticRole: "entity.custom_unregistered_role",
+                tokenOverrides: {
+                  fill: "{primitives.color.unknown_token_probe}",
+                },
+              },
+              {
+                id: "db",
+                label: "Primary Postgres",
+                shape: "cylinder",
+                icon: "database",
+                semanticRole: "entity.primary",
+              },
+            ],
+            edges: [
+              { from: "gateway", to: "cache", label: "GET key", kind: "sync" },
+              {
+                from: "cache",
+                to: "db",
+                label: "cache miss",
+                kind: "async",
+              },
+            ],
+          },
+        },
+      })) as CallToolResult;
+
+      const created = extractTextAndImageFromResult(createRes);
+      const udsgPath = join(workspace, "arch/service-map.udsg.json");
+      const pngPath = join(workspace, "arch/service-map.png");
+
+      expect(existsSync(udsgPath)).toBe(true);
+      expect(readFileSync(pngPath).equals(created.pngBytes)).toBe(true);
+      readPngHeaderDimensions(created.pngBytes);
+
+      // Confirm DesignTokenResolver diagnostics went strictly to stderr without breaking JSON-RPC stdout
+      expect(stderrOutput).toContain("[UDSG TokenResolver]");
+      expect(stderrOutput).toContain("entity.custom_unregistered_role");
+
+      // 3. patch_diagram over stdio
+      const patchRes = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath,
+          patch: [
+            {
+              op: "replace",
+              path: "/entities/regions/reg_cache/semanticRole",
+              value: "entity.status.warning",
+            },
+            {
+              op: "remove",
+              path: "/entities/regions/reg_cache/tokenOverrides",
+            },
+          ],
+        },
+      })) as CallToolResult;
+      const patched = extractTextAndImageFromResult(patchRes);
+      expect(readFileSync(pngPath).equals(patched.pngBytes)).toBe(true);
+
+      // 4. switch_theme over stdio
+      const themeRes = (await client.callTool({
+        name: "switch_theme",
+        arguments: {
+          udsgPath,
+          themeId: "sketch-whiteboard",
+        },
+      })) as CallToolResult;
+      const switched = extractTextAndImageFromResult(themeRes);
+      expect(switched.metadata.themeId).toBe("sketch-whiteboard");
+      expect(readFileSync(pngPath).equals(switched.pngBytes)).toBe(true);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("emits exclusively valid JSON-RPC 2.0 lines on raw child-process stdout", async () => {
+    const workspace = createTempWorkspace();
+    const child = spawn(process.execPath, [MCP_DIST_ENTRY], {
+      cwd: workspace,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+
+    let rawStdout = "";
+    let rawStderr = "";
+
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+
+    const responses: Array<{ id?: number }> = [];
+
+    await new Promise<void>((resolveDone, rejectDone) => {
+      const timeout = setTimeout(() => {
+        child.kill();
+        rejectDone(new Error("Timed out waiting for raw stdio JSON-RPC responses"));
+      }, 15_000);
+
+      let buffer = "";
+      child.stdout.on("data", (chunk: string) => {
+        rawStdout += chunk;
+        buffer += chunk;
+        let newlineIdx = buffer.indexOf("\n");
+        while (newlineIdx >= 0) {
+          const line = buffer.slice(0, newlineIdx).trim();
+          buffer = buffer.slice(newlineIdx + 1);
+          if (line.length > 0) {
+            const parsed = JSON.parse(line) as {
+              jsonrpc: string;
+              id?: number;
+            };
+            expect(parsed.jsonrpc).toBe("2.0");
+            responses.push(parsed);
+
+            if (parsed.id === 1) {
+              child.stdin.write(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  method: "notifications/initialized",
+                }) + "\n"
+              );
+              child.stdin.write(
+                JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 2,
+                  method: "tools/call",
+                  params: {
+                    name: "create_diagram",
+                    arguments: {
+                      outputPath: "probe",
+                      input: {
+                        macro: "flowchart",
+                        nodes: [
+                          {
+                            id: "a",
+                            label: "Alpha",
+                            semanticRole: "unknown.role.check",
+                          },
+                          { id: "b", label: "Beta" },
+                        ],
+                        edges: [{ from: "a", to: "b" }],
+                      },
+                    },
+                  },
+                }) + "\n"
+              );
+            } else if (parsed.id === 2) {
+              clearTimeout(timeout);
+              child.stdin.end();
+              resolveDone();
+            }
+          }
+          newlineIdx = buffer.indexOf("\n");
+        }
+      });
+
+      child.stderr.on("data", (chunk: string) => {
+        rawStderr += chunk;
+      });
+
+      child.on("error", (err) => {
+        clearTimeout(timeout);
+        rejectDone(err);
+      });
+
+      child.stdin.write(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: "2024-11-05",
+            capabilities: {},
+            clientInfo: { name: "raw-stdio-probe", version: "1.0.0" },
+          },
+        }) + "\n"
+      );
+    });
+
+    const nonEmptyStdoutLines = rawStdout
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    expect(nonEmptyStdoutLines.length).toBeGreaterThanOrEqual(2);
+    for (const line of nonEmptyStdoutLines) {
+      const parsed = JSON.parse(line) as { jsonrpc?: unknown };
+      expect(parsed.jsonrpc).toBe("2.0");
+    }
+    expect(rawStderr).toContain("[UDSG TokenResolver]");
+  });
+
+  it("validates opencode.json direct mcp.udsg schema contract and .claude-plugin/plugin.json parity with README.md", () => {
+    expect(existsSync(OPENCODE_CONFIG_PATH)).toBe(true);
+    const opencodeConfig = JSON.parse(
+      readFileSync(OPENCODE_CONFIG_PATH, "utf8")
+    ) as {
+      $schema?: string;
+      mcp?: Record<string, unknown>;
+    };
+
+    // Guardrail: direct mcp.udsg without nested "servers" wrapper
+    expect(opencodeConfig.$schema).toBe("https://opencode.ai/config.json");
+    expect(opencodeConfig.mcp).toBeDefined();
+    expect(opencodeConfig.mcp?.["servers"]).toBeUndefined();
+    expect(opencodeConfig.mcp?.["udsg"]).toBeDefined();
+
+    // Validate against OpenCode's published McpLocalConfig JSON Schema Draft 2020-12 contract
+    const ajv = new Ajv2020({ strict: true, allErrors: true });
+    const opencodeConfigSubsetSchema = {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      additionalProperties: false,
+      required: ["$schema", "mcp"],
+      properties: {
+        $schema: { type: "string", const: "https://opencode.ai/config.json" },
+        mcp: {
+          type: "object",
+          additionalProperties: {
+            $ref: "#/$defs/McpLocalConfig",
+          },
+        },
+      },
+      $defs: {
+        McpLocalConfig: {
+          type: "object",
+          additionalProperties: false,
+          required: ["type", "command"],
+          properties: {
+            type: { type: "string", enum: ["local"] },
+            command: {
+              type: "array",
+              minItems: 1,
+              items: { type: "string" },
+            },
+            cwd: { type: "string" },
+            environment: {
+              type: "object",
+              additionalProperties: { type: "string" },
+            },
+            enabled: { type: "boolean" },
+            timeout: { type: "integer", exclusiveMinimum: 0 },
+          },
+        },
+      },
+    };
+
+    const validateOpencode = ajv.compile(opencodeConfigSubsetSchema);
+    expect(validateOpencode(opencodeConfig)).toBe(true);
+
+    const udsgMcp = opencodeConfig.mcp?.["udsg"] as {
+      type: string;
+      command: string[];
+      enabled?: boolean;
+    };
+    expect(udsgMcp.command).toEqual([
+      "node",
+      "./packages/mcp-server/dist/index.js",
+    ]);
+    expect(existsSync(resolve(REPO_ROOT, udsgMcp.command[1]!))).toBe(true);
+
+    // Parity with README.md OpenCode snippet
+    const readmeText = readFileSync(README_PATH, "utf8");
+    const opencodeBlockMatch = readmeText.match(
+      /For \*\*OpenCode\*\* \(`opencode\.json`\):\s*```json\s*([\s\S]*?)```/
+    );
+    expect(opencodeBlockMatch).not.toBeNull();
+    expect(JSON.parse(opencodeBlockMatch![1]!)).toEqual(opencodeConfig);
+
+    // Validate .claude-plugin/plugin.json manifest & skill auto-discovery layout
+    expect(existsSync(CLAUDE_PLUGIN_MANIFEST_PATH)).toBe(true);
+    const claudePlugin = JSON.parse(
+      readFileSync(CLAUDE_PLUGIN_MANIFEST_PATH, "utf8")
+    ) as {
+      name: string;
+      version: string;
+      description: string;
+      license: string;
+      mcpServers: Record<string, { command: string; args: string[] }>;
+    };
+
+    expect(claudePlugin.name).toBe("universal-diagram");
+    expect(claudePlugin.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(claudePlugin.mcpServers["udsg"]).toEqual({
+      command: "node",
+      args: ["${CLAUDE_PLUGIN_ROOT}/packages/mcp-server/dist/index.js"],
+    });
+
+    const resolvedPluginServerPath = claudePlugin.mcpServers["udsg"]!.args[0]!.replace(
+      "${CLAUDE_PLUGIN_ROOT}",
+      REPO_ROOT
+    );
+    expect(existsSync(resolvedPluginServerPath)).toBe(true);
+    expect(
+      existsSync(resolve(REPO_ROOT, "skills/universal-diagram/SKILL.md"))
+    ).toBe(true);
+  });
+});

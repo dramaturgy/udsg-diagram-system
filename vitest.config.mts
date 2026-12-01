@@ -10,6 +10,7 @@ export default defineConfig({
       "@udsg/solver": resolve(import.meta.dirname, "packages/solver/index.ts"),
       "@udsg/renderer": resolve(import.meta.dirname, "packages/renderer/index.ts"),
       "@udsg/cli": resolve(import.meta.dirname, "packages/cli/index.ts"),
+      "@udsg/mcp-server": resolve(import.meta.dirname, "packages/mcp-server/index.ts"),
     },
   },
   test: {

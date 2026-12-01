@@ -1,0 +1,22 @@
+{
+  "name": "universal-diagram",
+  "version": "0.1.0",
+  "description": "Deterministic, token-driven Universal Diagram Scene Graph (UDSG) engine, Agent Skill, and local MCP server.",
+  "license": "MIT",
+  "keywords": [
+    "diagrams",
+    "udsg",
+    "flowchart",
+    "sequence",
+    "svg",
+    "png",
+    "mcp",
+    "skills"
+  ],
+  "mcpServers": {
+    "udsg": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/packages/mcp-server/dist/index.js"]
+    }
+  }
+}

@@ -6,7 +6,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b && chmod +x packages/cli/dist/udsg.js",
+    "build": "tsc -b && chmod +x packages/cli/dist/udsg.js packages/mcp-server/dist/index.js",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
     "test:schema": "vitest run packages/schema",

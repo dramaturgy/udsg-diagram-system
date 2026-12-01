@@ -171,7 +171,7 @@ udsg-diagram-system/
 │   ├── compiler/              # Domain Macros -> UDSG compiler & RFC 6902 patch engine
 │   ├── solver/                # 4-pass deterministic layout, boolean & routing engine
 │   ├── renderer/              # SVG, PNG (Resvg), and interactive canvas exporters
-│   ├── mcp-server/            # MCP tools (create_diagram, patch_diagram, switch_theme)
+│   ├── mcp-server/            # MCP tools (create_diagram, patch_diagram, switch_theme, inspect_tokens)
 │   └── cli/                   # Standalone `udsg` CLI binary
 ├── examples/                  # Reference macros, compiled .udsg.json graphs & golden SVGs
 └── AGENTS.md                  # Universal instructions for AI coding agents

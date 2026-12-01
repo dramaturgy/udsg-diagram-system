@@ -28,7 +28,9 @@
       "@udsg/renderer": ["./packages/renderer/index.ts"],
       "@udsg/renderer/*": ["./packages/renderer/*"],
       "@udsg/cli": ["./packages/cli/index.ts"],
-      "@udsg/cli/*": ["./packages/cli/*"]
+      "@udsg/cli/*": ["./packages/cli/*"],
+      "@udsg/mcp-server": ["./packages/mcp-server/index.ts"],
+      "@udsg/mcp-server/*": ["./packages/mcp-server/*"]
     }
   }
 }
