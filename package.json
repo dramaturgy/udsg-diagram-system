@@ -1,0 +1,26 @@
+{
+  "name": "udsg-diagram-system",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:schema": "vitest run packages/schema",
+    "test:golden": "vitest run examples"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "fsevents@2.3.3": true
+  }
+}

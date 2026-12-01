@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "references": [
+    { "path": "./packages/schema" },
+    { "path": "./packages/tokens" }
+  ],
+  "include": [
+    "packages/**/*.test.ts",
+    "examples/**/*.test.ts",
+    "vitest.config.mts"
+  ],
+  "exclude": ["**/dist/**", "node_modules"]
+}

@@ -1,0 +1,711 @@
+import { describe, expect, it } from "vitest";
+import {
+  assertValidSceneGraph,
+  createSceneGraphValidator,
+  isValidSceneGraph,
+  udsgSchema,
+  validateSceneGraph,
+  type UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+
+function createMinimalSceneGraph(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "cartesian",
+          collisionPolicy: "permeable",
+        },
+      },
+      regions: {},
+      paths: {},
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [],
+    },
+  };
+}
+
+function createComprehensiveSceneGraph(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "track",
+          direction: "LR",
+          tracks: [
+            { id: "lane_client", index: 0, axis: "x", size: "auto" },
+            { id: "lane_api", index: 1, axis: "x", size: 240 },
+            { id: "band_time", index: 0, axis: "y", size: "auto" },
+          ],
+          collisionPolicy: "permeable",
+          meta: { generator: "macro:sequence", revision: 1, tags: ["auth"] },
+        },
+        field_polar: {
+          id: "field_polar",
+          kind: "field",
+          zIndex: 1,
+          semanticRole: "zone.boundary",
+          parentRegionId: "reg_radar_zone",
+          mode: "polar",
+          tracks: [
+            { id: "spoke_0", index: 0, axis: "angular", size: 60 },
+            { id: "ring_0", index: 0, axis: "radial", size: 100 },
+          ],
+          polarConfig: {
+            startAngleDeg: -90,
+            endAngleDeg: 270,
+            innerRadiusRatio: 0.2,
+          },
+          collisionPolicy: "strict",
+        },
+        field_nested_dag: {
+          id: "field_nested_dag",
+          kind: "field",
+          zIndex: 2,
+          semanticRole: "zone.boundary",
+          parentRegionId: "reg_composite",
+          mode: "topological",
+          direction: "TB",
+          collisionPolicy: "permeable",
+          tokenOverrides: {
+            padding: "{primitives.space.lg}",
+            cornerRadius: 12,
+          },
+        },
+      },
+      regions: {
+        reg_composite: {
+          id: "reg_composite",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "zone.boundary",
+          fieldId: "field_root",
+          definition: {
+            mode: "parametric",
+            shape: "rectangle",
+          },
+          clipChildren: true,
+        },
+        reg_radar_zone: {
+          id: "reg_radar_zone",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.secondary",
+          fieldId: "field_root",
+          definition: {
+            mode: "parametric",
+            shape: "hexagon",
+            width: 320,
+            height: 320,
+          },
+          clipChildren: false,
+        },
+        reg_venn_a: {
+          id: "reg_venn_a",
+          kind: "region",
+          zIndex: 2,
+          semanticRole: "zone.overlap.venn_a",
+          fieldId: "field_root",
+          definition: {
+            mode: "parametric",
+            shape: "ellipse",
+            width: 180,
+            height: 180,
+          },
+          clipChildren: false,
+        },
+        reg_venn_b: {
+          id: "reg_venn_b",
+          kind: "region",
+          zIndex: 2,
+          semanticRole: "zone.overlap.venn_b",
+          fieldId: "field_root",
+          definition: {
+            mode: "parametric",
+            shape: "ellipse",
+            width: 180,
+            height: 180,
+          },
+          clipChildren: false,
+        },
+        reg_gate: {
+          id: "reg_gate",
+          kind: "region",
+          zIndex: 3,
+          semanticRole: "entity.accent",
+          fieldId: "field_nested_dag",
+          definition: {
+            mode: "parametric",
+            shape: "diamond",
+          },
+          clipChildren: false,
+        },
+        reg_db: {
+          id: "reg_db",
+          kind: "region",
+          zIndex: 3,
+          semanticRole: "entity.primary",
+          fieldId: "field_nested_dag",
+          definition: {
+            mode: "parametric",
+            shape: "cylinder",
+          },
+          clipChildren: false,
+          tokenOverrides: {
+            fill: "{primitives.color.rose.50}",
+            strokeWidth: 2,
+          },
+        },
+        reg_sankey_ribbon: {
+          id: "reg_sankey_ribbon",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.secondary",
+          fieldId: "field_root",
+          definition: {
+            mode: "boundary_driven",
+            boundaryPathIds: ["path_top_edge", "path_bottom_edge"],
+          },
+          clipChildren: true,
+        },
+        reg_venn_intersection: {
+          id: "reg_venn_intersection",
+          kind: "region",
+          zIndex: 4,
+          semanticRole: "zone.overlap.intersection",
+          fieldId: "field_root",
+          definition: {
+            mode: "derived",
+            sourceOperatorId: "bool_venn_ab",
+          },
+          clipChildren: false,
+        },
+        reg_activation: {
+          id: "reg_activation",
+          kind: "region",
+          zIndex: 5,
+          semanticRole: "entity.primary",
+          fieldId: "field_root",
+          definition: {
+            mode: "derived",
+            sourceOperatorId: "cst_interval_act",
+          },
+          clipChildren: false,
+        },
+      },
+      paths: {
+        path_top_edge: {
+          id: "path_top_edge",
+          kind: "path",
+          zIndex: 2,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "bezier",
+          start: { targetIds: ["reg_composite"], port: "right", t: 0.25 },
+          end: { targetIds: ["reg_radar_zone"], port: "left", t: 0.25 },
+          waypoints: [
+            { x: 120, y: 40 },
+            { x: 200, y: 80 },
+          ],
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+        path_bottom_edge: {
+          id: "path_bottom_edge",
+          kind: "path",
+          zIndex: 2,
+          semanticRole: "connector.async",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_activation", "reg_gate"], port: "auto" },
+          end: { targetIds: ["reg_db"], port: "top" },
+          startMarker: "circle",
+          endMarker: "arrow_open",
+        },
+        path_lifeline: {
+          id: "path_lifeline",
+          kind: "path",
+          zIndex: 1,
+          semanticRole: "connector.lifeline",
+          fieldId: "field_root",
+          curveType: "linear",
+          start: { targetIds: ["reg_gate"], port: "bottom" },
+          end: { targetIds: ["reg_db"], port: "center" },
+          startMarker: "diamond",
+          endMarker: "bar",
+        },
+        path_polar_arc: {
+          id: "path_polar_arc",
+          kind: "path",
+          zIndex: 2,
+          semanticRole: "connector.sync",
+          fieldId: "field_polar",
+          curveType: "arc",
+          start: { targetIds: ["reg_venn_a"], t: 0 },
+          end: { targetIds: ["reg_venn_b"], t: 1 },
+          startMarker: "none",
+          endMarker: "none",
+        },
+      },
+      glyphs: {
+        glyph_title: {
+          id: "glyph_title",
+          kind: "glyph",
+          zIndex: 10,
+          semanticRole: "glyph.label.node",
+          fieldId: "field_nested_dag",
+          content: {
+            contentType: "text",
+            text: "Primary Database",
+            maxWidth: 160,
+            align: "center",
+          },
+        },
+        glyph_edge_label: {
+          id: "glyph_edge_label",
+          kind: "glyph",
+          zIndex: 11,
+          semanticRole: "glyph.label.edge",
+          fieldId: "field_root",
+          content: {
+            contentType: "text",
+            text: "POST /v1/query",
+          },
+        },
+        glyph_icon_db: {
+          id: "glyph_icon_db",
+          kind: "glyph",
+          zIndex: 10,
+          semanticRole: "glyph.icon.default",
+          fieldId: "field_nested_dag",
+          content: {
+            contentType: "vector_icon",
+            iconKey: "database",
+            aspectRatio: 1,
+          },
+        },
+        glyph_diagram_thumb: {
+          id: "glyph_diagram_thumb",
+          kind: "glyph",
+          zIndex: 10,
+          semanticRole: "glyph.icon.default",
+          fieldId: "field_root",
+          content: {
+            contentType: "raster_image",
+            uri: "https://example.com/assets/logo.png",
+            aspectRatio: 1.5,
+          },
+        },
+      },
+    },
+    operators: {
+      booleans: [
+        {
+          id: "bool_venn_ab",
+          operation: "intersect",
+          operandRegionIds: ["reg_venn_a", "reg_venn_b"],
+          outputRegionId: "reg_venn_intersection",
+        },
+        {
+          id: "bool_union_three",
+          operation: "union",
+          operandRegionIds: ["reg_venn_a", "reg_venn_b", "reg_radar_zone"],
+          outputRegionId: "reg_composite",
+        },
+        {
+          id: "bool_subtract",
+          operation: "subtract",
+          operandRegionIds: ["reg_venn_a", "reg_venn_b"],
+          outputRegionId: "reg_gate",
+        },
+      ],
+      constraints: [
+        {
+          id: "cst_contain_db",
+          type: "contain",
+          parentRegionId: "reg_db",
+          childIds: ["glyph_icon_db", "glyph_title"],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.md",
+          gapToken: "space.xs",
+        },
+        {
+          id: "cst_track_client",
+          type: "track",
+          entityId: "reg_composite",
+          fieldId: "field_root",
+          trackId: "lane_client",
+          alignInTrack: "stretch",
+        },
+        {
+          id: "cst_anchor_edge_label",
+          type: "anchor",
+          entityId: "glyph_edge_label",
+          targetId: "path_top_edge",
+          position: 0.5,
+          offset: { dx: 0, dy: -8 },
+        },
+        {
+          id: "cst_anchor_cardinal",
+          type: "anchor",
+          entityId: "glyph_diagram_thumb",
+          targetId: "reg_radar_zone",
+          position: "top",
+        },
+        {
+          id: "cst_interval_act",
+          type: "interval",
+          targetRegionId: "reg_activation",
+          axis: "y",
+          startRefId: "path_top_edge",
+          endRefId: "path_bottom_edge",
+          thickness: "{primitives.space.sm}",
+        },
+        {
+          id: "cst_interval_numeric",
+          type: "interval",
+          targetRegionId: "reg_activation",
+          axis: "x",
+          startRefId: "reg_composite",
+          endRefId: "reg_radar_zone",
+          thickness: 12,
+        },
+        {
+          id: "cst_offset_self_call",
+          type: "offset",
+          entityId: "reg_venn_b",
+          referenceEntityId: "reg_venn_a",
+          delta: { dx: 90, dy: 0 },
+        },
+        {
+          id: "cst_distribute_nodes",
+          type: "distribute",
+          entityIds: ["reg_gate", "reg_db"],
+          axis: "y",
+          monotonic: true,
+          gapToken: "space.lg",
+        },
+      ],
+    },
+  };
+}
+
+describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
+  it("compiles udsg.schema.json cleanly under Ajv2020 strict mode and preserves allOf/oneOf structure", () => {
+    expect(udsgSchema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+
+    // Confirm all 4 atomic primitives inherit BaseEntityProps via allOf
+    for (const primitive of ["Field", "Region", "Path", "Glyph"] as const) {
+      const def = udsgSchema.$defs[primitive];
+      expect(Array.isArray(def.allOf)).toBe(true);
+      expect(def.allOf[0]).toEqual({ $ref: "#/$defs/BaseEntityProps" });
+    }
+
+    // Confirm discriminated unions use oneOf on Region.definition, Glyph.content, and SpatialConstraint
+    expect(
+      Array.isArray(udsgSchema.$defs.Region.allOf[1]?.properties?.definition.oneOf)
+    ).toBe(true);
+    expect(
+      Array.isArray(udsgSchema.$defs.Glyph.allOf[1]?.properties?.content.oneOf)
+    ).toBe(true);
+    expect(Array.isArray(udsgSchema.$defs.SpatialConstraint.oneOf)).toBe(true);
+    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(6);
+
+    const validator = createSceneGraphValidator();
+    expect(typeof validator).toBe("function");
+  });
+
+  it("validates a minimal typed UniversalDiagramSceneGraph", () => {
+    const minimal = createMinimalSceneGraph();
+    expect(isValidSceneGraph(minimal)).toBe(true);
+
+    const result = validateSceneGraph(minimal);
+    expect(result).toEqual({ valid: true, data: minimal });
+    expect(() => assertValidSceneGraph(minimal)).not.toThrow();
+  });
+
+  it("validates a comprehensive scene graph exercising all 4 primitives and 2 operators", () => {
+    const graph = createComprehensiveSceneGraph();
+    const result = validateSceneGraph(graph);
+    expect(result.valid).toBe(true);
+  });
+
+  describe("rejects payloads that violate udsg.types.ts invariants", () => {
+    it("rejects unsupported schema versions and missing root fields", () => {
+      const wrongVersion = { ...createMinimalSceneGraph(), version: "2.0.0" };
+      const res = validateSceneGraph(wrongVersion);
+      expect(res.valid).toBe(false);
+      if (!res.valid) {
+        expect(res.message).toContain("/version");
+      }
+
+      const { operators: _omitted, ...missingOperators } = createMinimalSceneGraph();
+      expect(isValidSceneGraph(missingOperators)).toBe(false);
+    });
+
+    it("enforces EntityID pattern across rootFieldId, entity IDs, and Field.parentRegionId", () => {
+      const badRootId = { ...createMinimalSceneGraph(), rootFieldId: "invalid id!" };
+      expect(isValidSceneGraph(badRootId)).toBe(false);
+
+      const badParentRegionId = createMinimalSceneGraph();
+      badParentRegionId.entities.fields.field_root.parentRegionId = "bad space";
+      expect(isValidSceneGraph(badParentRegionId)).toBe(false);
+
+      const emptyParentRegionId = createMinimalSceneGraph();
+      emptyParentRegionId.entities.fields.field_root.parentRegionId = "";
+      expect(isValidSceneGraph(emptyParentRegionId)).toBe(false);
+    });
+
+    it("rejects unknown/typo properties on root, entities, primitives, and constraints", () => {
+      const unknownRoot = { ...createMinimalSceneGraph(), extraRootFlag: true };
+      expect(isValidSceneGraph(unknownRoot)).toBe(false);
+
+      const baseMinimal = createMinimalSceneGraph();
+      const unknownFieldProp = {
+        ...baseMinimal,
+        entities: {
+          ...baseMinimal.entities,
+          fields: {
+            field_root: {
+              ...baseMinimal.entities.fields.field_root,
+              typoPolicy: "strict",
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(unknownFieldProp)).toBe(false);
+
+      const baseComp = createComprehensiveSceneGraph();
+      const unknownRegionDefProp = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          regions: {
+            ...baseComp.entities.regions,
+            reg_radar_zone: {
+              ...baseComp.entities.regions.reg_radar_zone,
+              definition: {
+                ...baseComp.entities.regions.reg_radar_zone.definition,
+                widht: 100,
+              },
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(unknownRegionDefProp)).toBe(false);
+
+      const unknownConstraintProp = {
+        ...baseComp,
+        operators: {
+          ...baseComp.operators,
+          constraints: [
+            {
+              ...baseComp.operators.constraints[0],
+              padToken: "space.sm",
+            },
+            ...baseComp.operators.constraints.slice(1),
+          ],
+        },
+      };
+      expect(isValidSceneGraph(unknownConstraintProp)).toBe(false);
+    });
+
+    it("validates numeric bounds, URI formats, and tuple/array cardinalities", () => {
+      const badPolarRatio = createComprehensiveSceneGraph();
+      badPolarRatio.entities.fields.field_polar.polarConfig = {
+        startAngleDeg: 0,
+        endAngleDeg: 360,
+        innerRadiusRatio: 1.5,
+      };
+      expect(isValidSceneGraph(badPolarRatio)).toBe(false);
+
+      const badEndpointT = createComprehensiveSceneGraph();
+      badEndpointT.entities.paths.path_top_edge.start.t = -0.1;
+      expect(isValidSceneGraph(badEndpointT)).toBe(false);
+
+      const badRasterUri = createComprehensiveSceneGraph();
+      badRasterUri.entities.glyphs.glyph_diagram_thumb.content = {
+        contentType: "raster_image",
+        uri: "not a valid uri ://",
+        aspectRatio: 1,
+      };
+      expect(isValidSceneGraph(badRasterUri)).toBe(false);
+
+      const singleBooleanOperand = createComprehensiveSceneGraph();
+      (singleBooleanOperand.operators.booleans[0] as { operandRegionIds: string[] })
+        .operandRegionIds = ["reg_venn_a"];
+      expect(isValidSceneGraph(singleBooleanOperand)).toBe(false);
+
+      const singleDistributeEntity = createComprehensiveSceneGraph();
+      (
+        singleDistributeEntity.operators.constraints[7] as { entityIds: string[] }
+      ).entityIds = ["reg_gate"];
+      expect(isValidSceneGraph(singleDistributeEntity)).toBe(false);
+    });
+
+    it("rejects missing required BaseEntityProps inherited via allOf", () => {
+      const baseComp = createComprehensiveSceneGraph();
+      const { semanticRole: _omitRole, ...regionWithoutRole } =
+        baseComp.entities.regions.reg_db;
+      const missingSemanticRole = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          regions: {
+            ...baseComp.entities.regions,
+            reg_db: regionWithoutRole,
+          },
+        },
+      };
+      expect(isValidSceneGraph(missingSemanticRole)).toBe(false);
+
+      const { zIndex: _omitZIndex, ...glyphWithoutZIndex } =
+        baseComp.entities.glyphs.glyph_title;
+      const missingZIndex = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          glyphs: {
+            ...baseComp.entities.glyphs,
+            glyph_title: glyphWithoutZIndex,
+          },
+        },
+      };
+      expect(isValidSceneGraph(missingZIndex)).toBe(false);
+    });
+
+    it("rejects unknown constraint types and missing required properties in oneOf branches", () => {
+      const baseComp = createComprehensiveSceneGraph();
+
+      // Unknown SpatialConstraint.type
+      const unknownConstraintType = {
+        ...baseComp,
+        operators: {
+          ...baseComp.operators,
+          constraints: [
+            {
+              id: "cst_unknown",
+              type: "snap_to_grid",
+              entityId: "reg_db",
+            },
+          ],
+        },
+      };
+      const unknownConstraintRes = validateSceneGraph(unknownConstraintType);
+      expect(unknownConstraintRes.valid).toBe(false);
+
+      // SpatialConstraint (type: "contain") missing required paddingToken
+      const containConstraint = baseComp.operators.constraints[0];
+      if (containConstraint.type !== "contain") {
+        throw new Error("Expected contain constraint fixture at index 0");
+      }
+      const { paddingToken: _omitPadding, ...containMissingPadding } = containConstraint;
+      const missingConstraintProp = {
+        ...baseComp,
+        operators: {
+          ...baseComp.operators,
+          constraints: [containMissingPadding],
+        },
+      };
+      expect(isValidSceneGraph(missingConstraintProp)).toBe(false);
+
+      // Region.definition (oneOf): parametric missing required shape, and cross-branch contamination
+      const missingParametricShape = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          regions: {
+            ...baseComp.entities.regions,
+            reg_gate: {
+              ...baseComp.entities.regions.reg_gate,
+              definition: { mode: "parametric" },
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(missingParametricShape)).toBe(false);
+
+      const contaminatedDerivedRegion = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          regions: {
+            ...baseComp.entities.regions,
+            reg_activation: {
+              ...baseComp.entities.regions.reg_activation,
+              definition: {
+                mode: "derived",
+                sourceOperatorId: "cst_interval_act",
+                shape: "rectangle",
+              },
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(contaminatedDerivedRegion)).toBe(false);
+
+      // Glyph.content (oneOf): unknown contentType and raster_image missing required aspectRatio
+      const unknownGlyphContent = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          glyphs: {
+            ...baseComp.entities.glyphs,
+            glyph_title: {
+              ...baseComp.entities.glyphs.glyph_title,
+              content: { contentType: "markdown", body: "# Title" },
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(unknownGlyphContent)).toBe(false);
+
+      const rasterMissingAspectRatio = {
+        ...baseComp,
+        entities: {
+          ...baseComp.entities,
+          glyphs: {
+            ...baseComp.entities.glyphs,
+            glyph_diagram_thumb: {
+              ...baseComp.entities.glyphs.glyph_diagram_thumb,
+              content: {
+                contentType: "raster_image",
+                uri: "https://example.com/assets/logo.png",
+              },
+            },
+          },
+        },
+      };
+      expect(isValidSceneGraph(rasterMissingAspectRatio)).toBe(false);
+    });
+
+    it("rejects discriminated union mismatches and throws formatted errors via assertValidSceneGraph", () => {
+      const mismatchedKind = createMinimalSceneGraph();
+      (mismatchedKind.entities.fields.field_root as { kind: string }).kind = "region";
+
+      expect(() => assertValidSceneGraph(mismatchedKind)).toThrow(
+        /\[UDSG Schema\] Invalid scene graph:/
+      );
+    });
+  });
+});

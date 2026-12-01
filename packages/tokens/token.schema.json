@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UDSGTokenDictionary",
+  "type": "object",
+  "required": ["themeId", "version", "primitives", "semanticRoles"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "themeId": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "primitives": { "type": "object" },
+    "semanticRoles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": ["string", "number", "array"]
+        }
+      }
+    }
+  }
+}

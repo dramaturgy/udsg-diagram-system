@@ -1,0 +1,252 @@
+// ============================================================================
+// 1. ROOT SCENE GRAPH & TOKEN INTERFACE
+// ============================================================================
+
+export type EntityID = string;
+
+export interface UniversalDiagramSceneGraph {
+  /** Schema version for forward compatibility */
+  version: "1.0.0";
+  /** Root coordinate space (parentRegionId must be null) */
+  rootFieldId: EntityID;
+  /** Active design token dictionary reference */
+  themeId: string;
+  /** Flat normalized entity registries for O(1) lookup and JSON Patch edits */
+  entities: {
+    fields: Record<EntityID, Field>;
+    regions: Record<EntityID, Region>;
+    paths: Record<EntityID, Path>;
+    glyphs: Record<EntityID, Glyph>;
+  };
+  /** Relational operators evaluated during Solver Passes 1–4 */
+  operators: {
+    booleans: BooleanGeometry[];
+    constraints: SpatialConstraint[];
+  };
+}
+
+export interface BaseEntity {
+  id: EntityID;
+  /** Stacking order within its parent Field */
+  zIndex: number;
+  /** Maps entity to the active Design Token Dictionary (e.g., "entity.primary") */
+  semanticRole: string;
+  /** Optional token overrides for surgical user edits (e.g., { fill: "{color.danger}" }) */
+  tokenOverrides?: Record<string, string | number>;
+  /** Optional metadata for AI agent traceability (e.g., source macro ID) */
+  meta?: Record<string, unknown>;
+}
+
+// ============================================================================
+// 2. THE 4 ATOMIC PRIMITIVES
+// ============================================================================
+
+/**
+ * PRIMITIVE 1: FIELD
+ * Coordinate system and spatial partitioning rules.
+ */
+export type FieldMode = "cartesian" | "polar" | "track" | "topological";
+
+export interface TrackDefinition {
+  id: string;
+  index: number;
+  axis: "x" | "y" | "angular" | "radial";
+  /** Fixed size in tokens/px, or "auto" to fit content */
+  size: number | "auto";
+}
+
+export interface Field extends BaseEntity {
+  kind: "field";
+  /** Null for the root canvas; set when embedded inside a composite Region */
+  parentRegionId: EntityID | null;
+  mode: FieldMode;
+  /** Primary flow direction for topological/track modes */
+  direction?: "TB" | "LR" | "BT" | "RL";
+  /** Partition definitions when mode === "track" */
+  tracks?: TrackDefinition[];
+  /** Polar origin/angle bounds when mode === "polar" */
+  polarConfig?: {
+    startAngleDeg: number;
+    endAngleDeg: number;
+    innerRadiusRatio: number;
+  };
+  /** Determines whether external Paths can route across this Field's boundary */
+  collisionPolicy: "strict" | "permeable";
+}
+
+/**
+ * PRIMITIVE 2: REGION
+ * Any closed 2D bounded surface.
+ */
+export type RegionDefinition =
+  | {
+      mode: "parametric";
+      shape: "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder";
+      /** Optional explicit dimensions; usually omitted and driven by Constraints */
+      width?: number;
+      height?: number;
+    }
+  | {
+      mode: "boundary_driven";
+      /** Ordered list of closed Path IDs forming the perimeter */
+      boundaryPathIds: EntityID[];
+    }
+  | {
+      mode: "derived";
+      /** Populated by a BooleanGeometry operator or Interval constraint */
+      sourceOperatorId: EntityID;
+    };
+
+export interface Region extends BaseEntity {
+  kind: "region";
+  fieldId: EntityID;
+  definition: RegionDefinition;
+  clipChildren: boolean;
+}
+
+/**
+ * PRIMITIVE 3: PATH
+ * Zero-thickness 1D vector trajectory.
+ */
+export type PathCurveType = "linear" | "orthogonal" | "bezier" | "arc";
+export type MarkerType = "none" | "arrow_open" | "arrow_filled" | "diamond" | "circle" | "bar";
+
+export interface PathEndpoint {
+  /** Ordered fallback list of target Entity IDs (e.g., [ActivationRegion, LifelinePath]) */
+  targetIds: EntityID[];
+  /** Optional normalized attachment point (0.0 to 1.0 along perimeter or path length) */
+  t?: number;
+  /** Cardinal port hint */
+  port?: "auto" | "top" | "bottom" | "left" | "right" | "center";
+}
+
+export interface Path extends BaseEntity {
+  kind: "path";
+  fieldId: EntityID;
+  curveType: PathCurveType;
+  start: PathEndpoint;
+  end: PathEndpoint;
+  /** Optional intermediate routing hints in normalized or field coordinates */
+  waypoints?: Array<{ x: number; y: number }>;
+  startMarker: MarkerType;
+  endMarker: MarkerType;
+}
+
+/**
+ * PRIMITIVE 4: GLYPH
+ * Indivisible visual content mark.
+ */
+export type GlyphPayload =
+  | {
+      contentType: "text";
+      text: string;
+      maxWidth?: number;
+      align?: "left" | "center" | "right";
+    }
+  | {
+      contentType: "vector_icon";
+      iconKey: string;
+      aspectRatio?: number;
+    }
+  | {
+      contentType: "raster_image";
+      uri: string;
+      aspectRatio: number;
+    };
+
+export interface Glyph extends BaseEntity {
+  kind: "glyph";
+  fieldId: EntityID;
+  content: GlyphPayload;
+}
+
+// ============================================================================
+// 3. THE 2 RELATIONAL OPERATORS
+// ============================================================================
+
+/**
+ * OPERATOR 1: BOOLEAN GEOMETRY
+ * Computes a derived Region from overlapping Regions.
+ */
+export interface BooleanGeometry {
+  id: EntityID;
+  operation: "union" | "intersect" | "subtract";
+  operandRegionIds: [EntityID, EntityID, ...EntityID[]];
+  /** The derived Region entity that receives the computed geometry */
+  outputRegionId: EntityID;
+}
+
+/**
+ * OPERATOR 2: SPATIAL CONSTRAINTS
+ * Declarative layout equations resolved by the 4-pass solver.
+ */
+export type SpatialConstraint =
+  | ContainConstraint
+  | TrackConstraint
+  | AnchorConstraint
+  | IntervalConstraint
+  | OffsetConstraint
+  | DistributeConstraint;
+
+export interface ContainConstraint {
+  id: EntityID;
+  type: "contain";
+  parentRegionId: EntityID;
+  childIds: EntityID[];
+  layout: "stack_v" | "stack_h" | "grid" | "free";
+  align: "start" | "center" | "end" | "stretch";
+  /** Token key for internal padding (e.g., "space.md") */
+  paddingToken: string;
+  gapToken?: string;
+}
+
+export interface TrackConstraint {
+  id: EntityID;
+  type: "track";
+  entityId: EntityID;
+  fieldId: EntityID;
+  trackId: string;
+  alignInTrack?: "start" | "center" | "end" | "stretch";
+}
+
+export interface AnchorConstraint {
+  id: EntityID;
+  type: "anchor";
+  /** Entity being positioned (typically a Glyph label or badge) */
+  entityId: EntityID;
+  /** Target Region or Path it attaches to */
+  targetId: EntityID;
+  /** Normalized position (0.0 to 1.0 along Path, or preset anchor on Region) */
+  position: number | "center" | "top" | "bottom" | "left" | "right";
+  offset?: { dx: number; dy: number };
+}
+
+export interface IntervalConstraint {
+  id: EntityID;
+  type: "interval";
+  /** The Region whose span is dynamically derived (e.g., UML activation bar, Gantt bar) */
+  targetRegionId: EntityID;
+  axis: "x" | "y";
+  startRefId: EntityID;
+  endRefId: EntityID;
+  /** Cross-axis thickness in pixels or token reference */
+  thickness: number | string;
+}
+
+export interface OffsetConstraint {
+  id: EntityID;
+  type: "offset";
+  entityId: EntityID;
+  referenceEntityId: EntityID;
+  delta: { dx: number; dy: number };
+}
+
+export interface DistributeConstraint {
+  id: EntityID;
+  type: "distribute";
+  entityIds: EntityID[];
+  axis: "x" | "y" | "angular";
+  /** Enforces strict monotonic ordering along the axis */
+  monotonic: boolean;
+  gapToken: string;
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@udsg/tokens",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./themes/*": "./themes/*",
+    "./token.schema.json": "./token.schema.json"
+  },
+  "dependencies": {
+    "@udsg/schema": "*"
+  }
+}

@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.system/udsg/v1.0.0/scene-graph.json",
+  "title": "UniversalDiagramSceneGraph",
+  "type": "object",
+  "required": ["version", "rootFieldId", "themeId", "entities", "operators"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": "1.0.0" },
+    "rootFieldId": { "$ref": "#/$defs/EntityID" },
+    "themeId": { "type": "string", "minLength": 1 },
+    "entities": {
+      "type": "object",
+      "required": ["fields", "regions", "paths", "glyphs"],
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Field" }
+        },
+        "regions": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Region" }
+        },
+        "paths": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Path" }
+        },
+        "glyphs": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/Glyph" }
+        }
+      }
+    },
+    "operators": {
+      "type": "object",
+      "required": ["booleans", "constraints"],
+      "additionalProperties": false,
+      "properties": {
+        "booleans": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/BooleanGeometry" }
+        },
+        "constraints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SpatialConstraint" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "EntityID": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "BaseEntityProps": {
+      "type": "object",
+      "required": ["id", "zIndex", "semanticRole"],
+      "properties": {
+        "id": { "$ref": "#/$defs/EntityID" },
+        "zIndex": { "type": "integer" },
+        "semanticRole": { "type": "string", "minLength": 1 },
+        "tokenOverrides": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number"] }
+        },
+        "meta": { "type": "object" }
+      }
+    },
+    "Field": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/BaseEntityProps" },
+        {
+          "type": "object",
+          "required": ["kind", "parentRegionId", "mode", "collisionPolicy"],
+          "properties": {
+            "kind": { "const": "field" },
+            "parentRegionId": {
+              "oneOf": [
+                { "$ref": "#/$defs/EntityID" },
+                { "type": "null" }
+              ]
+            },
+            "mode": { "enum": ["cartesian", "polar", "track", "topological"] },
+            "direction": { "enum": ["TB", "LR", "BT", "RL"] },
+            "tracks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "index", "axis", "size"],
+                "additionalProperties": false,
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "index": { "type": "integer" },
+                  "axis": { "enum": ["x", "y", "angular", "radial"] },
+                  "size": {
+                    "oneOf": [
+                      { "type": "number", "minimum": 0 },
+                      { "const": "auto" }
+                    ]
+                  }
+                }
+              }
+            },
+            "polarConfig": {
+              "type": "object",
+              "required": ["startAngleDeg", "endAngleDeg", "innerRadiusRatio"],
+              "additionalProperties": false,
+              "properties": {
+                "startAngleDeg": { "type": "number" },
+                "endAngleDeg": { "type": "number" },
+                "innerRadiusRatio": { "type": "number", "minimum": 0, "maximum": 1 }
+              }
+            },
+            "collisionPolicy": { "enum": ["strict", "permeable"] }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/BaseEntityProps" },
+        {
+          "type": "object",
+          "required": ["kind", "fieldId", "definition", "clipChildren"],
+          "properties": {
+            "kind": { "const": "region" },
+            "fieldId": { "$ref": "#/$defs/EntityID" },
+            "clipChildren": { "type": "boolean" },
+            "definition": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["mode", "shape"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": { "const": "parametric" },
+                    "shape": { "enum": ["rectangle", "ellipse", "diamond", "hexagon", "cylinder"] },
+                    "width": { "type": "number", "minimum": 0 },
+                    "height": { "type": "number", "minimum": 0 }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["mode", "boundaryPathIds"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": { "const": "boundary_driven" },
+                    "boundaryPathIds": {
+                      "type": "array",
+                      "minItems": 2,
+                      "items": { "$ref": "#/$defs/EntityID" }
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["mode", "sourceOperatorId"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "mode": { "const": "derived" },
+                    "sourceOperatorId": { "$ref": "#/$defs/EntityID" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "PathEndpoint": {
+      "type": "object",
+      "required": ["targetIds"],
+      "additionalProperties": false,
+      "properties": {
+        "targetIds": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/EntityID" }
+        },
+        "t": { "type": "number", "minimum": 0, "maximum": 1 },
+        "port": { "enum": ["auto", "top", "bottom", "left", "right", "center"] }
+      }
+    },
+    "Path": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/BaseEntityProps" },
+        {
+          "type": "object",
+          "required": ["kind", "fieldId", "curveType", "start", "end", "startMarker", "endMarker"],
+          "properties": {
+            "kind": { "const": "path" },
+            "fieldId": { "$ref": "#/$defs/EntityID" },
+            "curveType": { "enum": ["linear", "orthogonal", "bezier", "arc"] },
+            "start": { "$ref": "#/$defs/PathEndpoint" },
+            "end": { "$ref": "#/$defs/PathEndpoint" },
+            "waypoints": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["x", "y"],
+                "additionalProperties": false,
+                "properties": {
+                  "x": { "type": "number" },
+                  "y": { "type": "number" }
+                }
+              }
+            },
+            "startMarker": { "enum": ["none", "arrow_open", "arrow_filled", "diamond", "circle", "bar"] },
+            "endMarker": { "enum": ["none", "arrow_open", "arrow_filled", "diamond", "circle", "bar"] }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Glyph": {
+      "type": "object",
+      "allOf": [
+        { "$ref": "#/$defs/BaseEntityProps" },
+        {
+          "type": "object",
+          "required": ["kind", "fieldId", "content"],
+          "properties": {
+            "kind": { "const": "glyph" },
+            "fieldId": { "$ref": "#/$defs/EntityID" },
+            "content": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": ["contentType", "text"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentType": { "const": "text" },
+                    "text": { "type": "string" },
+                    "maxWidth": { "type": "number", "minimum": 1 },
+                    "align": { "enum": ["left", "center", "right"] }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["contentType", "iconKey"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentType": { "const": "vector_icon" },
+                    "iconKey": { "type": "string", "minLength": 1 },
+                    "aspectRatio": { "type": "number", "minimum": 0.1 }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": ["contentType", "uri", "aspectRatio"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "contentType": { "const": "raster_image" },
+                    "uri": { "type": "string", "format": "uri" },
+                    "aspectRatio": { "type": "number", "minimum": 0.1 }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "BooleanGeometry": {
+      "type": "object",
+      "required": ["id", "operation", "operandRegionIds", "outputRegionId"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/EntityID" },
+        "operation": { "enum": ["union", "intersect", "subtract"] },
+        "operandRegionIds": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/EntityID" }
+        },
+        "outputRegionId": { "$ref": "#/$defs/EntityID" }
+      }
+    },
+    "SpatialConstraint": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "type", "parentRegionId", "childIds", "layout", "align", "paddingToken"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "contain" },
+            "parentRegionId": { "$ref": "#/$defs/EntityID" },
+            "childIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EntityID" } },
+            "layout": { "enum": ["stack_v", "stack_h", "grid", "free"] },
+            "align": { "enum": ["start", "center", "end", "stretch"] },
+            "paddingToken": { "type": "string", "minLength": 1 },
+            "gapToken": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "entityId", "fieldId", "trackId"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "track" },
+            "entityId": { "$ref": "#/$defs/EntityID" },
+            "fieldId": { "$ref": "#/$defs/EntityID" },
+            "trackId": { "type": "string", "minLength": 1 },
+            "alignInTrack": { "enum": ["start", "center", "end", "stretch"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "entityId", "targetId", "position"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "anchor" },
+            "entityId": { "$ref": "#/$defs/EntityID" },
+            "targetId": { "$ref": "#/$defs/EntityID" },
+            "position": {
+              "oneOf": [
+                { "type": "number", "minimum": 0, "maximum": 1 },
+                { "enum": ["center", "top", "bottom", "left", "right"] }
+              ]
+            },
+            "offset": {
+              "type": "object",
+              "required": ["dx", "dy"],
+              "additionalProperties": false,
+              "properties": {
+                "dx": { "type": "number" },
+                "dy": { "type": "number" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "targetRegionId", "axis", "startRefId", "endRefId", "thickness"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "interval" },
+            "targetRegionId": { "$ref": "#/$defs/EntityID" },
+            "axis": { "enum": ["x", "y"] },
+            "startRefId": { "$ref": "#/$defs/EntityID" },
+            "endRefId": { "$ref": "#/$defs/EntityID" },
+            "thickness": { "type": ["number", "string"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "entityId", "referenceEntityId", "delta"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "offset" },
+            "entityId": { "$ref": "#/$defs/EntityID" },
+            "referenceEntityId": { "$ref": "#/$defs/EntityID" },
+            "delta": {
+              "type": "object",
+              "required": ["dx", "dy"],
+              "additionalProperties": false,
+              "properties": {
+                "dx": { "type": "number" },
+                "dy": { "type": "number" }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "entityIds", "axis", "monotonic", "gapToken"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "distribute" },
+            "entityIds": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/EntityID" } },
+            "axis": { "enum": ["x", "y", "angular"] },
+            "monotonic": { "type": "boolean" },
+            "gapToken": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

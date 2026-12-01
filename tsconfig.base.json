@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "composite": true,
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@udsg/schema": ["./packages/schema/index.ts"],
+      "@udsg/schema/*": ["./packages/schema/*"],
+      "@udsg/tokens": ["./packages/tokens/index.ts"],
+      "@udsg/tokens/*": ["./packages/tokens/*"]
+    }
+  }
+}
