@@ -77,6 +77,8 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-4 — Theme Catalog & Deterministic SVG/PNG Renderer | status: DONE
 
+**Commit:** `d6a7a54`
+
 ### Delivered (`packages/tokens`, `packages/renderer`, and `examples/`)
 
 #### 1. Workspace, Themes & Bundled Font Wiring

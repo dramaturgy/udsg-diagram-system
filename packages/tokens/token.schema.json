@@ -3,6 +3,7 @@
   "title": "UDSGTokenDictionary",
   "type": "object",
   "required": ["themeId", "version", "primitives", "semanticRoles"],
+  "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
     "themeId": { "type": "string", "minLength": 1 },
@@ -13,7 +14,14 @@
       "additionalProperties": {
         "type": "object",
         "additionalProperties": {
-          "type": ["string", "number", "array"]
+          "oneOf": [
+            { "type": "string" },
+            { "type": "number" },
+            {
+              "type": "array",
+              "items": { "type": "number" }
+            }
+          ]
         }
       }
     }

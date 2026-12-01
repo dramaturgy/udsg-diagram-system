@@ -101,6 +101,10 @@ describe("Built-In Theme Catalog (@udsg/tokens)", () => {
       const resolver = new DesignTokenResolver(dict);
 
       for (const role of CANONICAL_ROLES) {
+        expect(
+          Object.prototype.hasOwnProperty.call(dict.semanticRoles, role),
+          `Theme "${themeId}" should explicitly define semanticRole "${role}"`
+        ).toBe(true);
         const style = resolver.resolveSemanticRole(role);
         expect(style.fill.startsWith("{")).toBe(false);
         expect(style.stroke.startsWith("{")).toBe(false);

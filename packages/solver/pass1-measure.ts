@@ -249,7 +249,7 @@ export function expandForInscribedShape(
       const capRy = Math.min(14, Math.max(8, innerH * 0.16));
       return {
         width: innerW,
-        height: innerH + 2 * capRy,
+        height: innerH + 2.6 * capRy,
       };
     }
   }
@@ -299,11 +299,14 @@ export function computeInscribedInnerBox(
 
     case "cylinder": {
       const capRy = Math.min(14, Math.max(6, h * 0.14));
+      const topClearance = 1.85 * capRy;
+      const bottomClearance = 0.75 * capRy;
       const iw = Math.max(0, w - 2 * padding);
-      const ih = Math.max(0, h - 2 * capRy - 2 * padding);
+      const availableBodyH = Math.max(0, h - topClearance - bottomClearance);
+      const ih = Math.max(0, availableBodyH - 2 * padding);
       return {
         x: x + (w - iw) / 2,
-        y: y + capRy + Math.max(0, h - 2 * capRy - ih) / 2,
+        y: y + topClearance + Math.max(0, availableBodyH - ih) / 2,
         width: iw,
         height: ih,
       };
