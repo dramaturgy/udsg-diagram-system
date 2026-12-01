@@ -1,0 +1,42 @@
+{
+  "macro": "sequence",
+  "themeId": "blueprint-light",
+  "participants": [
+    { "id": "client", "label": "SPA Client" },
+    { "id": "api", "label": "API Gateway" }
+  ],
+  "messages": [
+    {
+      "id": "m1_login",
+      "from": "client",
+      "to": "api",
+      "label": "POST /oauth/token",
+      "kind": "sync",
+      "activate": true
+    },
+    {
+      "id": "m2_self_validate",
+      "from": "api",
+      "to": "api",
+      "label": "verifyPKCE()",
+      "kind": "sync",
+      "activate": true
+    },
+    {
+      "id": "m3_self_done",
+      "from": "api",
+      "to": "api",
+      "label": "pkceValid = true",
+      "kind": "return",
+      "deactivate": true
+    },
+    {
+      "id": "m4_jwt",
+      "from": "api",
+      "to": "client",
+      "label": "200 OK { access_token }",
+      "kind": "return",
+      "deactivate": true
+    }
+  ]
+}

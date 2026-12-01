@@ -1,0 +1,584 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "direction": "TB",
+        "tracks": [
+          {
+            "id": "track_p_client",
+            "index": 0,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "track_p_api",
+            "index": 1,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "track_y_header",
+            "index": 0,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "track_y_footer",
+            "index": 1,
+            "axis": "y",
+            "size": "auto"
+          }
+        ],
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "sequence"
+        }
+      }
+    },
+    "regions": {
+      "reg_part_client": {
+        "id": "reg_part_client",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "participant_header",
+          "participantId": "client"
+        }
+      },
+      "reg_lifeline_end_client": {
+        "id": "reg_lifeline_end_client",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "connector.lifeline",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 0,
+          "height": 0
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fillOpacity": 0,
+          "strokeWidth": 0
+        },
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "lifeline_end",
+          "participantId": "client"
+        }
+      },
+      "reg_part_api": {
+        "id": "reg_part_api",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "participant_header",
+          "participantId": "api"
+        }
+      },
+      "reg_lifeline_end_api": {
+        "id": "reg_lifeline_end_api",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "connector.lifeline",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 0,
+          "height": 0
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fillOpacity": 0,
+          "strokeWidth": 0
+        },
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "lifeline_end",
+          "participantId": "api"
+        }
+      },
+      "reg_act_api_m1_login": {
+        "id": "reg_act_api_m1_login",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_interval_act_api_m1_login"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "activation",
+          "participantId": "api",
+          "nestingDepth": 0,
+          "isSelfCall": false
+        }
+      },
+      "reg_act_api_m2_self_validate": {
+        "id": "reg_act_api_m2_self_validate",
+        "kind": "region",
+        "zIndex": 7,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_interval_act_api_m2_self_validate"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "activation",
+          "participantId": "api",
+          "nestingDepth": 1,
+          "isSelfCall": true
+        }
+      }
+    },
+    "paths": {
+      "path_lifeline_client": {
+        "id": "path_lifeline_client",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.lifeline",
+        "fieldId": "field_root",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_part_client"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_lifeline_end_client"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "lifeline",
+          "participantId": "client"
+        }
+      },
+      "path_lifeline_api": {
+        "id": "path_lifeline_api",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.lifeline",
+        "fieldId": "field_root",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_part_api"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_lifeline_end_api"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "sequence",
+          "role": "lifeline",
+          "participantId": "api"
+        }
+      },
+      "path_msg_m1_login": {
+        "id": "path_msg_m1_login",
+        "kind": "path",
+        "zIndex": 8,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "path_lifeline_client"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_act_api_m1_login",
+            "path_lifeline_api"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "sequence",
+          "messageId": "m1_login",
+          "stepIndex": 0,
+          "kind": "sync"
+        }
+      },
+      "path_msg_m2_self_validate": {
+        "id": "path_msg_m2_self_validate",
+        "kind": "path",
+        "zIndex": 8,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_act_api_m1_login",
+            "path_lifeline_api"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_act_api_m2_self_validate",
+            "path_lifeline_api"
+          ],
+          "port": "right"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "sequence",
+          "messageId": "m2_self_validate",
+          "stepIndex": 1,
+          "kind": "sync"
+        }
+      },
+      "path_msg_m3_self_done": {
+        "id": "path_msg_m3_self_done",
+        "kind": "path",
+        "zIndex": 8,
+        "semanticRole": "connector.async",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_act_api_m2_self_validate",
+            "path_lifeline_api"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_act_api_m1_login",
+            "path_lifeline_api"
+          ],
+          "port": "right"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "sequence",
+          "messageId": "m3_self_done",
+          "stepIndex": 2,
+          "kind": "return"
+        }
+      },
+      "path_msg_m4_jwt": {
+        "id": "path_msg_m4_jwt",
+        "kind": "path",
+        "zIndex": 8,
+        "semanticRole": "connector.async",
+        "fieldId": "field_root",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_act_api_m1_login",
+            "path_lifeline_api"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "path_lifeline_client"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "sequence",
+          "messageId": "m4_jwt",
+          "stepIndex": 3,
+          "kind": "return"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_part_client": {
+        "id": "glyph_part_client",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "SPA Client",
+          "align": "center"
+        }
+      },
+      "glyph_part_api": {
+        "id": "glyph_part_api",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "API Gateway",
+          "align": "center"
+        }
+      },
+      "glyph_msg_m1_login": {
+        "id": "glyph_msg_m1_login",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "POST /oauth/token",
+          "align": "center"
+        }
+      },
+      "glyph_msg_m2_self_validate": {
+        "id": "glyph_msg_m2_self_validate",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "verifyPKCE()",
+          "align": "center"
+        }
+      },
+      "glyph_msg_m3_self_done": {
+        "id": "glyph_msg_m3_self_done",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "pkceValid = true",
+          "align": "center"
+        }
+      },
+      "glyph_msg_m4_jwt": {
+        "id": "glyph_msg_m4_jwt",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "200 OK { access_token }",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_part_client",
+        "type": "contain",
+        "parentRegionId": "reg_part_client",
+        "childIds": [
+          "glyph_part_client"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_x_part_client",
+        "type": "track",
+        "entityId": "reg_part_client",
+        "fieldId": "field_root",
+        "trackId": "track_p_client",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_y_part_client",
+        "type": "track",
+        "entityId": "reg_part_client",
+        "fieldId": "field_root",
+        "trackId": "track_y_header",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_x_end_client",
+        "type": "track",
+        "entityId": "reg_lifeline_end_client",
+        "fieldId": "field_root",
+        "trackId": "track_p_client",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_y_end_client",
+        "type": "track",
+        "entityId": "reg_lifeline_end_client",
+        "fieldId": "field_root",
+        "trackId": "track_y_footer",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_part_api",
+        "type": "contain",
+        "parentRegionId": "reg_part_api",
+        "childIds": [
+          "glyph_part_api"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_x_part_api",
+        "type": "track",
+        "entityId": "reg_part_api",
+        "fieldId": "field_root",
+        "trackId": "track_p_api",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_y_part_api",
+        "type": "track",
+        "entityId": "reg_part_api",
+        "fieldId": "field_root",
+        "trackId": "track_y_header",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_x_end_api",
+        "type": "track",
+        "entityId": "reg_lifeline_end_api",
+        "fieldId": "field_root",
+        "trackId": "track_p_api",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_y_end_api",
+        "type": "track",
+        "entityId": "reg_lifeline_end_api",
+        "fieldId": "field_root",
+        "trackId": "track_y_footer",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_interval_act_api_m1_login",
+        "type": "interval",
+        "targetRegionId": "reg_act_api_m1_login",
+        "axis": "y",
+        "startRefId": "path_msg_m1_login",
+        "endRefId": "path_msg_m4_jwt",
+        "thickness": "{primitives.space.sm}"
+      },
+      {
+        "id": "cst_track_act_api_m1_login",
+        "type": "track",
+        "entityId": "reg_act_api_m1_login",
+        "fieldId": "field_root",
+        "trackId": "track_p_api",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_interval_act_api_m2_self_validate",
+        "type": "interval",
+        "targetRegionId": "reg_act_api_m2_self_validate",
+        "axis": "y",
+        "startRefId": "path_msg_m2_self_validate",
+        "endRefId": "path_msg_m3_self_done",
+        "thickness": "{primitives.space.sm}"
+      },
+      {
+        "id": "cst_offset_act_api_m2_self_validate",
+        "type": "offset",
+        "entityId": "reg_act_api_m2_self_validate",
+        "referenceEntityId": "reg_act_api_m1_login",
+        "delta": {
+          "dx": 8,
+          "dy": 0
+        }
+      },
+      {
+        "id": "cst_anchor_msg_m1_login",
+        "type": "anchor",
+        "entityId": "glyph_msg_m1_login",
+        "targetId": "path_msg_m1_login",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_msg_m2_self_validate",
+        "type": "anchor",
+        "entityId": "glyph_msg_m2_self_validate",
+        "targetId": "path_msg_m2_self_validate",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_msg_m3_self_done",
+        "type": "anchor",
+        "entityId": "glyph_msg_m3_self_done",
+        "targetId": "path_msg_m3_self_done",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_msg_m4_jwt",
+        "type": "anchor",
+        "entityId": "glyph_msg_m4_jwt",
+        "targetId": "path_msg_m4_jwt",
+        "position": 0.5
+      },
+      {
+        "id": "cst_distribute_timeline",
+        "type": "distribute",
+        "entityIds": [
+          "reg_part_client",
+          "path_msg_m1_login",
+          "path_msg_m2_self_validate",
+          "path_msg_m3_self_done",
+          "path_msg_m4_jwt",
+          "reg_lifeline_end_client"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.lg"
+      }
+    ]
+  }
+}

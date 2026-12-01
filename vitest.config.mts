@@ -6,6 +6,7 @@ export default defineConfig({
     alias: {
       "@udsg/schema": resolve(import.meta.dirname, "packages/schema/index.ts"),
       "@udsg/tokens": resolve(import.meta.dirname, "packages/tokens/index.ts"),
+      "@udsg/compiler": resolve(import.meta.dirname, "packages/compiler/index.ts"),
     },
   },
   test: {

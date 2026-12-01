@@ -7,7 +7,8 @@
   },
   "references": [
     { "path": "./packages/schema" },
-    { "path": "./packages/tokens" }
+    { "path": "./packages/tokens" },
+    { "path": "./packages/compiler" }
   ],
   "include": [
     "packages/**/*.test.ts",

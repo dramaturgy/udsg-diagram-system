@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+import { isValidSceneGraph, validateSceneGraph } from "@udsg/schema";
+import {
+  compileDiagramInput,
+  compileMacro,
+  validateReferentialIntegrity,
+  type FlowchartMacroInput,
+} from "@udsg/compiler";
+
+describe("Flowchart Macro Compiler", () => {
+  it("compiles a topological flowchart with groups, icons, and labeled edges into valid UDSG", () => {
+    const macro: FlowchartMacroInput = {
+      macro: "flowchart",
+      themeId: "blueprint-light",
+      direction: "TB",
+      groups: [
+        {
+          id: "backend_vpc",
+          label: "Backend VPC",
+          nodeIds: ["api", "auth_gate", "db"],
+        },
+      ],
+      nodes: [
+        { id: "client", label: "Web Client", shape: "ellipse", semanticRole: "entity.secondary" },
+        { id: "api", label: "API Gateway", icon: "server", semanticRole: "entity.primary" },
+        { id: "auth_gate", label: "Valid Token?", shape: "diamond", semanticRole: "entity.accent" },
+        { id: "db", label: "Primary DB", shape: "cylinder", icon: "database" },
+        { id: "audit", label: "Audit Queue", shape: "hexagon", semanticRole: "entity.status.warning" },
+      ],
+      edges: [
+        { from: "client", to: "api", label: "HTTPS" },
+        { from: "api", to: "auth_gate" },
+        { from: "auth_gate", to: "db", label: "yes", fromPort: "bottom", toPort: "top" },
+        { from: "auth_gate", to: "audit", label: "no (async)", kind: "async" },
+        // Parallel edge between api and audit
+        { from: "api", to: "audit", kind: "async" },
+        { from: "api", to: "audit", label: "metrics", kind: "async" },
+      ],
+    };
+
+    const graph = compileMacro(macro);
+
+    // 1. Validates cleanly against packages/schema/udsg.schema.json + referential integrity
+    const schemaCheck = validateSceneGraph(graph);
+    expect(schemaCheck.valid).toBe(true);
+    expect(validateReferentialIntegrity(graph)).toEqual({ valid: true, issues: [] });
+
+    // 2. Root Field uses topological mode
+    expect(graph.entities.fields.field_root).toMatchObject({
+      kind: "field",
+      parentRegionId: null,
+      mode: "topological",
+      direction: "TB",
+      collisionPolicy: "permeable",
+    });
+
+    // 3. Nodes expand into Region + Glyph (+ Icon) + ContainConstraint
+    expect(graph.entities.regions.reg_db?.definition).toEqual({
+      mode: "parametric",
+      shape: "cylinder",
+    });
+    expect(graph.entities.glyphs.glyph_icon_db?.content).toEqual({
+      contentType: "vector_icon",
+      iconKey: "database",
+      aspectRatio: 1,
+    });
+    const dbContain = graph.operators.constraints.find(
+      (c) => c.id === "cst_contain_db"
+    );
+    expect(dbContain).toMatchObject({
+      type: "contain",
+      parentRegionId: "reg_db",
+      childIds: ["glyph_icon_db", "glyph_db"],
+      layout: "stack_h",
+      paddingToken: "space.md",
+    });
+
+    // 4. Group expands into zone.boundary Region + ContainConstraint
+    expect(graph.entities.regions.reg_group_backend_vpc?.semanticRole).toBe("zone.boundary");
+    const groupContain = graph.operators.constraints.find(
+      (c) => c.id === "cst_contain_group_backend_vpc"
+    );
+    expect(groupContain).toMatchObject({
+      type: "contain",
+      parentRegionId: "reg_group_backend_vpc",
+      childIds: ["glyph_group_backend_vpc", "reg_api", "reg_auth_gate", "reg_db"],
+    });
+
+    // 5. Labeled and async edges expand into Path + anchored Glyph at t=0.5
+    expect(graph.entities.paths.path_auth_gate_to_audit).toMatchObject({
+      semanticRole: "connector.async",
+      endMarker: "arrow_open",
+    });
+    const edgeAnchor = graph.operators.constraints.find(
+      (c) => c.id === "cst_anchor_edge_auth_gate_to_db"
+    );
+    expect(edgeAnchor).toMatchObject({
+      type: "anchor",
+      entityId: "glyph_edge_auth_gate_to_db",
+      targetId: "path_auth_gate_to_db",
+      position: 0.5,
+    });
+
+    // 6.Deterministic output + compileDiagramInput passthrough
+    expect(compileMacro(macro)).toEqual(graph);
+    expect(compileDiagramInput(graph)).toEqual(graph);
+  });
+
+  it("compiles swimlane flowcharts into track Fields with cross-axis TrackConstraints and cycle-safe DistributeConstraints", () => {
+    const swimlaneMacro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "LR",
+      lanes: [
+        { id: "frontend", label: "Frontend" },
+        { id: "orders", label: "Order Service", size: 220 },
+        { id: "payments", label: "Billing" },
+      ],
+      nodes: [
+        { id: "checkout", label: "Submit Cart", laneId: "frontend" },
+        { id: "create_order", label: "Create Order", laneId: "orders" },
+        { id: "charge", label: "Charge Card", laneId: "payments", shape: "diamond" },
+        { id: "confirm", label: "Order Confirmed", laneId: "frontend", semanticRole: "entity.status.success" },
+      ],
+      edges: [
+        { from: "checkout", to: "create_order" },
+        { from: "create_order", to: "charge" },
+        // Retry feedback back-edge (cycle!) must not produce contradictory monotonic DistributeConstraint
+        { from: "charge", to: "create_order", label: "retry", kind: "async" },
+        { from: "charge", to: "confirm", label: "paid" },
+      ],
+    };
+
+    const graph = compileMacro(swimlaneMacro);
+    expect(isValidSceneGraph(graph)).toBe(true);
+    expect(validateReferentialIntegrity(graph).valid).toBe(true);
+
+    // Root Field uses mode: "track" with Y-axis lane bands (cross-axis to LR flow)
+    const rootField = graph.entities.fields.field_root;
+    expect(rootField.mode).toBe("track");
+    expect(rootField.tracks).toEqual([
+      { id: "track_lane_frontend", index: 0, axis: "y", size: "auto" },
+      { id: "track_lane_orders", index: 1, axis: "y", size: 220 },
+      { id: "track_lane_payments", index: 2, axis: "y", size: "auto" },
+    ]);
+
+    // Nodes are pinned to their respective swimlane tracks
+    const nodeTracks = graph.operators.constraints.filter(
+      (c) => c.type === "track" && c.id.startsWith("cst_track_node_")
+    );
+    expect(nodeTracks).toHaveLength(4);
+
+    // Forward DAG edges generate X-axis monotonic DistributeConstraints, omitting the retry back-edge
+    const distributes = graph.operators.constraints.filter(
+      (c): c is Extract<typeof c, { type: "distribute" }> => c.type === "distribute"
+    );
+    expect(distributes).toHaveLength(3);
+    expect(distributes.map((d) => d.entityIds)).toEqual([
+      ["reg_checkout", "reg_create_order"],
+      ["reg_create_order", "reg_charge"],
+      ["reg_charge", "reg_confirm"],
+    ]);
+    for (const d of distributes) {
+      expect(d.axis).toBe("x");
+      expect(d.monotonic).toBe(true);
+    }
+  });
+
+  it("rejects malformed flowchart macro inputs", () => {
+    expect(() =>
+      compileMacro({ macro: "flowchart", nodes: [], edges: [] })
+    ).toThrow(/at least one node/);
+
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        lanes: [{ id: "l1", label: "Lane 1" }],
+        nodes: [{ id: "n1", label: "Unassigned Node" }],
+        edges: [],
+      })
+    ).toThrow(/must specify a laneId/);
+
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        nodes: [{ id: "n1", label: "Node 1" }],
+        edges: [{ from: "n1", to: "missing" }],
+      })
+    ).toThrow(/unknown target node/);
+  });
+});

@@ -20,7 +20,9 @@
       "@udsg/schema": ["./packages/schema/index.ts"],
       "@udsg/schema/*": ["./packages/schema/*"],
       "@udsg/tokens": ["./packages/tokens/index.ts"],
-      "@udsg/tokens/*": ["./packages/tokens/*"]
+      "@udsg/tokens/*": ["./packages/tokens/*"],
+      "@udsg/compiler": ["./packages/compiler/index.ts"],
+      "@udsg/compiler/*": ["./packages/compiler/*"]
     }
   }
 }

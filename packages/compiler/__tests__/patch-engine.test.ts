@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+import { isValidSceneGraph, type UniversalDiagramSceneGraph } from "@udsg/schema";
+import {
+  applySceneGraphPatch,
+  compileMacro,
+  JsonPatchError,
+  ReferentialIntegrityError,
+  type JsonPatchOperation,
+} from "@udsg/compiler";
+
+function createApiDbFlowchart(): UniversalDiagramSceneGraph {
+  return compileMacro({
+    macro: "flowchart",
+    nodes: [
+      { id: "api", label: "API Gateway" },
+      { id: "db", label: "PostgreSQL", shape: "cylinder" },
+    ],
+    edges: [{ id: "api_db", from: "api", to: "db", label: "SQL" }],
+  });
+}
+
+describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
+  it("applies surgical style, text, test/copy/move, and topological node-insertion patches", () => {
+    const baseGraph = createApiDbFlowchart();
+    const snapshot = structuredClone(baseGraph);
+
+    // 1. Style highlight + label rename + RFC 6901 ~0/~1 escaped meta keys
+    const styled = applySceneGraphPatch(baseGraph, [
+      {
+        op: "test",
+        path: "/entities/glyphs/glyph_api/content/text",
+        value: "API Gateway",
+      },
+      {
+        op: "replace",
+        path: "/entities/glyphs/glyph_api/content/text",
+        value: "API Gateway v2",
+      },
+      {
+        op: "add",
+        path: "/entities/regions/reg_db/tokenOverrides",
+        value: {
+          fill: "{primitives.color.rose.50}",
+          stroke: "{primitives.color.rose.500}",
+        },
+      },
+      {
+        op: "add",
+        path: "/entities/regions/reg_db/meta/route~1path~0v1",
+        value: "/db/primary",
+      },
+    ]);
+
+    // Input remains strictly immutable
+    expect(baseGraph).toEqual(snapshot);
+    expect(isValidSceneGraph(styled)).toBe(true);
+    expect(styled.entities.glyphs.glyph_api.content).toMatchObject({
+      text: "API Gateway v2",
+    });
+    expect(styled.entities.regions.reg_db.tokenOverrides).toEqual({
+      fill: "{primitives.color.rose.50}",
+      stroke: "{primitives.color.rose.500}",
+    });
+    expect(styled.entities.regions.reg_db.meta?.["route/path~v1"]).toBe("/db/primary");
+
+    // 2. Topological insertion: "Add a Redis cache between API and DB"
+    const insertRedisPatch: JsonPatchOperation[] = [
+      {
+        op: "add",
+        path: "/entities/regions/reg_redis",
+        value: {
+          id: "reg_redis",
+          kind: "region",
+          zIndex: 10,
+          semanticRole: "entity.accent",
+          fieldId: "field_root",
+          definition: { mode: "parametric", shape: "cylinder" },
+          clipChildren: false,
+        },
+      },
+      {
+        op: "add",
+        path: "/entities/glyphs/glyph_redis",
+        value: {
+          id: "glyph_redis",
+          kind: "glyph",
+          zIndex: 11,
+          semanticRole: "glyph.label.node",
+          fieldId: "field_root",
+          content: { contentType: "text", text: "Redis Cache", align: "center" },
+        },
+      },
+      {
+        op: "add",
+        path: "/operators/constraints/-",
+        value: {
+          id: "cst_contain_redis",
+          type: "contain",
+          parentRegionId: "reg_redis",
+          childIds: ["glyph_redis"],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.md",
+        },
+      },
+      // Re-target existing API -> DB path to terminate at Redis
+      {
+        op: "replace",
+        path: "/entities/paths/path_api_db/end/targetIds/0",
+        value: "reg_redis",
+      },
+      // Add new Redis -> DB path (using copy + replace on id & endpoints)
+      {
+        op: "copy",
+        from: "/entities/paths/path_api_db",
+        path: "/entities/paths/path_redis_db",
+      },
+      {
+        op: "replace",
+        path: "/entities/paths/path_redis_db/id",
+        value: "path_redis_db",
+      },
+      {
+        op: "replace",
+        path: "/entities/paths/path_redis_db/start/targetIds/0",
+        value: "reg_redis",
+      },
+      {
+        op: "replace",
+        path: "/entities/paths/path_redis_db/end/targetIds/0",
+        value: "reg_db",
+      },
+    ];
+
+    const withRedis = applySceneGraphPatch(styled, insertRedisPatch);
+    expect(isValidSceneGraph(withRedis)).toBe(true);
+    expect(withRedis.entities.paths.path_api_db.end.targetIds).toEqual(["reg_redis"]);
+    expect(withRedis.entities.paths.path_redis_db.start.targetIds).toEqual(["reg_redis"]);
+    expect(withRedis.entities.paths.path_redis_db.end.targetIds).toEqual(["reg_db"]);
+  });
+
+  describe("rejects edits that leave dangling EntityID references without mutating input", () => {
+    it("rejects removing a Region still referenced by a Path or ContainConstraint", () => {
+      // Case A: Region referenced by BOTH a Path endpoint and a ContainConstraint
+      const graph = createApiDbFlowchart();
+      const snapshot = structuredClone(graph);
+
+      let caughtError: unknown;
+      try {
+        applySceneGraphPatch(graph, [{ op: "remove", path: "/entities/regions/reg_db" }]);
+      } catch (err) {
+        caughtError = err;
+      }
+
+      expect(caughtError).toBeInstanceOf(ReferentialIntegrityError);
+      const issues = (caughtError as ReferentialIntegrityError).issues;
+      expect(
+        issues.some(
+          (i) =>
+            i.location === "/entities/paths/path_api_db/end/targetIds/0" &&
+            i.referencedId === "reg_db"
+        )
+      ).toBe(true);
+      expect(
+        issues.some(
+          (i) =>
+            i.location.endsWith("/parentRegionId") && i.referencedId === "reg_db"
+        )
+      ).toBe(true);
+      expect(graph).toEqual(snapshot);
+
+      // Case B: Disconnected Region referenced ONLY by a ContainConstraint (no Path references)
+      const disconnectedGraph = compileMacro({
+        macro: "flowchart",
+        nodes: [
+          { id: "api", label: "API Gateway" },
+          { id: "isolated", label: "Isolated Worker" },
+        ],
+        edges: [],
+      });
+      const disconnectedSnapshot = structuredClone(disconnectedGraph);
+
+      expect(() =>
+        applySceneGraphPatch(disconnectedGraph, [
+          { op: "remove", path: "/entities/regions/reg_isolated" },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+      expect(disconnectedGraph).toEqual(disconnectedSnapshot);
+    });
+
+    it("rejects removing a Glyph still referenced by ContainConstraint or AnchorConstraint", () => {
+      const graph = createApiDbFlowchart();
+      const snapshot = structuredClone(graph);
+
+      // glyph_db is referenced by cst_contain_db
+      expect(() =>
+        applySceneGraphPatch(graph, [{ op: "remove", path: "/entities/glyphs/glyph_db" }])
+      ).toThrow(ReferentialIntegrityError);
+      expect(graph).toEqual(snapshot);
+
+      // glyph_edge_api_db is referenced by cst_anchor_edge_api_db
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          { op: "remove", path: "/entities/glyphs/glyph_edge_api_db" },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+      expect(graph).toEqual(snapshot);
+    });
+
+    it("rejects removing a Path still referenced by IntervalConstraint or AnchorConstraint", () => {
+      const seqGraph = compileMacro({
+        macro: "sequence",
+        participants: [
+          { id: "a", label: "A" },
+          { id: "b", label: "B" },
+        ],
+        messages: [
+          { id: "call", from: "a", to: "b", label: "req()", activate: true },
+          { id: "ret", from: "b", to: "a", label: "res()", kind: "return", deactivate: true },
+        ],
+      });
+      const snapshot = structuredClone(seqGraph);
+
+      expect(() =>
+        applySceneGraphPatch(seqGraph, [
+          { op: "remove", path: "/entities/paths/path_msg_call" },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+      expect(seqGraph).toEqual(snapshot);
+    });
+
+    it("rejects dangling targetIds, missing tracks, orphaned derived Regions, and key/id mismatches", () => {
+      const graph = createApiDbFlowchart();
+
+      // Re-targeting Path to nonexistent entity
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "replace",
+            path: "/entities/paths/path_api_db/end/targetIds/0",
+            value: "reg_nonexistent",
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // Registry key !== entity.id mismatch
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "replace",
+            path: "/entities/regions/reg_db/id",
+            value: "reg_wrong_id",
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // Derived Region citing nonexistent BooleanGeometry / IntervalConstraint
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "add",
+            path: "/entities/regions/reg_orphan_derived",
+            value: {
+              id: "reg_orphan_derived",
+              kind: "region",
+              zIndex: 4,
+              semanticRole: "zone.overlap.intersection",
+              fieldId: "field_root",
+              definition: { mode: "derived", sourceOperatorId: "bool_missing" },
+              clipChildren: false,
+            },
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // Swimlane TrackConstraint citing removed track definition
+      const swimlaneGraph = compileMacro({
+        macro: "flowchart",
+        lanes: [
+          { id: "l1", label: "Lane 1" },
+          { id: "l2", label: "Lane 2" },
+        ],
+        nodes: [
+          { id: "n1", label: "Step 1", laneId: "l1" },
+          { id: "n2", label: "Step 2", laneId: "l2" },
+        ],
+        edges: [{ from: "n1", to: "n2" }],
+      });
+
+      expect(() =>
+        applySceneGraphPatch(swimlaneGraph, [
+          { op: "remove", path: "/entities/fields/field_root/tracks/1" },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+    });
+
+    it("rejects failed RFC 6902 test assertions, invalid pointers, and schema violations", () => {
+      const graph = createApiDbFlowchart();
+
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "test",
+            path: "/entities/glyphs/glyph_api/content/text",
+            value: "Wrong Label",
+          },
+        ])
+      ).toThrow(JsonPatchError);
+
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          { op: "remove", path: "/entities/regions/does_not_exist" },
+        ])
+      ).toThrow(JsonPatchError);
+
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          { op: "replace", path: "/version", value: "9.9.9" },
+        ])
+      ).toThrow(/failed schema validation/);
+    });
+  });
+});
