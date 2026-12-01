@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/schema" },
     { "path": "./packages/tokens" },
-    { "path": "./packages/compiler" }
+    { "path": "./packages/compiler" },
+    { "path": "./packages/solver" }
   ]
 }

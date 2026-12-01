@@ -1,0 +1,1427 @@
+import type {
+  AnchorConstraint,
+  EntityID,
+  Field,
+  Path,
+  PathEndpoint,
+  UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+import {
+  boxesOverlap,
+  buildPolylineSvgPath,
+  clamp,
+  computeMultiPolygonBounds,
+  computeMultiPolygonCentroid,
+  computePointsBounds,
+  computePolylineLength,
+  pointAndTangentAtFraction,
+  roundCoord,
+  sampleCubicBezier,
+  simplifyPolyline,
+  type BoundingBox,
+  type MultiPolygonGeometry,
+  type Point2D,
+} from "./geometry";
+import type { Pass1MeasurementState } from "./pass1-measure";
+import type { Pass2State } from "./pass2-fields";
+import {
+  assembleBoundaryLoopPolygon,
+  type Pass3RegionGeometry,
+  type Pass3State,
+} from "./pass3-booleans";
+
+// ============================================================================
+// PASS 4 STATE & CONTRACTS
+// ============================================================================
+
+export type PathCurveGeometry =
+  | { kind: "polyline" }
+  | { kind: "bezier"; p0: Point2D; c1: Point2D; c2: Point2D; p3: Point2D }
+  | {
+      kind: "arc";
+      start: Point2D;
+      end: Point2D;
+      rx: number;
+      ry: number;
+      largeArcFlag: 0 | 1;
+      sweepFlag: 0 | 1;
+    };
+
+export interface RoutedPathResult {
+  id: EntityID;
+  resolvedStartTargetId: EntityID;
+  resolvedEndTargetId: EntityID;
+  points: Point2D[];
+  curveGeometry: PathCurveGeometry;
+  svgPathData: string;
+  totalLength: number;
+  bounds: BoundingBox;
+}
+
+export interface Pass4State {
+  paths: Map<EntityID, RoutedPathResult>;
+  glyphBounds: Map<EntityID, BoundingBox>;
+}
+
+type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
+
+export function formatCurveSvgPath(
+  points: readonly Point2D[],
+  curveGeometry: PathCurveGeometry
+): string {
+  if (curveGeometry.kind === "bezier") {
+    const { p0, c1, c2, p3 } = curveGeometry;
+    return `M ${roundCoord(p0.x)} ${roundCoord(p0.y)} C ${roundCoord(c1.x)} ${roundCoord(c1.y)}, ${roundCoord(c2.x)} ${roundCoord(c2.y)}, ${roundCoord(p3.x)} ${roundCoord(p3.y)}`;
+  }
+  if (curveGeometry.kind === "arc") {
+    const { start, end, rx, ry, largeArcFlag, sweepFlag } = curveGeometry;
+    return `M ${roundCoord(start.x)} ${roundCoord(start.y)} A ${roundCoord(rx)} ${roundCoord(ry)} 0 ${largeArcFlag} ${sweepFlag} ${roundCoord(end.x)} ${roundCoord(end.y)}`;
+  }
+  return buildPolylineSvgPath(points);
+}
+
+// ============================================================================
+// TOPOLOGICAL PATH ORDERING & FALLBACK TARGET RESOLUTION
+// ============================================================================
+
+function sortPathsTopologically(
+  paths: readonly Path[],
+  pathIdSet: ReadonlySet<EntityID>
+): Path[] {
+  const byId = new Map<EntityID, Path>();
+  for (const p of paths) byId.set(p.id, p);
+
+  const visited = new Set<EntityID>();
+  const visiting = new Set<EntityID>();
+  const ordered: Path[] = [];
+
+  const visit = (p: Path): void => {
+    if (visited.has(p.id) || visiting.has(p.id)) return;
+    visiting.add(p.id);
+    for (const tid of [...p.start.targetIds, ...p.end.targetIds]) {
+      if (pathIdSet.has(tid) && tid !== p.id) {
+        const dep = byId.get(tid);
+        if (dep) visit(dep);
+      }
+    }
+    visiting.delete(p.id);
+    visited.add(p.id);
+    ordered.push(p);
+  };
+
+  for (const p of paths) {
+    visit(p);
+  }
+  return ordered;
+}
+
+function resolveEndpointTargetId(
+  endpoint: PathEndpoint,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+): EntityID {
+  for (const candidateId of endpoint.targetIds) {
+    const regionEntity = sceneGraph.entities.regions[candidateId];
+    if (regionEntity) {
+      const geom = pass3Regions.get(candidateId);
+      if (!geom) continue;
+      // Skip unmaterialized derived Regions (e.g. empty BooleanGeometry intersections)
+      if (
+        regionEntity.definition.mode === "derived" &&
+        geom.polygons.length === 0 &&
+        geom.bounds.width <= 0 &&
+        geom.bounds.height <= 0
+      ) {
+        continue;
+      }
+      return candidateId;
+    }
+
+    if (routedPaths.has(candidateId) || sceneGraph.entities.paths[candidateId]) {
+      if (routedPaths.has(candidateId)) {
+        return candidateId;
+      }
+    }
+  }
+
+  // Second pass if a referenced Path had a cycle and wasn't routed yet
+  for (const candidateId of endpoint.targetIds) {
+    if (
+      sceneGraph.entities.regions[candidateId] ||
+      sceneGraph.entities.paths[candidateId]
+    ) {
+      return candidateId;
+    }
+  }
+
+  return endpoint.targetIds[0] ?? "";
+}
+
+// ============================================================================
+// ENDPOINT PORT & COORDINATE ATTACHMENT (WITH GUARDRAIL #3)
+// ============================================================================
+
+function getTargetHintPoint(
+  targetId: EntityID,
+  axial: { x?: number; y?: number } | undefined,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+): Point2D {
+  const reg = pass3Regions.get(targetId);
+  if (reg) {
+    return {
+      x:
+        axial?.x !== undefined
+          ? clamp(axial.x, reg.bounds.x, reg.bounds.x + reg.bounds.width)
+          : reg.centroid.x,
+      y:
+        axial?.y !== undefined
+          ? clamp(axial.y, reg.bounds.y, reg.bounds.y + reg.bounds.height)
+          : reg.centroid.y,
+    };
+  }
+
+  const rp = routedPaths.get(targetId);
+  if (rp && rp.points.length > 0) {
+    if (axial?.y !== undefined && rp.bounds.height >= rp.bounds.width) {
+      return interpolatePathAtAxis(rp.points, "y", axial.y);
+    }
+    if (axial?.x !== undefined && rp.bounds.width > rp.bounds.height) {
+      return interpolatePathAtAxis(rp.points, "x", axial.x);
+    }
+    return pointAndTangentAtFraction(rp.points, 0.5).point;
+  }
+
+  return { x: axial?.x ?? 0, y: axial?.y ?? 0 };
+}
+
+function interpolatePathAtAxis(
+  points: readonly Point2D[],
+  axis: "x" | "y",
+  targetCoord: number
+): Point2D {
+  if (points.length === 0) return { x: 0, y: 0 };
+  if (points.length === 1) return { ...points[0]! };
+
+  const bounds = computePointsBounds(points);
+  const clamped =
+    axis === "y"
+      ? clamp(targetCoord, bounds.y, bounds.y + bounds.height)
+      : clamp(targetCoord, bounds.x, bounds.x + bounds.width);
+
+  for (let i = 0; i + 1 < points.length; i++) {
+    const p0 = points[i]!;
+    const p1 = points[i + 1]!;
+    const c0 = axis === "y" ? p0.y : p0.x;
+    const c1 = axis === "y" ? p1.y : p1.x;
+    const lo = Math.min(c0, c1);
+    const hi = Math.max(c0, c1);
+    if (clamped >= lo - 1e-4 && clamped <= hi + 1e-4) {
+      const span = c1 - c0;
+      const t = Math.abs(span) > 1e-6 ? clamp((clamped - c0) / span, 0, 1) : 0;
+      return {
+        x: p0.x + (p1.x - p0.x) * t,
+        y: p0.y + (p1.y - p0.y) * t,
+      };
+    }
+  }
+
+  return pointAndTangentAtFraction(points, 0.5).point;
+}
+
+function intersectPolygonHorizontal(
+  polygons: MultiPolygonGeometry,
+  y: number,
+  side: "left" | "right",
+  fallbackX: number
+): number {
+  const xs: number[] = [];
+  for (const poly of polygons) {
+    for (const ring of poly) {
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const [x0, y0] = ring[i]!;
+        const [x1, y1] = ring[i + 1]!;
+        const lo = Math.min(y0, y1);
+        const hi = Math.max(y0, y1);
+        if (y >= lo - 1e-4 && y <= hi + 1e-4) {
+          if (Math.abs(y1 - y0) <= 1e-6) {
+            xs.push(x0, x1);
+          } else {
+            const t = clamp((y - y0) / (y1 - y0), 0, 1);
+            xs.push(x0 + (x1 - x0) * t);
+          }
+        }
+      }
+    }
+  }
+  if (xs.length === 0) return fallbackX;
+  return side === "left" ? Math.min(...xs) : Math.max(...xs);
+}
+
+function intersectPolygonVertical(
+  polygons: MultiPolygonGeometry,
+  x: number,
+  side: "top" | "bottom",
+  fallbackY: number
+): number {
+  const ys: number[] = [];
+  for (const poly of polygons) {
+    for (const ring of poly) {
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const [x0, y0] = ring[i]!;
+        const [x1, y1] = ring[i + 1]!;
+        const lo = Math.min(x0, x1);
+        const hi = Math.max(x0, x1);
+        if (x >= lo - 1e-4 && x <= hi + 1e-4) {
+          if (Math.abs(x1 - x0) <= 1e-6) {
+            ys.push(y0, y1);
+          } else {
+            const t = clamp((x - x0) / (x1 - x0), 0, 1);
+            ys.push(y0 + (y1 - y0) * t);
+          }
+        }
+      }
+    }
+  }
+  if (ys.length === 0) return fallbackY;
+  return side === "top" ? Math.min(...ys) : Math.max(...ys);
+}
+
+function resolveEndpointPointAndPort(
+  endpoint: PathEndpoint,
+  resolvedTargetId: EntityID,
+  oppositeHint: Point2D,
+  axial: { x?: number; y?: number } | undefined,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+): { point: Point2D; port: CardinalPort } {
+  const reg = pass3Regions.get(resolvedTargetId);
+  if (reg) {
+    const b = reg.bounds;
+    let port: CardinalPort;
+
+    if (endpoint.port && endpoint.port !== "auto") {
+      port = endpoint.port;
+    } else if (axial?.y !== undefined) {
+      // Guardrail #3: Horizontal axial path attaches to left/right side face
+      if (oppositeHint.x < reg.centroid.x - 1e-3) port = "left";
+      else if (oppositeHint.x > reg.centroid.x + 1e-3) port = "right";
+      else port = "right";
+    } else if (axial?.x !== undefined) {
+      if (oppositeHint.y < reg.centroid.y - 1e-3) port = "top";
+      else if (oppositeHint.y > reg.centroid.y + 1e-3) port = "bottom";
+      else port = "bottom";
+    } else {
+      const dx = oppositeHint.x - reg.centroid.x;
+      const dy = oppositeHint.y - reg.centroid.y;
+      const normX = Math.abs(dx) / Math.max(16, b.width);
+      const normY = Math.abs(dy) / Math.max(16, b.height);
+      if (normX > normY) {
+        port = dx >= 0 ? "right" : "left";
+      } else {
+        port = dy >= 0 ? "bottom" : "top";
+      }
+    }
+
+    if (port === "center" || (b.width <= 0 && b.height <= 0)) {
+      return { point: { ...reg.centroid }, port: "center" };
+    }
+
+    if (port === "left" || port === "right") {
+      // Guardrail #3: Preserve Pass-2 solved Y instead of snapping to height / 2
+      const y =
+        axial?.y !== undefined && endpoint.t === undefined
+          ? clamp(axial.y, b.y, b.y + b.height)
+          : b.y + b.height * (endpoint.t ?? 0.5);
+      const fallbackX = port === "left" ? b.x : b.x + b.width;
+      const x = intersectPolygonHorizontal(reg.polygons, y, port, fallbackX);
+      return { point: { x, y }, port };
+    }
+
+    // top | bottom
+    const x =
+      axial?.x !== undefined && endpoint.t === undefined
+        ? clamp(axial.x, b.x, b.x + b.width)
+        : b.x + b.width * (endpoint.t ?? 0.5);
+    const fallbackY = port === "top" ? b.y : b.y + b.height;
+    const y = intersectPolygonVertical(reg.polygons, x, port, fallbackY);
+    return { point: { x, y }, port };
+  }
+
+  // Target is a routed Path (e.g. lifeline stem)
+  const targetPath = routedPaths.get(resolvedTargetId);
+  if (targetPath && targetPath.points.length > 0) {
+    let pt: Point2D;
+    if (endpoint.t !== undefined) {
+      pt = pointAndTangentAtFraction(targetPath.points, endpoint.t).point;
+    } else if (
+      axial?.y !== undefined &&
+      targetPath.bounds.height >= targetPath.bounds.width
+    ) {
+      // Guardrail #3: Clamp attachment Y along vertical target Path
+      pt = interpolatePathAtAxis(targetPath.points, "y", axial.y);
+    } else if (
+      axial?.x !== undefined &&
+      targetPath.bounds.width > targetPath.bounds.height
+    ) {
+      pt = interpolatePathAtAxis(targetPath.points, "x", axial.x);
+    } else {
+      pt = pointAndTangentAtFraction(targetPath.points, 0.5).point;
+    }
+
+    const port: CardinalPort =
+      endpoint.port && endpoint.port !== "auto"
+        ? endpoint.port
+        : Math.abs(oppositeHint.x - pt.x) >= Math.abs(oppositeHint.y - pt.y)
+          ? oppositeHint.x >= pt.x
+            ? "right"
+            : "left"
+          : oppositeHint.y >= pt.y
+            ? "bottom"
+            : "top";
+
+    return { point: pt, port };
+  }
+
+  return { point: { x: axial?.x ?? 0, y: axial?.y ?? 0 }, port: "center" };
+}
+
+// ============================================================================
+// OBSTACLE COLLECTION & DETERMINISTIC H/V CHANNEL A* ROUTING
+// ============================================================================
+
+function collectEntityFieldLineage(
+  entityId: EntityID,
+  sceneGraph: UniversalDiagramSceneGraph
+): Set<EntityID> {
+  const lineage = new Set<EntityID>();
+  const reg = sceneGraph.entities.regions[entityId];
+  const p = sceneGraph.entities.paths[entityId];
+  const g = sceneGraph.entities.glyphs[entityId];
+
+  let fieldId: EntityID | undefined = reg?.fieldId ?? p?.fieldId ?? g?.fieldId;
+  while (fieldId) {
+    if (lineage.has(fieldId)) break;
+    lineage.add(fieldId);
+    const f: Field | undefined = sceneGraph.entities.fields[fieldId];
+    if (!f || !f.parentRegionId) break;
+    fieldId = sceneGraph.entities.regions[f.parentRegionId]?.fieldId;
+  }
+  return lineage;
+}
+
+function pointStrictlyInsideBox(
+  pt: Point2D,
+  box: BoundingBox,
+  eps = 0.5
+): boolean {
+  return (
+    pt.x > box.x + eps &&
+    pt.x < box.x + box.width - eps &&
+    pt.y > box.y + eps &&
+    pt.y < box.y + box.height - eps
+  );
+}
+
+function collectObstaclesForPath(
+  startTargetId: EntityID,
+  endTargetId: EntityID,
+  startPt: Point2D,
+  endPt: Point2D,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  freeWrapperIds: ReadonlySet<EntityID>,
+  stretchRegionIds: ReadonlySet<EntityID>,
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>
+): BoundingBox[] {
+  const startLineage = collectEntityFieldLineage(startTargetId, sceneGraph);
+  const endLineage = collectEntityFieldLineage(endTargetId, sceneGraph);
+  const obstacles: BoundingBox[] = [];
+
+  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+    if (regionId === startTargetId || regionId === endTargetId) continue;
+
+    const geom = pass3Regions.get(regionId);
+    if (!geom || geom.bounds.width <= 0 || geom.bounds.height <= 0) continue;
+
+    const childFields = childFieldsByRegion.get(regionId) ?? [];
+
+    if (childFields.length > 0) {
+      const hasStrictChildField = childFields.some(
+        (cf) => cf.collisionPolicy === "strict"
+      );
+      if (!hasStrictChildField) {
+        // Permeable Field container: external & cross-boundary Paths may traverse its border
+        continue;
+      }
+      // Strict Field container: opaque obstacle UNLESS an endpoint lives inside one of its child Fields
+      const endpointInside = childFields.some(
+        (cf) => startLineage.has(cf.id) || endLineage.has(cf.id)
+      );
+      if (endpointInside) {
+        continue;
+      }
+      obstacles.push(geom.bounds);
+      continue;
+    }
+
+    // Exclude spatial group wrappers & background stretch swimlane bands
+    if (freeWrapperIds.has(regionId) || stretchRegionIds.has(regionId)) {
+      continue;
+    }
+
+    // Exclude enclosing parent regions that already contain startPt or endPt
+    if (
+      pointStrictlyInsideBox(startPt, geom.bounds) ||
+      pointStrictlyInsideBox(endPt, geom.bounds)
+    ) {
+      continue;
+    }
+
+    obstacles.push(geom.bounds);
+  }
+
+  return obstacles;
+}
+
+function segmentIntersectsBoxInterior(
+  p0: Point2D,
+  p1: Point2D,
+  box: BoundingBox,
+  eps = 0.05
+): boolean {
+  const bx0 = box.x + eps;
+  const by0 = box.y + eps;
+  const bx1 = box.x + box.width - eps;
+  const by1 = box.y + box.height - eps;
+  if (bx1 <= bx0 || by1 <= by0) return false;
+
+  // Axis-aligned horizontal segment
+  if (Math.abs(p0.y - p1.y) <= 1e-4) {
+    const y = p0.y;
+    if (y <= by0 || y >= by1) return false;
+    const minX = Math.min(p0.x, p1.x);
+    const maxX = Math.max(p0.x, p1.x);
+    return maxX > bx0 && minX < bx1;
+  }
+
+  // Axis-aligned vertical segment
+  if (Math.abs(p0.x - p1.x) <= 1e-4) {
+    const x = p0.x;
+    if (x <= bx0 || x >= bx1) return false;
+    const minY = Math.min(p0.y, p1.y);
+    const maxY = Math.max(p0.y, p1.y);
+    return maxY > by0 && minY < by1;
+  }
+
+  // General Liang-Barsky clipping check
+  let t0 = 0;
+  let t1 = 1;
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const p = [-dx, dx, -dy, dy];
+  const q = [p0.x - bx0, bx1 - p0.x, p0.y - by0, by1 - p0.y];
+
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p[i]!) <= 1e-8) {
+      if (q[i]! <= 0) return false;
+    } else {
+      const r = q[i]! / p[i]!;
+      if (p[i]! < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 < t1;
+}
+
+function portUnitVector(port: CardinalPort): Point2D {
+  switch (port) {
+    case "left":
+      return { x: -1, y: 0 };
+    case "right":
+      return { x: 1, y: 0 };
+    case "top":
+      return { x: 0, y: -1 };
+    case "bottom":
+      return { x: 0, y: 1 };
+    case "center":
+      return { x: 0, y: 0 };
+  }
+}
+
+function computeSafeStubPoint(
+  origin: Point2D,
+  port: CardinalPort,
+  obstacles: readonly BoundingBox[],
+  desiredLen = 16
+): Point2D {
+  const dir = portUnitVector(port);
+  if (dir.x === 0 && dir.y === 0) return { ...origin };
+
+  let len = desiredLen;
+  while (len > 4) {
+    const candidate = { x: origin.x + dir.x * len, y: origin.y + dir.y * len };
+    const blocked = obstacles.some(
+      (obs) =>
+        pointStrictlyInsideBox(candidate, obs, 0.1) ||
+        segmentIntersectsBoxInterior(origin, candidate, obs, 0.1)
+    );
+    if (!blocked) return candidate;
+    len -= 4;
+  }
+  return { x: origin.x + dir.x * 4, y: origin.y + dir.y * 4 };
+}
+
+function uniqueSortedNumbers(values: readonly number[]): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const out: number[] = [];
+  for (const v of sorted) {
+    if (out.length === 0 || Math.abs(v - out[out.length - 1]!) > 0.05) {
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function findCoordIndex(coords: readonly number[], target: number): number {
+  let bestIdx = 0;
+  let bestDist = Math.abs((coords[0] ?? 0) - target);
+  for (let i = 1; i < coords.length; i++) {
+    const d = Math.abs(coords[i]! - target);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+/**
+ * Deterministic H/V channel A* search between `startStub` and `endStub`.
+ */
+function runOrthogonalChannelAStar(
+  startStub: Point2D,
+  endStub: Point2D,
+  inflatedObstacles: readonly BoundingBox[],
+  rawObstacles: readonly BoundingBox[],
+  allowSoftInflation: boolean
+): Point2D[] | null {
+  const activeObstacles = allowSoftInflation ? rawObstacles : inflatedObstacles;
+
+  const xCandidates: number[] = [
+    startStub.x,
+    endStub.x,
+    (startStub.x + endStub.x) / 2,
+  ];
+  const yCandidates: number[] = [
+    startStub.y,
+    endStub.y,
+    (startStub.y + endStub.y) / 2,
+  ];
+
+  let minObsX = Math.min(startStub.x, endStub.x);
+  let maxObsX = Math.max(startStub.x, endStub.x);
+  let minObsY = Math.min(startStub.y, endStub.y);
+  let maxObsY = Math.max(startStub.y, endStub.y);
+
+  for (const obs of inflatedObstacles) {
+    xCandidates.push(obs.x, obs.x + obs.width);
+    yCandidates.push(obs.y, obs.y + obs.height);
+    if (obs.x < minObsX) minObsX = obs.x;
+    if (obs.x + obs.width > maxObsX) maxObsX = obs.x + obs.width;
+    if (obs.y < minObsY) minObsY = obs.y;
+    if (obs.y + obs.height > maxObsY) maxObsY = obs.y + obs.height;
+  }
+
+  // Outer escape channels guarantee detours around perimeter obstacles
+  xCandidates.push(minObsX - 24, maxObsX + 24);
+  yCandidates.push(minObsY - 24, maxObsY + 24);
+
+  const baseXs = uniqueSortedNumbers(xCandidates);
+  const baseYs = uniqueSortedNumbers(yCandidates);
+
+  // Add mid-channel lines between adjacent grid coordinates for centered corridor routing
+  const xsWithMids = [...baseXs];
+  for (let i = 0; i + 1 < baseXs.length; i++) {
+    if (baseXs[i + 1]! - baseXs[i]! > 12) {
+      xsWithMids.push((baseXs[i]! + baseXs[i + 1]!) / 2);
+    }
+  }
+  const ysWithMids = [...baseYs];
+  for (let i = 0; i + 1 < baseYs.length; i++) {
+    if (baseYs[i + 1]! - baseYs[i]! > 12) {
+      ysWithMids.push((baseYs[i]! + baseYs[i + 1]!) / 2);
+    }
+  }
+
+  const xs = uniqueSortedNumbers(xsWithMids);
+  const ys = uniqueSortedNumbers(ysWithMids);
+  const W = xs.length;
+  const H = ys.length;
+  const DIRS = 5; // 0=start, 1=E, 2=W, 3=S, 4=N
+
+  const startXi = findCoordIndex(xs, startStub.x);
+  const startYi = findCoordIndex(ys, startStub.y);
+  const endXi = findCoordIndex(xs, endStub.x);
+  const endYi = findCoordIndex(ys, endStub.y);
+
+  const stateId = (xi: number, yi: number, dir: number): number =>
+    (yi * W + xi) * DIRS + dir;
+
+  const totalStates = W * H * DIRS;
+  const gScore = new Float64Array(totalStates).fill(Number.POSITIVE_INFINITY);
+  const closed = new Uint8Array(totalStates);
+  const parentState = new Int32Array(totalStates).fill(-1);
+
+  interface QueueItem {
+    state: number;
+    xi: number;
+    yi: number;
+    dir: number;
+    f: number;
+    g: number;
+  }
+
+  const openHeap: QueueItem[] = [];
+
+  const compareItems = (a: QueueItem, b: QueueItem): number =>
+    a.f - b.f || a.g - b.g || a.yi - b.yi || a.xi - b.xi || a.dir - b.dir;
+
+  const heapPush = (item: QueueItem): void => {
+    openHeap.push(item);
+    let idx = openHeap.length - 1;
+    while (idx > 0) {
+      const pIdx = (idx - 1) >> 1;
+      if (compareItems(openHeap[idx]!, openHeap[pIdx]!) < 0) {
+        const tmp = openHeap[idx]!;
+        openHeap[idx] = openHeap[pIdx]!;
+        openHeap[pIdx] = tmp;
+        idx = pIdx;
+      } else {
+        break;
+      }
+    }
+  };
+
+  const heapPop = (): QueueItem | undefined => {
+    if (openHeap.length === 0) return undefined;
+    const top = openHeap[0]!;
+    const last = openHeap.pop()!;
+    if (openHeap.length > 0) {
+      openHeap[0] = last;
+      let idx = 0;
+      const len = openHeap.length;
+      while (true) {
+        const left = idx * 2 + 1;
+        const right = left + 1;
+        let smallest = idx;
+        if (left < len && compareItems(openHeap[left]!, openHeap[smallest]!) < 0) {
+          smallest = left;
+        }
+        if (
+          right < len &&
+          compareItems(openHeap[right]!, openHeap[smallest]!) < 0
+        ) {
+          smallest = right;
+        }
+        if (smallest !== idx) {
+          const tmp = openHeap[idx]!;
+          openHeap[idx] = openHeap[smallest]!;
+          openHeap[smallest] = tmp;
+          idx = smallest;
+        } else {
+          break;
+        }
+      }
+    }
+    return top;
+  };
+
+  const heuristic = (xi: number, yi: number): number =>
+    Math.abs(xs[xi]! - xs[endXi]!) + Math.abs(ys[yi]! - ys[endYi]!);
+
+  const initialState = stateId(startXi, startYi, 0);
+  gScore[initialState] = 0;
+  heapPush({
+    state: initialState,
+    xi: startXi,
+    yi: startYi,
+    dir: 0,
+    f: heuristic(startXi, startYi),
+    g: 0,
+  });
+
+  const deltas: ReadonlyArray<{ dx: number; dy: number; dir: number }> = [
+    { dx: 1, dy: 0, dir: 1 },
+    { dx: -1, dy: 0, dir: 2 },
+    { dx: 0, dy: 1, dir: 3 },
+    { dx: 0, dy: -1, dir: 4 },
+  ];
+
+  let goalState = -1;
+
+  while (openHeap.length > 0) {
+    const cur = heapPop()!;
+    if (closed[cur.state]) continue;
+    closed[cur.state] = 1;
+
+    if (cur.xi === endXi && cur.yi === endYi) {
+      goalState = cur.state;
+      break;
+    }
+
+    const p0 = { x: xs[cur.xi]!, y: ys[cur.yi]! };
+
+    for (const step of deltas) {
+      const nxi = cur.xi + step.dx;
+      const nyi = cur.yi + step.dy;
+      if (nxi < 0 || nxi >= W || nyi < 0 || nyi >= H) continue;
+
+      const nextState = stateId(nxi, nyi, step.dir);
+      if (closed[nextState]) continue;
+
+      const p1 = { x: xs[nxi]!, y: ys[nyi]! };
+      let blocked = false;
+      for (const obs of activeObstacles) {
+        if (segmentIntersectsBoxInterior(p0, p1, obs)) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+
+      const dist = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y);
+      const bendPenalty = cur.dir !== 0 && cur.dir !== step.dir ? 24 : 0;
+      const tentativeG = cur.g + dist + bendPenalty;
+
+      if (tentativeG + 1e-6 < gScore[nextState]!) {
+        gScore[nextState] = tentativeG;
+        parentState[nextState] = cur.state;
+        heapPush({
+          state: nextState,
+          xi: nxi,
+          yi: nyi,
+          dir: step.dir,
+          f: tentativeG + heuristic(nxi, nyi),
+          g: tentativeG,
+        });
+      }
+    }
+  }
+
+  if (goalState === -1) return null;
+
+  const revPoints: Point2D[] = [];
+  let st = goalState;
+  while (st !== -1) {
+    const cell = Math.floor(st / DIRS);
+    const xi = cell % W;
+    const yi = Math.floor(cell / W);
+    revPoints.push({ x: xs[xi]!, y: ys[yi]! });
+    st = parentState[st]!;
+  }
+  revPoints.reverse();
+  return revPoints;
+}
+
+function routeOrthogonalPath(
+  path: Path,
+  startPt: Point2D,
+  startPort: CardinalPort,
+  endPt: Point2D,
+  endPort: CardinalPort,
+  startTargetId: EntityID,
+  endTargetId: EntityID,
+  axial: { x?: number; y?: number } | undefined,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  obstacles: readonly BoundingBox[]
+): Point2D[] {
+  // 1. Self-referential or right-to-right nested activation self-loop
+  const isSameEntitySelfLoop = startTargetId === endTargetId;
+  const isSameFaceRightLoop =
+    startPort === "right" &&
+    endPort === "right" &&
+    Math.abs(startPt.x - endPt.x) <= 32 &&
+    Math.abs(startPt.y - endPt.y) <= 24;
+
+  if (isSameEntitySelfLoop || isSameFaceRightLoop) {
+    const loopOutset = 28;
+    const startReg = pass3Regions.get(startTargetId);
+    const endReg = pass3Regions.get(endTargetId);
+
+    if (isSameEntitySelfLoop && startReg && axial?.y === undefined) {
+      const b = startReg.bounds;
+      const rx = b.x + b.width;
+      const cy = b.y + b.height / 2;
+      const halfSpan = Math.min(12, Math.max(6, b.height / 4));
+      return [
+        { x: rx, y: cy - halfSpan },
+        { x: rx + loopOutset, y: cy - halfSpan },
+        { x: rx + loopOutset, y: cy + halfSpan },
+        { x: rx, y: cy + halfSpan },
+      ];
+    }
+
+    const baseY = axial?.y ?? startPt.y;
+    const loopX = Math.max(startPt.x, endPt.x) + loopOutset;
+    const stepH = 14;
+
+    // Closing return self-call (baseY sits at bottom of startReg)
+    if (
+      startReg &&
+      startReg.bounds.height >= stepH &&
+      Math.abs(baseY - (startReg.bounds.y + startReg.bounds.height)) <= 1
+    ) {
+      const y0 = Math.max(startReg.bounds.y, baseY - stepH);
+      const y1 = endReg
+        ? clamp(baseY, endReg.bounds.y, endReg.bounds.y + endReg.bounds.height)
+        : baseY;
+      return [
+        { x: startPt.x, y: y0 },
+        { x: loopX, y: y0 },
+        { x: loopX, y: y1 },
+        { x: endPt.x, y: y1 },
+      ];
+    }
+
+    // Opening self-call (baseY sits at top/interior of endReg)
+    const y0 = startReg
+      ? clamp(baseY, startReg.bounds.y, startReg.bounds.y + startReg.bounds.height)
+      : baseY;
+    const y1 = endReg
+      ? clamp(
+          baseY + stepH,
+          endReg.bounds.y,
+          endReg.bounds.y + Math.max(stepH, endReg.bounds.height)
+        )
+      : baseY + stepH;
+    return [
+      { x: startPt.x, y: y0 },
+      { x: loopX, y: y0 },
+      { x: loopX, y: y1 },
+      { x: endPt.x, y: y1 },
+    ];
+  }
+
+  // 2. Explicit waypoints if authored
+  if (path.waypoints && path.waypoints.length > 0) {
+    const chain: Point2D[] = [startPt, ...path.waypoints, endPt];
+    const orthChain: Point2D[] = [chain[0]!];
+    for (let i = 1; i < chain.length; i++) {
+      const prev = orthChain[orthChain.length - 1]!;
+      const next = chain[i]!;
+      if (Math.abs(prev.x - next.x) > 1e-3 && Math.abs(prev.y - next.y) > 1e-3) {
+        orthChain.push({ x: next.x, y: prev.y });
+      }
+      orthChain.push(next);
+    }
+    return simplifyPolyline(orthChain);
+  }
+
+  const clearance = 10;
+  const inflatedObstacles: BoundingBox[] = obstacles.map((obs) => ({
+    x: obs.x - clearance,
+    y: obs.y - clearance,
+    width: obs.width + 2 * clearance,
+    height: obs.height + 2 * clearance,
+  }));
+
+  // 3. Direct straight orthogonal line when collinear & unobstructed
+  const horizontallyAligned =
+    Math.abs(startPt.y - endPt.y) <= 0.05 &&
+    ((startPort === "right" && endPort === "left" && startPt.x <= endPt.x) ||
+      (startPort === "left" && endPort === "right" && startPt.x >= endPt.x));
+  const verticallyAligned =
+    Math.abs(startPt.x - endPt.x) <= 0.05 &&
+    ((startPort === "bottom" && endPort === "top" && startPt.y <= endPt.y) ||
+      (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y));
+
+  if (horizontallyAligned || verticallyAligned) {
+    const clear = !inflatedObstacles.some((obs) =>
+      segmentIntersectsBoxInterior(startPt, endPt, obs)
+    );
+    if (clear) {
+      return [startPt, endPt];
+    }
+  }
+
+  // 4. General H/V channel A* routing around obstacles
+  const startStub = computeSafeStubPoint(startPt, startPort, obstacles, 16);
+  const endStub = computeSafeStubPoint(endPt, endPort, obstacles, 16);
+
+  const routedCore =
+    runOrthogonalChannelAStar(
+      startStub,
+      endStub,
+      inflatedObstacles,
+      obstacles,
+      false
+    ) ??
+    runOrthogonalChannelAStar(
+      startStub,
+      endStub,
+      inflatedObstacles,
+      obstacles,
+      true
+    );
+
+  if (routedCore && routedCore.length > 0) {
+    return simplifyPolyline([startPt, ...routedCore, endPt]);
+  }
+
+  // Deterministic L/Z fallback
+  const midX = (startStub.x + endStub.x) / 2;
+  return simplifyPolyline([
+    startPt,
+    startStub,
+    { x: midX, y: startStub.y },
+    { x: midX, y: endStub.y },
+    endStub,
+    endPt,
+  ]);
+}
+
+// ============================================================================
+// ANCHOR CONSTRAINT PLACEMENT & DETERMINISTIC COLLISION AVOIDANCE
+// ============================================================================
+
+function positionAtPolygonFraction(
+  polygons: MultiPolygonGeometry,
+  fallbackBounds: BoundingBox,
+  t: number
+): Point2D {
+  if (polygons.length > 0 && polygons[0] && polygons[0][0]!.length > 1) {
+    const ringPts = polygons[0][0]!.map(([x, y]) => ({ x, y }));
+    return pointAndTangentAtFraction(ringPts, t).point;
+  }
+  const rectPts: Point2D[] = [
+    { x: fallbackBounds.x, y: fallbackBounds.y },
+    { x: fallbackBounds.x + fallbackBounds.width, y: fallbackBounds.y },
+    {
+      x: fallbackBounds.x + fallbackBounds.width,
+      y: fallbackBounds.y + fallbackBounds.height,
+    },
+    { x: fallbackBounds.x, y: fallbackBounds.y + fallbackBounds.height },
+    { x: fallbackBounds.x, y: fallbackBounds.y },
+  ];
+  return pointAndTangentAtFraction(rectPts, t).point;
+}
+
+function resolveAllAnchorConstraints(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  pass3: Pass3State,
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  stretchRegionIds: ReadonlySet<EntityID>,
+  glyphBounds: Map<EntityID, BoundingBox>
+): void {
+  const anchors = sceneGraph.operators.constraints.filter(
+    (c): c is AnchorConstraint => c.type === "anchor"
+  );
+
+  const anchoredGlyphIds: EntityID[] = [];
+
+  for (const anc of anchors) {
+    const mg = pass1.glyphs.get(anc.entityId);
+    if (!mg) continue;
+    const w = mg.width;
+    const h = mg.height;
+    const dx = anc.offset?.dx ?? 0;
+    const dy = anc.offset?.dy ?? 0;
+
+    // 1. Target is a Region (including Pass-3 BooleanGeometry derived Regions!)
+    const targetReg = pass3.regions.get(anc.targetId);
+    if (targetReg) {
+      const b = targetReg.bounds;
+      const isStretchZone = stretchRegionIds.has(anc.targetId);
+      let x = targetReg.centroid.x - w / 2;
+      let y = targetReg.centroid.y - h / 2;
+
+      if (typeof anc.position === "number") {
+        const pt = positionAtPolygonFraction(targetReg.polygons, b, anc.position);
+        x = pt.x - w / 2;
+        y = pt.y - h / 2;
+      } else if (anc.position === "center") {
+        x = targetReg.centroid.x - w / 2;
+        y = targetReg.centroid.y - h / 2;
+      } else if (anc.position === "top") {
+        x = b.x + (b.width - w) / 2;
+        y = isStretchZone ? b.y + 10 : b.y - h - 6;
+      } else if (anc.position === "bottom") {
+        x = b.x + (b.width - w) / 2;
+        y = isStretchZone ? b.y + b.height - h - 10 : b.y + b.height + 6;
+      } else if (anc.position === "left") {
+        x = isStretchZone ? b.x + 12 : b.x - w - 6;
+        y = b.y + (b.height - h) / 2;
+      } else if (anc.position === "right") {
+        x = isStretchZone ? b.x + b.width - w - 12 : b.x + b.width + 6;
+        y = b.y + (b.height - h) / 2;
+      }
+
+      glyphBounds.set(anc.entityId, {
+        x: x + dx,
+        y: y + dy,
+        width: w,
+        height: h,
+      });
+      anchoredGlyphIds.push(anc.entityId);
+      continue;
+    }
+
+    // 2. Target is a routed Path
+    const targetPath = routedPaths.get(anc.targetId);
+    if (targetPath) {
+      const t =
+        typeof anc.position === "number"
+          ? anc.position
+          : anc.position === "left" || anc.position === "top"
+            ? 0.2
+            : anc.position === "right" || anc.position === "bottom"
+              ? 0.8
+              : 0.5;
+
+      const { point, tangent } = pointAndTangentAtFraction(targetPath.points, t);
+      const pathStyle = pass1.pathStyles.get(anc.targetId);
+      const strokeClearance = Math.ceil((pathStyle?.strokeWidth ?? 1.5) / 2) + 4;
+
+      let x: number;
+      let y: number;
+
+      if (Math.abs(tangent.x) >= Math.abs(tangent.y)) {
+        // Horizontal segment -> center horizontally, lift above path stroke
+        x = point.x - w / 2;
+        y = point.y - h - strokeClearance;
+      } else {
+        // Vertical segment (including self-call loops) -> place cleanly to the right of stroke
+        x = point.x + strokeClearance + 4;
+        y = point.y - h / 2;
+      }
+
+      glyphBounds.set(anc.entityId, {
+        x: x + dx,
+        y: y + dy,
+        width: w,
+        height: h,
+      });
+      anchoredGlyphIds.push(anc.entityId);
+    }
+  }
+
+  // 3. Deterministic overlap nudging among anchored Glyphs
+  const sortedIds = [...new Set(anchoredGlyphIds)].sort((a, b) => {
+    const ba = glyphBounds.get(a)!;
+    const bb = glyphBounds.get(b)!;
+    return ba.y - bb.y || ba.x - bb.x || a.localeCompare(b);
+  });
+
+  for (let i = 0; i < sortedIds.length; i++) {
+    const idA = sortedIds[i]!;
+    const boxA = glyphBounds.get(idA)!;
+    if (boxA.width <= 0 || boxA.height <= 0) continue;
+
+    for (let j = i + 1; j < sortedIds.length; j++) {
+      const idB = sortedIds[j]!;
+      const boxB = glyphBounds.get(idB)!;
+      if (boxB.width <= 0 || boxB.height <= 0) continue;
+
+      if (boxesOverlap(boxA, boxB, 1)) {
+        boxB.y = boxA.y + boxA.height + 4;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// PASS 4 ENTRY POINT
+// ============================================================================
+
+/**
+ * Pass 4 — Obstacle-Aware Routing & Anchor Placement:
+ * 1. Resolves `PathEndpoint.targetIds` fallback lists in topological wave order,
+ *    preserving Pass-2 solved axial coordinates on horizontal/vertical sequence Paths.
+ * 2. Routes `orthogonal`, `linear`, `bezier`, and `arc` trajectories around `strict`
+ *    Field containers and sibling obstacles while crossing `permeable` Field borders.
+ * 3. Refines `boundary_driven` Region polygons from exact routed perimeter Paths.
+ * 4. Resolves all `AnchorConstraint`s (including labels on Pass-3 `BooleanGeometry`
+ *    derived Regions) with normal stroke clearance and deterministic collision nudging.
+ */
+export function runPass4Routing(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  pass2: Pass2State,
+  pass3: Pass3State
+): Pass4State {
+  const routedPaths = new Map<EntityID, RoutedPathResult>();
+  const glyphBounds = new Map<EntityID, BoundingBox>();
+
+  for (const [gid, box] of pass2.glyphBounds.entries()) {
+    glyphBounds.set(gid, { ...box });
+  }
+
+  const freeWrapperIds = new Set<EntityID>();
+  const stretchRegionIds = new Set<EntityID>();
+
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "contain" && cst.layout === "free") {
+      const hasRegionChild = cst.childIds.some(
+        (cid) => Boolean(sceneGraph.entities.regions[cid])
+      );
+      if (hasRegionChild) {
+        freeWrapperIds.add(cst.parentRegionId);
+      }
+    } else if (cst.type === "track" && cst.alignInTrack === "stretch") {
+      stretchRegionIds.add(cst.entityId);
+    }
+  }
+
+  const childFieldsByRegion = new Map<EntityID, Field[]>();
+  for (const f of Object.values(sceneGraph.entities.fields)) {
+    if (f.parentRegionId) {
+      const list = childFieldsByRegion.get(f.parentRegionId) ?? [];
+      list.push(f);
+      childFieldsByRegion.set(f.parentRegionId, list);
+    }
+  }
+
+  const allPaths = Object.values(sceneGraph.entities.paths).sort((a, b) =>
+    a.id.localeCompare(b.id)
+  );
+  const pathIdSet = new Set(allPaths.map((p) => p.id));
+  const orderedPaths = sortPathsTopologically(allPaths, pathIdSet);
+
+  // 1. Route Paths in topological wave order
+  for (const path of orderedPaths) {
+    const startTargetId = resolveEndpointTargetId(
+      path.start,
+      sceneGraph,
+      pass3.regions,
+      routedPaths
+    );
+    const endTargetId = resolveEndpointTargetId(
+      path.end,
+      sceneGraph,
+      pass3.regions,
+      routedPaths
+    );
+
+    const axial = pass2.pathAxialCoords.get(path.id);
+    const startHint = getTargetHintPoint(
+      startTargetId,
+      axial,
+      pass3.regions,
+      routedPaths
+    );
+    const endHint = getTargetHintPoint(
+      endTargetId,
+      axial,
+      pass3.regions,
+      routedPaths
+    );
+
+    const startAttach = resolveEndpointPointAndPort(
+      path.start,
+      startTargetId,
+      endHint,
+      axial,
+      pass3.regions,
+      routedPaths
+    );
+    const endAttach = resolveEndpointPointAndPort(
+      path.end,
+      endTargetId,
+      startAttach.point,
+      axial,
+      pass3.regions,
+      routedPaths
+    );
+
+    const startPt = startAttach.point;
+    const endPt = endAttach.point;
+
+    let points: Point2D[];
+    let curveGeometry: PathCurveGeometry;
+
+    if (path.curveType === "linear") {
+      points = simplifyPolyline([startPt, ...(path.waypoints ?? []), endPt]);
+      if (points.length === 1) {
+        points = [startPt, endPt];
+      }
+      curveGeometry = { kind: "polyline" };
+    } else if (path.curveType === "bezier") {
+      const dist = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
+      const ctrlDist = Math.max(24, dist * 0.4);
+      const sVec = portUnitVector(startAttach.port);
+      const eVec = portUnitVector(endAttach.port);
+
+      const c1: Point2D =
+        path.waypoints && path.waypoints.length >= 1
+          ? { ...path.waypoints[0]! }
+          : sVec.x !== 0 || sVec.y !== 0
+            ? { x: startPt.x + sVec.x * ctrlDist, y: startPt.y + sVec.y * ctrlDist }
+            : { x: startPt.x + (endPt.x - startPt.x) * 0.4, y: startPt.y };
+
+      const c2: Point2D =
+        path.waypoints && path.waypoints.length >= 2
+          ? { ...path.waypoints[path.waypoints.length - 1]! }
+          : eVec.x !== 0 || eVec.y !== 0
+            ? { x: endPt.x + eVec.x * ctrlDist, y: endPt.y + eVec.y * ctrlDist }
+            : { x: endPt.x - (endPt.x - startPt.x) * 0.4, y: endPt.y };
+
+      points = sampleCubicBezier(startPt, c1, c2, endPt, 24);
+      curveGeometry = { kind: "bezier", p0: startPt, c1, c2, p3: endPt };
+    } else if (path.curveType === "arc") {
+      const fieldLayout = pass2.fields.get(path.fieldId);
+      const origin = fieldLayout?.polarOrigin;
+
+      if (origin) {
+        const rStart = Math.hypot(startPt.x - origin.x, startPt.y - origin.y);
+        const rEnd = Math.hypot(endPt.x - origin.x, endPt.y - origin.y);
+        const radius = Math.max(1, (rStart + rEnd) / 2);
+
+        let a0 = Math.atan2(startPt.y - origin.y, startPt.x - origin.x);
+        let a1 = Math.atan2(endPt.y - origin.y, endPt.x - origin.x);
+        let delta = a1 - a0;
+        if (delta <= -Math.PI) delta += 2 * Math.PI;
+        if (delta > Math.PI) delta -= 2 * Math.PI;
+
+        const segs = 24;
+        points = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const ang = a0 + delta * t;
+          const rInterp = rStart + (rEnd - rStart) * t;
+          points.push({
+            x: origin.x + rInterp * Math.cos(ang),
+            y: origin.y + rInterp * Math.sin(ang),
+          });
+        }
+        points[0] = { ...startPt };
+        points[points.length - 1] = { ...endPt };
+
+        curveGeometry = {
+          kind: "arc",
+          start: startPt,
+          end: endPt,
+          rx: radius,
+          ry: radius,
+          largeArcFlag: Math.abs(delta) > Math.PI ? 1 : 0,
+          sweepFlag: delta >= 0 ? 1 : 0,
+        };
+      } else {
+        const chord = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
+        const radius = Math.max(16, chord * 0.85);
+        const midX = (startPt.x + endPt.x) / 2;
+        const midY = (startPt.y + endPt.y) / 2;
+        const nx = chord > 1e-6 ? -(endPt.y - startPt.y) / chord : 0;
+        const ny = chord > 1e-6 ? (endPt.x - startPt.x) / chord : -1;
+        const sagitta =
+          radius - Math.sqrt(Math.max(0, radius * radius - (chord * chord) / 4));
+        const apex = { x: midX + nx * sagitta, y: midY + ny * sagitta };
+        points = sampleCubicBezier(
+          startPt,
+          { x: (startPt.x + 2 * apex.x) / 3, y: (startPt.y + 2 * apex.y) / 3 },
+          { x: (endPt.x + 2 * apex.x) / 3, y: (endPt.y + 2 * apex.y) / 3 },
+          endPt,
+          20
+        );
+        curveGeometry = {
+          kind: "arc",
+          start: startPt,
+          end: endPt,
+          rx: radius,
+          ry: radius,
+          largeArcFlag: 0,
+          sweepFlag: 1,
+        };
+      }
+    } else {
+      // orthogonal
+      const obstacles = collectObstaclesForPath(
+        startTargetId,
+        endTargetId,
+        startPt,
+        endPt,
+        sceneGraph,
+        pass3.regions,
+        freeWrapperIds,
+        stretchRegionIds,
+        childFieldsByRegion
+      );
+
+      points = routeOrthogonalPath(
+        path,
+        startPt,
+        startAttach.port,
+        endPt,
+        endAttach.port,
+        startTargetId,
+        endTargetId,
+        axial,
+        pass3.regions,
+        obstacles
+      );
+      curveGeometry = { kind: "polyline" };
+    }
+
+    const totalLength = computePolylineLength(points);
+    const bounds = computePointsBounds(points);
+    const svgPathData = formatCurveSvgPath(points, curveGeometry);
+
+    routedPaths.set(path.id, {
+      id: path.id,
+      resolvedStartTargetId: startTargetId,
+      resolvedEndTargetId: endTargetId,
+      points,
+      curveGeometry,
+      svgPathData,
+      totalLength,
+      bounds,
+    });
+  }
+
+  // 2. Refine `boundary_driven` Regions from exact routed Path point chains before resolving Anchors
+  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+    const region = sceneGraph.entities.regions[regionId]!;
+    if (region.definition.mode !== "boundary_driven") continue;
+
+    const chains: Point2D[][] = [];
+    for (const pid of region.definition.boundaryPathIds) {
+      const rp = routedPaths.get(pid);
+      if (rp && rp.points.length > 0) {
+        chains.push(rp.points);
+      }
+    }
+    const polygons = assembleBoundaryLoopPolygon(chains);
+    const polyBounds = computeMultiPolygonBounds(polygons);
+    if (polyBounds) {
+      const centroid = computeMultiPolygonCentroid(polygons, polyBounds);
+      pass3.regions.set(regionId, {
+        id: regionId,
+        bounds: polyBounds,
+        polygons,
+        centroid,
+      });
+    }
+  }
+
+  // 3. Resolve all AnchorConstraints (Guardrail #4: runs post-Pass 3 & post-routing)
+  resolveAllAnchorConstraints(
+    sceneGraph,
+    pass1,
+    pass3,
+    routedPaths,
+    stretchRegionIds,
+    glyphBounds
+  );
+
+  return {
+    paths: routedPaths,
+    glyphBounds,
+  };
+}

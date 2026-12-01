@@ -1,0 +1,334 @@
+import type {
+  EntityID,
+  Field,
+  Glyph,
+  Path,
+  Region,
+  UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
+import {
+  computePointsBounds,
+  roundBox,
+  roundCoord,
+  roundMultiPolygon,
+  roundPoint,
+  translateMultiPolygon,
+  type BoundingBox,
+  type MultiPolygonGeometry,
+  type Point2D,
+} from "./geometry";
+import { runPass1Measure } from "./pass1-measure";
+import { runPass2Fields, type SolvedTrackBand } from "./pass2-fields";
+import { runPass3Booleans } from "./pass3-booleans";
+import {
+  formatCurveSvgPath,
+  runPass4Routing,
+  type PathCurveGeometry,
+} from "./pass4-routing";
+
+// ============================================================================
+// SOLVED SCENE GRAPH PUBLIC CONTRACT
+// ============================================================================
+
+export type {
+  BoundingBox,
+  MultiPolygonGeometry,
+  Point2D,
+  PolygonPair,
+  PolygonRing,
+  PolygonShape,
+} from "./geometry";
+export type { SolvedTrackBand } from "./pass2-fields";
+
+export interface SolvedField {
+  id: EntityID;
+  entity: Field;
+  bounds: BoundingBox;
+  style: ResolvedVisualStyle;
+  tracks: Record<string, SolvedTrackBand>;
+  polarOrigin?: Point2D;
+  polarOuterRadius?: number;
+  polarInnerRadius?: number;
+}
+
+export interface SolvedRegion {
+  id: EntityID;
+  entity: Region;
+  bounds: BoundingBox;
+  polygons: MultiPolygonGeometry;
+  centroid: Point2D;
+  style: ResolvedVisualStyle;
+}
+
+export interface SolvedPath {
+  id: EntityID;
+  entity: Path;
+  resolvedStartTargetId: EntityID;
+  resolvedEndTargetId: EntityID;
+  points: Point2D[];
+  svgPathData: string;
+  totalLength: number;
+  bounds: BoundingBox;
+  style: ResolvedVisualStyle;
+}
+
+export interface SolvedGlyph {
+  id: EntityID;
+  entity: Glyph;
+  bounds: BoundingBox;
+  lines: string[];
+  style: ResolvedVisualStyle;
+}
+
+export interface SolvedSceneGraph {
+  version: "1.0.0";
+  themeId: string;
+  rootFieldId: EntityID;
+  canvasBounds: BoundingBox;
+  fields: Record<EntityID, SolvedField>;
+  regions: Record<EntityID, SolvedRegion>;
+  paths: Record<EntityID, SolvedPath>;
+  glyphs: Record<EntityID, SolvedGlyph>;
+}
+
+// ============================================================================
+// CANVAS SHIFT HELPER FOR CURVE GEOMETRY
+// ============================================================================
+
+function shiftCurveGeometry(
+  curve: PathCurveGeometry,
+  dx: number,
+  dy: number
+): PathCurveGeometry {
+  if (dx === 0 && dy === 0) return curve;
+  if (curve.kind === "bezier") {
+    return {
+      kind: "bezier",
+      p0: { x: curve.p0.x + dx, y: curve.p0.y + dy },
+      c1: { x: curve.c1.x + dx, y: curve.c1.y + dy },
+      c2: { x: curve.c2.x + dx, y: curve.c2.y + dy },
+      p3: { x: curve.p3.x + dx, y: curve.p3.y + dy },
+    };
+  }
+  if (curve.kind === "arc") {
+    return {
+      ...curve,
+      start: { x: curve.start.x + dx, y: curve.start.y + dy },
+      end: { x: curve.end.x + dx, y: curve.end.y + dy },
+    };
+  }
+  return curve;
+}
+
+// ============================================================================
+// 4-PASS DETERMINISTIC SOLVER ORCHESTRATOR
+// ============================================================================
+
+/**
+ * Pure, synchronous, deterministic 4-pass layout solver:
+ * - Pass 1 (`pass1-measure.ts`): Bottom-up intrinsic Glyph & ContainConstraint measurement
+ * - Pass 2 (`pass2-fields.ts`): Top-down Field & SpatialConstraint coordinate solve
+ * - Pass 3 (`pass3-booleans.ts`): Polygon discretization & BooleanGeometry evaluation
+ * - Pass 4 (`pass4-routing.ts`): Obstacle-aware Path routing & AnchorConstraint placement
+ */
+export function solveSceneGraph(
+  sceneGraph: UniversalDiagramSceneGraph,
+  resolver: DesignTokenResolver
+): SolvedSceneGraph {
+  // Pass 1: Bottom-up intrinsic measurement
+  const pass1 = runPass1Measure(sceneGraph, resolver);
+
+  // Pass 2: Field & SpatialConstraint solve
+  const pass2 = runPass2Fields(sceneGraph, pass1, resolver);
+
+  // Pass 3: BooleanGeometry polygon clipping & centroids
+  const pass3 = runPass3Booleans(sceneGraph, pass2);
+
+  // Pass 4: Obstacle-aware routing & AnchorConstraint placement
+  const pass4 = runPass4Routing(sceneGraph, pass1, pass2, pass3);
+
+  // Compute global content envelope (including routed detour channels & anchored edge labels)
+  const rootStyle = pass1.fieldStyles.get(sceneGraph.rootFieldId)!;
+  const rootPad = resolver.resolveNumericToken(rootStyle.padding, 32);
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  const includeBox = (box: BoundingBox): void => {
+    if (box.x < minX) minX = box.x;
+    if (box.y < minY) minY = box.y;
+    if (box.x + box.width > maxX) maxX = box.x + box.width;
+    if (box.y + box.height > maxY) maxY = box.y + box.height;
+  };
+
+  for (const reg of pass3.regions.values()) {
+    if (reg.polygons.length > 0 || reg.bounds.width > 0 || reg.bounds.height > 0) {
+      includeBox(reg.bounds);
+    }
+  }
+
+  for (const rp of pass4.paths.values()) {
+    if (rp.points.length > 0) {
+      includeBox(rp.bounds);
+    }
+  }
+
+  for (const gb of pass4.glyphBounds.values()) {
+    if (gb.width > 0 || gb.height > 0) {
+      includeBox(gb);
+    }
+  }
+
+  const shiftX = Number.isFinite(minX) && minX < rootPad ? rootPad - minX : 0;
+  const shiftY = Number.isFinite(minY) && minY < rootPad ? rootPad - minY : 0;
+
+  const rootFieldInitial = pass2.fields.get(sceneGraph.rootFieldId)!;
+  const canvasWidth = Number.isFinite(maxX)
+    ? Math.max(rootFieldInitial.bounds.width + shiftX, maxX + shiftX + rootPad)
+    : rootFieldInitial.bounds.width;
+  const canvasHeight = Number.isFinite(maxY)
+    ? Math.max(rootFieldInitial.bounds.height + shiftY, maxY + shiftY + rootPad)
+    : rootFieldInitial.bounds.height;
+
+  const canvasBounds = roundBox({
+    x: 0,
+    y: 0,
+    width: canvasWidth,
+    height: canvasHeight,
+  });
+
+  // Assemble rounded deterministic output registries
+  const fields: Record<EntityID, SolvedField> = {};
+  for (const fieldId of Object.keys(sceneGraph.entities.fields).sort()) {
+    const entity = sceneGraph.entities.fields[fieldId]!;
+    const fl = pass2.fields.get(fieldId)!;
+    const isRoot = fieldId === sceneGraph.rootFieldId;
+
+    const roundedTracks: Record<string, SolvedTrackBand> = {};
+    for (const trackId of Object.keys(fl.tracks).sort()) {
+      const tb = fl.tracks[trackId]!;
+      const delta = tb.axis === "x" ? shiftX : tb.axis === "y" ? shiftY : 0;
+      roundedTracks[trackId] = {
+        id: tb.id,
+        index: tb.index,
+        axis: tb.axis,
+        start: roundCoord(tb.start + delta),
+        size: roundCoord(tb.size),
+        end: roundCoord(tb.end + delta),
+      };
+    }
+
+    fields[fieldId] = {
+      id: fieldId,
+      entity,
+      bounds: isRoot
+        ? { ...canvasBounds }
+        : roundBox({
+            x: fl.bounds.x + shiftX,
+            y: fl.bounds.y + shiftY,
+            width: fl.bounds.width,
+            height: fl.bounds.height,
+          }),
+      style: pass1.fieldStyles.get(fieldId)!,
+      tracks: roundedTracks,
+      ...(fl.polarOrigin
+        ? {
+            polarOrigin: roundPoint({
+              x: fl.polarOrigin.x + shiftX,
+              y: fl.polarOrigin.y + shiftY,
+            }),
+          }
+        : {}),
+      ...(fl.polarOuterRadius !== undefined
+        ? { polarOuterRadius: roundCoord(fl.polarOuterRadius) }
+        : {}),
+      ...(fl.polarInnerRadius !== undefined
+        ? { polarInnerRadius: roundCoord(fl.polarInnerRadius) }
+        : {}),
+    };
+  }
+
+  const regions: Record<EntityID, SolvedRegion> = {};
+  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+    const entity = sceneGraph.entities.regions[regionId]!;
+    const rg = pass3.regions.get(regionId)!;
+    const mr = pass1.regions.get(regionId)!;
+
+    const shiftedPolygons = translateMultiPolygon(rg.polygons, shiftX, shiftY);
+    regions[regionId] = {
+      id: regionId,
+      entity,
+      bounds: roundBox({
+        x: rg.bounds.x + shiftX,
+        y: rg.bounds.y + shiftY,
+        width: rg.bounds.width,
+        height: rg.bounds.height,
+      }),
+      polygons: roundMultiPolygon(shiftedPolygons),
+      centroid: roundPoint({
+        x: rg.centroid.x + shiftX,
+        y: rg.centroid.y + shiftY,
+      }),
+      style: mr.style,
+    };
+  }
+
+  const paths: Record<EntityID, SolvedPath> = {};
+  for (const pathId of Object.keys(sceneGraph.entities.paths).sort()) {
+    const entity = sceneGraph.entities.paths[pathId]!;
+    const rp = pass4.paths.get(pathId)!;
+
+    const shiftedPoints = rp.points.map((pt) =>
+      roundPoint({ x: pt.x + shiftX, y: pt.y + shiftY })
+    );
+    const shiftedCurve = shiftCurveGeometry(rp.curveGeometry, shiftX, shiftY);
+    const svgPathData = formatCurveSvgPath(shiftedPoints, shiftedCurve);
+    const pathBounds = roundBox(computePointsBounds(shiftedPoints));
+
+    paths[pathId] = {
+      id: pathId,
+      entity,
+      resolvedStartTargetId: rp.resolvedStartTargetId,
+      resolvedEndTargetId: rp.resolvedEndTargetId,
+      points: shiftedPoints,
+      svgPathData,
+      totalLength: roundCoord(rp.totalLength),
+      bounds: pathBounds,
+      style: pass1.pathStyles.get(pathId)!,
+    };
+  }
+
+  const glyphs: Record<EntityID, SolvedGlyph> = {};
+  for (const glyphId of Object.keys(sceneGraph.entities.glyphs).sort()) {
+    const entity = sceneGraph.entities.glyphs[glyphId]!;
+    const mg = pass1.glyphs.get(glyphId)!;
+    const gb = pass4.glyphBounds.get(glyphId)!;
+
+    glyphs[glyphId] = {
+      id: glyphId,
+      entity,
+      bounds: roundBox({
+        x: gb.x + shiftX,
+        y: gb.y + shiftY,
+        width: gb.width,
+        height: gb.height,
+      }),
+      lines: [...mg.lines],
+      style: mg.style,
+    };
+  }
+
+  return {
+    version: sceneGraph.version,
+    themeId: sceneGraph.themeId,
+    rootFieldId: sceneGraph.rootFieldId,
+    canvasBounds,
+    fields,
+    regions,
+    paths,
+    glyphs,
+  };
+}

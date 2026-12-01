@@ -1,0 +1,2279 @@
+import { Graph, layout as dagreLayout } from "@dagrejs/dagre";
+import type {
+  AnchorConstraint,
+  ContainConstraint,
+  DistributeConstraint,
+  EntityID,
+  Field,
+  IntervalConstraint,
+  OffsetConstraint,
+  Path,
+  Region,
+  TrackConstraint,
+  TrackDefinition,
+  UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+import type { DesignTokenResolver } from "@udsg/tokens";
+import { clamp, type BoundingBox, type Point2D } from "./geometry";
+import {
+  computeInscribedInnerBox,
+  type Pass1MeasurementState,
+} from "./pass1-measure";
+
+// ============================================================================
+// PASS 2 STATE & CONTRACTS
+// ============================================================================
+
+export interface SolvedTrackBand {
+  id: string;
+  index: number;
+  axis: "x" | "y" | "angular" | "radial";
+  start: number;
+  size: number;
+  end: number;
+}
+
+export interface Pass2FieldLayout {
+  id: EntityID;
+  bounds: BoundingBox;
+  tracks: Record<string, SolvedTrackBand>;
+  polarOrigin?: Point2D;
+  polarOuterRadius?: number;
+  polarInnerRadius?: number;
+}
+
+export interface Pass2State {
+  fields: Map<EntityID, Pass2FieldLayout>;
+  regionBounds: Map<EntityID, BoundingBox>;
+  glyphBounds: Map<EntityID, BoundingBox>;
+  /** Axial coordinates solved for Paths (e.g. horizontal sequence messages on Y) */
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>;
+  /** Tracks which axes on a Region were solved by an IntervalConstraint */
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>;
+}
+
+interface AxisTrackAssignments {
+  x?: TrackConstraint;
+  y?: TrackConstraint;
+  angular?: TrackConstraint;
+  radial?: TrackConstraint;
+}
+
+// ============================================================================
+// SHARED CONSTRAINT HELPERS
+// ============================================================================
+
+function collectBooleanOutputIds(
+  sceneGraph: UniversalDiagramSceneGraph
+): Set<EntityID> {
+  const ids = new Set<EntityID>();
+  for (const op of sceneGraph.operators.booleans) {
+    ids.add(op.outputRegionId);
+  }
+  return ids;
+}
+
+function sortOffsetConstraintsTopologically(
+  offsets: readonly OffsetConstraint[]
+): OffsetConstraint[] {
+  const byEntity = new Map<EntityID, OffsetConstraint>();
+  for (const c of offsets) {
+    byEntity.set(c.entityId, c);
+  }
+
+  const visited = new Set<EntityID>();
+  const visiting = new Set<EntityID>();
+  const ordered: OffsetConstraint[] = [];
+
+  const visit = (c: OffsetConstraint): void => {
+    if (visited.has(c.entityId)) return;
+    if (visiting.has(c.entityId)) return;
+    visiting.add(c.entityId);
+    const dep = byEntity.get(c.referenceEntityId);
+    if (dep) {
+      visit(dep);
+    }
+    visiting.delete(c.entityId);
+    visited.add(c.entityId);
+    ordered.push(c);
+  };
+
+  for (const c of offsets) {
+    visit(c);
+  }
+  return ordered;
+}
+
+function getEntityAxisCoordForInterval(
+  refId: EntityID,
+  axis: "x" | "y",
+  regionBounds: ReadonlyMap<EntityID, BoundingBox>,
+  pathAxialCoords: ReadonlyMap<EntityID, { x?: number; y?: number }>
+): number | undefined {
+  const pathCoord = pathAxialCoords.get(refId);
+  if (pathCoord) {
+    const val = axis === "x" ? pathCoord.x : pathCoord.y;
+    if (val !== undefined) return val;
+  }
+
+  const rBox = regionBounds.get(refId);
+  if (rBox) {
+    return axis === "x" ? rBox.x + rBox.width / 2 : rBox.y + rBox.height / 2;
+  }
+
+  return undefined;
+}
+
+function evaluateFieldIntervals(
+  intervals: readonly IntervalConstraint[],
+  resolver: DesignTokenResolver,
+  regionBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: ReadonlyMap<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>,
+  trackByEntityAxis: ReadonlyMap<EntityID, AxisTrackAssignments>,
+  solvedTracks: Readonly<Record<string, SolvedTrackBand>>
+): void {
+  for (const cst of intervals) {
+    const box = regionBounds.get(cst.targetRegionId);
+    if (!box) continue;
+
+    const cStart = getEntityAxisCoordForInterval(
+      cst.startRefId,
+      cst.axis,
+      regionBounds,
+      pathAxialCoords
+    );
+    const cEnd = getEntityAxisCoordForInterval(
+      cst.endRefId,
+      cst.axis,
+      regionBounds,
+      pathAxialCoords
+    );
+
+    if (cStart === undefined || cEnd === undefined) continue;
+
+    const minCoord = Math.min(cStart, cEnd);
+    const maxCoord = Math.max(cStart, cEnd);
+    const minSpan = resolver.resolveNumericToken("space.md", 16);
+    const span =
+      cst.startRefId === cst.endRefId
+        ? minSpan
+        : Math.max(0, maxCoord - minCoord);
+    const thickness = resolver.resolveNumericToken(cst.thickness, 8);
+
+    let locked = intervalLockedAxes.get(cst.targetRegionId);
+    if (!locked) {
+      locked = new Set<"x" | "y">();
+      intervalLockedAxes.set(cst.targetRegionId, locked);
+    }
+    locked.add(cst.axis);
+
+    if (cst.axis === "y") {
+      box.y = minCoord;
+      box.height = span;
+      if (!locked.has("x")) {
+        box.width = thickness;
+        const xTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.x;
+        if (xTrackCst) {
+          const band = solvedTracks[xTrackCst.trackId];
+          if (band) {
+            box.x = alignInBand(
+              band.start,
+              band.size,
+              box.width,
+              xTrackCst.alignInTrack ?? "center"
+            );
+          }
+        }
+      }
+    } else {
+      box.x = minCoord;
+      box.width = span;
+      if (!locked.has("y")) {
+        box.height = thickness;
+        const yTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.y;
+        if (yTrackCst) {
+          const band = solvedTracks[yTrackCst.trackId];
+          if (band) {
+            box.y = alignInBand(
+              band.start,
+              band.size,
+              box.height,
+              yTrackCst.alignInTrack ?? "center"
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Evaluates `OffsetConstraint`s in topological reference order while strictly
+ * preserving axes already bound by an `IntervalConstraint` (Guardrail #2).
+ */
+function evaluateFieldOffsets(
+  offsets: readonly OffsetConstraint[],
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: ReadonlyMap<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>
+): void {
+  const sorted = sortOffsetConstraintsTopologically(offsets);
+
+  const resolveRefPosition = (
+    refId: EntityID,
+    entityWidth: number,
+    entityHeight: number
+  ): Point2D | null => {
+    const rBox = regionBounds.get(refId);
+    if (rBox) {
+      return { x: rBox.x, y: rBox.y };
+    }
+    const gBox = glyphBounds.get(refId);
+    if (gBox) {
+      return { x: gBox.x, y: gBox.y };
+    }
+    const pathEntity = sceneGraph.entities.paths[refId];
+    if (pathEntity) {
+      const pCoord = pathAxialCoords.get(refId);
+      const startRegId = pathEntity.start.targetIds[0];
+      const startBox = startRegId ? regionBounds.get(startRegId) : undefined;
+      const stemX =
+        pCoord?.x ??
+        (startBox ? startBox.x + startBox.width / 2 : 0);
+      const stemY =
+        pCoord?.y ??
+        (startBox ? startBox.y + startBox.height : 0);
+      return {
+        x: stemX - entityWidth / 2,
+        y: stemY - entityHeight / 2,
+      };
+    }
+    return null;
+  };
+
+  for (const cst of sorted) {
+    const targetRegion = regionBounds.get(cst.entityId);
+    if (targetRegion) {
+      const refPos = resolveRefPosition(
+        cst.referenceEntityId,
+        targetRegion.width,
+        targetRegion.height
+      );
+      if (!refPos) continue;
+
+      const locked = intervalLockedAxes.get(cst.entityId);
+      if (!locked?.has("x")) {
+        targetRegion.x = refPos.x + cst.delta.dx;
+      }
+      if (!locked?.has("y")) {
+        targetRegion.y = refPos.y + cst.delta.dy;
+      }
+      continue;
+    }
+
+    const targetGlyph = glyphBounds.get(cst.entityId);
+    if (targetGlyph) {
+      const refPos = resolveRefPosition(
+        cst.referenceEntityId,
+        targetGlyph.width,
+        targetGlyph.height
+      );
+      if (!refPos) continue;
+      targetGlyph.x = refPos.x + cst.delta.dx;
+      targetGlyph.y = refPos.y + cst.delta.dy;
+    }
+  }
+}
+
+function alignInBand(
+  bandStart: number,
+  bandSize: number,
+  entitySize: number,
+  align: "start" | "center" | "end" | "stretch"
+): number {
+  switch (align) {
+    case "start":
+    case "stretch":
+      return bandStart;
+    case "end":
+      return bandStart + Math.max(0, bandSize - entitySize);
+    case "center":
+      return bandStart + (bandSize - entitySize) / 2;
+  }
+}
+
+function solveLongestPathDAG(
+  nodeIds: readonly string[],
+  nodeSizes: ReadonlyMap<string, number>,
+  edges: ReadonlyArray<{ from: string; to: string; minGap: number }>,
+  initialStart: number
+): Map<string, number> {
+  const positions = new Map<string, number>();
+  for (const id of nodeIds) {
+    positions.set(id, initialStart);
+  }
+
+  // Deterministic relaxation (converges in <= |V| passes even if soft cycles exist)
+  const maxPasses = Math.max(1, nodeIds.length);
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let changed = false;
+    for (const edge of edges) {
+      const uPos = positions.get(edge.from);
+      const vPos = positions.get(edge.to);
+      if (uPos === undefined || vPos === undefined) continue;
+      const uSize = nodeSizes.get(edge.from) ?? 0;
+      const required = uPos + uSize + edge.minGap;
+      if (required > vPos + 1e-6) {
+        positions.set(edge.to, required);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  return positions;
+}
+
+function wrapFreeGroupContainers(
+  freeContainers: readonly ContainConstraint[],
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  regionBounds: Map<EntityID, BoundingBox>
+): void {
+  for (const contain of freeContainers) {
+    const parentBox = regionBounds.get(contain.parentRegionId);
+    const parentMeasured = pass1.regions.get(contain.parentRegionId);
+    if (!parentBox || !parentMeasured) continue;
+
+    const pad = resolver.resolveNumericToken(
+      contain.paddingToken,
+      parentMeasured.style.padding
+    );
+    const gap = contain.gapToken
+      ? resolver.resolveNumericToken(
+          contain.gapToken,
+          parentMeasured.style.gap
+        )
+      : parentMeasured.style.gap;
+
+    let headerHeight = 0;
+    let headerWidth = 0;
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    let hasMemberRegion = false;
+
+    for (const childId of contain.childIds) {
+      const childGlyph = pass1.glyphs.get(childId);
+      if (childGlyph) {
+        headerHeight +=
+          (headerHeight > 0 ? gap : 0) + childGlyph.height;
+        if (childGlyph.width > headerWidth) headerWidth = childGlyph.width;
+        continue;
+      }
+      const childRegion = regionBounds.get(childId);
+      if (childRegion) {
+        hasMemberRegion = true;
+        if (childRegion.x < minX) minX = childRegion.x;
+        if (childRegion.y < minY) minY = childRegion.y;
+        if (childRegion.x + childRegion.width > maxX) {
+          maxX = childRegion.x + childRegion.width;
+        }
+        if (childRegion.y + childRegion.height > maxY) {
+          maxY = childRegion.y + childRegion.height;
+        }
+      }
+    }
+
+    if (!hasMemberRegion) continue;
+
+    const topExtra = headerHeight > 0 ? headerHeight + gap : 0;
+    const memberSpanW = maxX - minX;
+    const contentW = Math.max(memberSpanW, headerWidth);
+    const centerX = (minX + maxX) / 2;
+    parentBox.x = centerX - contentW / 2 - pad;
+    parentBox.y = minY - pad - topExtra;
+    parentBox.width = contentW + 2 * pad;
+    parentBox.height = maxY - minY + 2 * pad + topExtra;
+  }
+}
+
+// ============================================================================
+// MODE 1: TOPOLOGICAL FIELD SOLVER (@dagrejs/dagre)
+// ============================================================================
+
+function solveTopologicalField(
+  field: Field,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  booleanOutputIds: ReadonlySet<EntityID>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>
+): Pass2FieldLayout {
+  const fieldStyle = pass1.fieldStyles.get(field.id)!;
+  const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
+  const baseNodeSep = resolver.resolveNumericToken("space.xl", 32);
+  const baseRankSep = resolver.resolveNumericToken("space.xxl", 48);
+  const edgeSep = resolver.resolveNumericToken("space.md", 16);
+
+  const fieldRegions = Object.values(sceneGraph.entities.regions)
+    .filter((r) => r.fieldId === field.id && !booleanOutputIds.has(r.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const fieldPaths = Object.values(sceneGraph.entities.paths)
+    .filter((p) => p.fieldId === field.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const intervals = sceneGraph.operators.constraints.filter(
+    (c): c is IntervalConstraint =>
+      c.type === "interval" &&
+      sceneGraph.entities.regions[c.targetRegionId]?.fieldId === field.id
+  );
+  const intervalTargetIds = new Set(intervals.map((c) => c.targetRegionId));
+
+  const offsets = sceneGraph.operators.constraints.filter(
+    (c): c is OffsetConstraint =>
+      c.type === "offset" &&
+      (sceneGraph.entities.regions[c.entityId]?.fieldId === field.id ||
+        sceneGraph.entities.glyphs[c.entityId]?.fieldId === field.id)
+  );
+
+  // Identify compound subgraph containers (`ContainConstraint` with `layout: "free"`)
+  const freeContainers = sceneGraph.operators.constraints.filter(
+    (c): c is ContainConstraint =>
+      c.type === "contain" &&
+      c.layout === "free" &&
+      sceneGraph.entities.regions[c.parentRegionId]?.fieldId === field.id &&
+      c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
+  );
+  const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  let extraGroupPad = 0;
+  let extraGroupHeader = 0;
+  const minWidthForGroupChild = new Map<EntityID, number>();
+
+  for (const fc of freeContainers) {
+    const pStyle = pass1.regions.get(fc.parentRegionId)?.style;
+    const pad = resolver.resolveNumericToken(
+      fc.paddingToken,
+      pStyle?.padding ?? 24
+    );
+    if (pad > extraGroupPad) extraGroupPad = pad;
+    let hdr = 0;
+    let hdrWidth = 0;
+    const regionChildren: EntityID[] = [];
+    for (const cid of fc.childIds) {
+      const g = pass1.glyphs.get(cid);
+      if (g) {
+        hdr += g.height + 16;
+        if (g.width > hdrWidth) hdrWidth = g.width;
+      } else if (sceneGraph.entities.regions[cid]?.fieldId === field.id) {
+        regionChildren.push(cid);
+      }
+    }
+    if (hdr > extraGroupHeader) extraGroupHeader = hdr;
+    if (hdrWidth > 0 && regionChildren.length > 0) {
+      const perChildMin = hdrWidth / regionChildren.length;
+      for (const rcid of regionChildren) {
+        const prev = minWidthForGroupChild.get(rcid) ?? 0;
+        if (perChildMin > prev) minWidthForGroupChild.set(rcid, perChildMin);
+      }
+    }
+  }
+
+  const g = new Graph({ multigraph: true, compound: true });
+  g.setGraph({
+    rankdir: field.direction ?? "TB",
+    nodesep: baseNodeSep + (freeContainers.length > 0 ? 2 * extraGroupPad : 0),
+    ranksep:
+      baseRankSep +
+      (freeContainers.length > 0 ? 2 * extraGroupPad + extraGroupHeader : 0),
+    edgesep: edgeSep,
+    marginx: fieldPad,
+    marginy: fieldPad,
+  });
+
+  for (const region of fieldRegions) {
+    if (intervalTargetIds.has(region.id)) continue;
+    const measured = pass1.regions.get(region.id)!;
+    if (freeGroupIds.has(region.id)) {
+      g.setNode(region.id, { label: region.id, width: 0, height: 0 });
+    } else {
+      const dagreW = Math.max(
+        measured.width,
+        minWidthForGroupChild.get(region.id) ?? 0
+      );
+      g.setNode(region.id, {
+        label: region.id,
+        width: dagreW,
+        height: measured.height,
+      });
+    }
+  }
+
+  for (const fc of freeContainers) {
+    for (const cid of fc.childIds) {
+      if (
+        sceneGraph.entities.regions[cid]?.fieldId === field.id &&
+        g.hasNode(cid)
+      ) {
+        g.setParent(cid, fc.parentRegionId);
+      }
+    }
+  }
+
+  // Index edge labels so Dagre allocates sufficient rank separation
+  const edgeLabelByPath = new Map<EntityID, { width: number; height: number }>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "anchor") {
+      const mg = pass1.glyphs.get(cst.entityId);
+      if (mg && sceneGraph.entities.paths[cst.targetId]?.fieldId === field.id) {
+        edgeLabelByPath.set(cst.targetId, {
+          width: mg.width + 8,
+          height: mg.height + 8,
+        });
+      }
+    }
+  }
+
+  for (const path of fieldPaths) {
+    const u = path.start.targetIds.find((id) => g.hasNode(id) && !freeGroupIds.has(id));
+    const v = path.end.targetIds.find((id) => g.hasNode(id) && !freeGroupIds.has(id));
+    if (u && v) {
+      const lbl = edgeLabelByPath.get(path.id);
+      g.setEdge(
+        u,
+        v,
+        {
+          weight: 1,
+          minlen: 1,
+          ...(lbl
+            ? { width: lbl.width, height: lbl.height, labelpos: "c" as const }
+            : {}),
+        },
+        path.id
+      );
+    }
+  }
+
+  if (g.nodeCount() > 0) {
+    dagreLayout(g);
+  }
+
+  for (const region of fieldRegions) {
+    const measured = pass1.regions.get(region.id)!;
+    if (freeGroupIds.has(region.id) || intervalTargetIds.has(region.id)) {
+      regionBounds.set(region.id, {
+        x: fieldPad,
+        y: fieldPad,
+        width: measured.width,
+        height: measured.height,
+      });
+      continue;
+    }
+
+    const dagreNode = g.node(region.id);
+    if (dagreNode && Number.isFinite(dagreNode.x) && Number.isFinite(dagreNode.y)) {
+      regionBounds.set(region.id, {
+        x: dagreNode.x - measured.width / 2,
+        y: dagreNode.y - measured.height / 2,
+        width: measured.width,
+        height: measured.height,
+      });
+    } else {
+      regionBounds.set(region.id, {
+        x: fieldPad,
+        y: fieldPad,
+        width: measured.width,
+        height: measured.height,
+      });
+    }
+  }
+
+  evaluateFieldIntervals(
+    intervals,
+    resolver,
+    regionBounds,
+    pathAxialCoords,
+    intervalLockedAxes,
+    new Map(),
+    {}
+  );
+
+  evaluateFieldOffsets(
+    offsets,
+    sceneGraph,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes
+  );
+
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  return finalizeLocalFieldBounds(
+    field.id,
+    fieldPad,
+    fieldRegions.map((r) => r.id),
+    regionBounds,
+    pathAxialCoords,
+    fieldPaths.map((p) => p.id),
+    {}
+  );
+}
+
+// ============================================================================
+// MODE 2: TRACK FIELD SOLVER (Swimlanes, Columns, & Hybrid Sequence Timelines)
+// ============================================================================
+
+function solveTrackField(
+  field: Field,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  booleanOutputIds: ReadonlySet<EntityID>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>
+): Pass2FieldLayout {
+  const fieldStyle = pass1.fieldStyles.get(field.id)!;
+  const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
+  const trackDefs = [...(field.tracks ?? [])];
+
+  const fieldRegions = Object.values(sceneGraph.entities.regions)
+    .filter((r) => r.fieldId === field.id && !booleanOutputIds.has(r.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const fieldPaths = Object.values(sceneGraph.entities.paths)
+    .filter((p) => p.fieldId === field.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const fieldEntityIds = new Set<EntityID>([
+    ...fieldRegions.map((r) => r.id),
+    ...fieldPaths.map((p) => p.id),
+  ]);
+
+  // Index TrackDefinition by id
+  const trackDefById = new Map<string, TrackDefinition>();
+  for (const td of trackDefs) {
+    trackDefById.set(td.id, td);
+  }
+
+  // Index TrackConstraints per (entityId, axis)
+  const trackByEntityAxis = new Map<EntityID, AxisTrackAssignments>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "track" || cst.fieldId !== field.id) continue;
+    const td = trackDefById.get(cst.trackId);
+    if (!td) continue;
+    let entry = trackByEntityAxis.get(cst.entityId);
+    if (!entry) {
+      entry = {};
+      trackByEntityAxis.set(cst.entityId, entry);
+    }
+    entry[td.axis] = cst;
+  }
+
+  const intervals = sceneGraph.operators.constraints.filter(
+    (c): c is IntervalConstraint =>
+      c.type === "interval" &&
+      sceneGraph.entities.regions[c.targetRegionId]?.fieldId === field.id
+  );
+  const intervalTargetAxes = new Map<EntityID, Set<"x" | "y">>();
+  for (const iv of intervals) {
+    let set = intervalTargetAxes.get(iv.targetRegionId);
+    if (!set) {
+      set = new Set<"x" | "y">();
+      intervalTargetAxes.set(iv.targetRegionId, set);
+    }
+    set.add(iv.axis);
+  }
+
+  const offsets = sceneGraph.operators.constraints.filter(
+    (c): c is OffsetConstraint =>
+      c.type === "offset" &&
+      (sceneGraph.entities.regions[c.entityId]?.fieldId === field.id ||
+        sceneGraph.entities.glyphs[c.entityId]?.fieldId === field.id)
+  );
+
+  const distributes = sceneGraph.operators.constraints.filter(
+    (c): c is DistributeConstraint =>
+      c.type === "distribute" &&
+      (c.axis === "x" || c.axis === "y") &&
+      c.entityIds.some((id) => fieldEntityIds.has(id))
+  );
+
+  const freeContainers = sceneGraph.operators.constraints.filter(
+    (c): c is ContainConstraint =>
+      c.type === "contain" &&
+      c.layout === "free" &&
+      sceneGraph.entities.regions[c.parentRegionId]?.fieldId === field.id &&
+      c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
+  );
+  const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  // Initialize region boxes with Pass 1 intrinsic dimensions
+  for (const region of fieldRegions) {
+    const m = pass1.regions.get(region.id)!;
+    regionBounds.set(region.id, {
+      x: fieldPad,
+      y: fieldPad,
+      width: m.width,
+      height: m.height,
+    });
+  }
+
+  // Index AnchorConstraints targeting stretch regions (swimlane header gutters) & paths (message labels)
+  const anchors = sceneGraph.operators.constraints.filter(
+    (c): c is AnchorConstraint => c.type === "anchor"
+  );
+  const pathLabelSize = new Map<EntityID, { width: number; height: number }>();
+  let xStartGutter = 0;
+  let yStartGutter = 0;
+
+  for (const anc of anchors) {
+    const mg = pass1.glyphs.get(anc.entityId);
+    if (!mg) continue;
+
+    if (sceneGraph.entities.paths[anc.targetId]?.fieldId === field.id) {
+      pathLabelSize.set(anc.targetId, { width: mg.width, height: mg.height });
+    }
+
+    const targetTracks = trackByEntityAxis.get(anc.targetId);
+    if (targetTracks) {
+      if (targetTracks.y?.alignInTrack === "stretch" && anc.position === "left") {
+        xStartGutter = Math.max(xStartGutter, mg.width + 32);
+      }
+      if (targetTracks.x?.alignInTrack === "stretch" && anc.position === "top") {
+        yStartGutter = Math.max(yStartGutter, mg.height + 28);
+      }
+    }
+  }
+
+  const xTracks = trackDefs
+    .filter((t) => t.axis === "x")
+    .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
+  const yTracks = trackDefs
+    .filter((t) => t.axis === "y")
+    .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
+
+  const xDistributes = distributes.filter((d) => d.axis === "x");
+  const yDistributes = distributes.filter((d) => d.axis === "y");
+
+  const solvedTracks: Record<string, SolvedTrackBand> = {};
+
+  const solveSingleAxis = (
+    axis: "x" | "y",
+    axisTracks: readonly TrackDefinition[],
+    axisDistributes: readonly DistributeConstraint[],
+    startGutter: number,
+    orthAxisSolved: boolean
+  ): void => {
+    const startOrigin = fieldPad + startGutter;
+
+    // Subcase A: Pure Distribute axis without tracks (e.g., flow axis of swimlanes)
+    if (axisTracks.length === 0) {
+      const nodeIds = new Set<string>();
+      const nodeSizes = new Map<string, number>();
+      const dagEdges: Array<{ from: string; to: string; minGap: number }> = [];
+
+      for (const r of fieldRegions) {
+        if (freeGroupIds.has(r.id)) continue;
+        const stretchOther =
+          axis === "x"
+            ? trackByEntityAxis.get(r.id)?.y?.alignInTrack === "stretch"
+            : trackByEntityAxis.get(r.id)?.x?.alignInTrack === "stretch";
+        if (stretchOther) continue;
+        if (intervalTargetAxes.get(r.id)?.has(axis)) continue;
+
+        nodeIds.add(r.id);
+        const box = regionBounds.get(r.id)!;
+        nodeSizes.set(r.id, axis === "x" ? box.width : box.height);
+      }
+
+      for (const dist of axisDistributes) {
+        const gap = resolver.resolveNumericToken(dist.gapToken, 24);
+        for (const eid of dist.entityIds) {
+          if (!fieldEntityIds.has(eid)) continue;
+          nodeIds.add(eid);
+          if (!nodeSizes.has(eid)) {
+            const rBox = regionBounds.get(eid);
+            nodeSizes.set(
+              eid,
+              rBox ? (axis === "x" ? rBox.width : rBox.height) : 0
+            );
+          }
+        }
+        for (let i = 0; i + 1 < dist.entityIds.length; i++) {
+          const u = dist.entityIds[i]!;
+          const v = dist.entityIds[i + 1]!;
+          if (!fieldEntityIds.has(u) || !fieldEntityIds.has(v)) continue;
+
+          // Reserve extra gap if an edge connecting u -> v carries a label along the flow axis
+          let edgeLabelExtra = 0;
+          if (axis === "x") {
+            for (const p of fieldPaths) {
+              const connectsPair =
+                (p.start.targetIds.includes(u) && p.end.targetIds.includes(v)) ||
+                (p.start.targetIds.includes(v) && p.end.targetIds.includes(u));
+              if (connectsPair) {
+                const lbl = pathLabelSize.get(p.id);
+                if (lbl) edgeLabelExtra = Math.max(edgeLabelExtra, lbl.width + 16);
+              }
+            }
+          }
+
+          dagEdges.push({
+            from: u,
+            to: v,
+            minGap: Math.max(gap, edgeLabelExtra),
+          });
+        }
+      }
+
+      const solved = solveLongestPathDAG(
+        [...nodeIds].sort(),
+        nodeSizes,
+        dagEdges,
+        startOrigin
+      );
+
+      for (const [eid, coord] of solved.entries()) {
+        const rBox = regionBounds.get(eid);
+        if (rBox) {
+          if (axis === "x") rBox.x = coord;
+          else rBox.y = coord;
+        } else if (sceneGraph.entities.paths[eid]) {
+          const entry = pathAxialCoords.get(eid) ?? {};
+          entry[axis] = coord;
+          pathAxialCoords.set(eid, entry);
+        }
+      }
+      return;
+    }
+
+    // Subcase B: Track-partitioned axis (optionally coupled with monotonic DistributeConstraints)
+    const hasStretchRegions = fieldRegions.some(
+      (r) => trackByEntityAxis.get(r.id)?.[axis]?.alignInTrack === "stretch"
+    );
+    const laneInnerPad = hasStretchRegions
+      ? resolver.resolveNumericToken("space.md", 16)
+      : 0;
+    const subStackGap = resolver.resolveNumericToken("space.md", 16);
+
+    // Track member sub-row assignments when parallel nodes share the same orthogonal rank in a swimlane
+    const subRowOffsetByEntity = new Map<EntityID, number>();
+    const trackComputedSizes = new Map<string, number>();
+    const trackIndexById = new Map<string, number>();
+
+    axisTracks.forEach((td, idx) => {
+      trackIndexById.set(td.id, idx);
+    });
+
+    for (const td of axisTracks) {
+      const members = fieldRegions.filter((r) => {
+        const tc = trackByEntityAxis.get(r.id)?.[axis];
+        if (!tc || tc.trackId !== td.id) return false;
+        if (tc.alignInTrack === "stretch") return false;
+        if (freeGroupIds.has(r.id)) return false;
+        if (intervalTargetAxes.get(r.id)?.has(axis)) return false;
+        return true;
+      });
+
+      let contentSize = 0;
+
+      // Sub-stack parallel parametric Regions in the same track if their orthogonal spans overlap
+      const stackableMembers = orthAxisSolved
+        ? members.filter((r) => {
+            const box = regionBounds.get(r.id)!;
+            return (
+              r.definition.mode === "parametric" &&
+              box.width > 0 &&
+              box.height > 0
+            );
+          })
+        : [];
+
+      if (stackableMembers.length > 1) {
+        const sortedMembers = [...stackableMembers].sort((a, b) => {
+          const ba = regionBounds.get(a.id)!;
+          const bb = regionBounds.get(b.id)!;
+          const aOrth = axis === "y" ? ba.x : ba.y;
+          const bOrth = axis === "y" ? bb.x : bb.y;
+          return aOrth - bOrth || a.id.localeCompare(b.id);
+        });
+
+        const rowOrthEnds: number[] = [];
+        const rowMaxSizes: number[] = [];
+        const memberRow = new Map<EntityID, number>();
+
+        for (const m of sortedMembers) {
+          const box = regionBounds.get(m.id)!;
+          const orthStart = axis === "y" ? box.x : box.y;
+          const orthEnd = orthStart + (axis === "y" ? box.width : box.height);
+          const mSize = axis === "x" ? box.width : box.height;
+
+          let placedRow = -1;
+          for (let rIdx = 0; rIdx < rowOrthEnds.length; rIdx++) {
+            if (rowOrthEnds[rIdx]! + 4 <= orthStart) {
+              placedRow = rIdx;
+              rowOrthEnds[rIdx] = orthEnd;
+              if (mSize > rowMaxSizes[rIdx]!) rowMaxSizes[rIdx] = mSize;
+              break;
+            }
+          }
+          if (placedRow === -1) {
+            placedRow = rowOrthEnds.length;
+            rowOrthEnds.push(orthEnd);
+            rowMaxSizes.push(mSize);
+          }
+          memberRow.set(m.id, placedRow);
+        }
+
+        if (rowMaxSizes.length > 1) {
+          const totalStack =
+            rowMaxSizes.reduce((s, v) => s + v, 0) +
+            (rowMaxSizes.length - 1) * subStackGap;
+          contentSize = totalStack + 2 * laneInnerPad;
+
+          let accOffset = laneInnerPad;
+          const rowStartOffsets = rowMaxSizes.map((sz) => {
+            const start = accOffset;
+            accOffset += sz + subStackGap;
+            return { start, size: sz };
+          });
+
+          for (const m of sortedMembers) {
+            const rIdx = memberRow.get(m.id)!;
+            const rowInfo = rowStartOffsets[rIdx]!;
+            const box = regionBounds.get(m.id)!;
+            const mSize = axis === "x" ? box.width : box.height;
+            subRowOffsetByEntity.set(
+              m.id,
+              rowInfo.start + (rowInfo.size - mSize) / 2
+            );
+          }
+        }
+      }
+
+      if (contentSize === 0) {
+        let maxMember = 0;
+        for (const m of members) {
+          const box = regionBounds.get(m.id)!;
+          const sz = axis === "x" ? box.width : box.height;
+          if (sz > maxMember) maxMember = sz;
+        }
+        contentSize =
+          maxMember > 0
+            ? maxMember + 2 * laneInnerPad
+            : hasStretchRegions
+              ? 64
+              : 0;
+      }
+
+      const resolvedSize =
+        typeof td.size === "number"
+          ? Math.max(td.size, contentSize)
+          : contentSize;
+      trackComputedSizes.set(td.id, resolvedSize);
+    }
+
+    // Expand "auto" X/Y tracks for cross-track & self-loop Path labels (e.g. Sequence message labels)
+    const resolveEndpointTrackIndex = (targetIds: readonly EntityID[]): number | undefined => {
+      for (const tid of targetIds) {
+        const directTrack = trackByEntityAxis.get(tid)?.[axis];
+        if (directTrack) {
+          return trackIndexById.get(directTrack.trackId);
+        }
+        // Follow OffsetConstraint reference chain (e.g. self-call activation -> parent activation)
+        const off = offsets.find((o) => o.entityId === tid);
+        if (off) {
+          const refIdx = resolveEndpointTrackIndex([off.referenceEntityId]);
+          if (refIdx !== undefined) return refIdx;
+        }
+        // Follow Path endpoint (e.g. path_lifeline_client -> reg_part_client)
+        const refPath = sceneGraph.entities.paths[tid];
+        if (refPath) {
+          const pIdx = resolveEndpointTrackIndex(refPath.start.targetIds);
+          if (pIdx !== undefined) return pIdx;
+        }
+      }
+      return undefined;
+    };
+
+    const defaultTrackGap = hasStretchRegions
+      ? resolver.resolveNumericToken("space.md", 16)
+      : resolver.resolveNumericToken("space.xl", 32);
+
+    if (axis === "x") {
+      for (const p of fieldPaths) {
+        const lbl = pathLabelSize.get(p.id);
+        const sIdx = resolveEndpointTrackIndex(p.start.targetIds);
+        const eIdx = resolveEndpointTrackIndex(p.end.targetIds);
+        if (sIdx === undefined || eIdx === undefined) continue;
+
+        if (sIdx === eIdx) {
+          // Self-call loop + right-side label clearance on track sIdx
+          const td = axisTracks[sIdx]!;
+          if (td.size === "auto") {
+            const neededHalf = 40 + (lbl ? lbl.width + 16 : 0);
+            const cur = trackComputedSizes.get(td.id) ?? 0;
+            if (neededHalf * 2 > cur) {
+              trackComputedSizes.set(td.id, neededHalf * 2);
+            }
+          }
+        } else if (lbl) {
+          const lo = Math.min(sIdx, eIdx);
+          const hi = Math.max(sIdx, eIdx);
+          let currentCenterSpan = (hi - lo) * defaultTrackGap;
+          currentCenterSpan += (trackComputedSizes.get(axisTracks[lo]!.id) ?? 0) / 2;
+          currentCenterSpan += (trackComputedSizes.get(axisTracks[hi]!.id) ?? 0) / 2;
+          for (let k = lo + 1; k < hi; k++) {
+            currentCenterSpan += trackComputedSizes.get(axisTracks[k]!.id) ?? 0;
+          }
+
+          const requiredSpan = lbl.width + 48;
+          if (requiredSpan > currentCenterSpan) {
+            const deficit = requiredSpan - currentCenterSpan;
+            const autoTracksInSpan = axisTracks
+              .slice(lo, hi + 1)
+              .filter((t) => t.size === "auto");
+            if (autoTracksInSpan.length > 0) {
+              // Weight endpoints by 0.5 and interior tracks by 1.0 so center-to-center grows by exact deficit
+              let weightSum = 0;
+              for (const t of autoTracksInSpan) {
+                const idx = trackIndexById.get(t.id)!;
+                weightSum += idx === lo || idx === hi ? 0.5 : 1.0;
+              }
+              if (weightSum > 0) {
+                for (const t of autoTracksInSpan) {
+                  const cur = trackComputedSizes.get(t.id) ?? 0;
+                  trackComputedSizes.set(t.id, cur + deficit / weightSum);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Unified DAG over Track nodes (`__track__<id>`) + free Distribute entities (e.g. timeline Paths)
+    const trackNodeKey = (trackId: string): string => `__track__${trackId}`;
+    const dagNodes = new Set<string>();
+    const dagSizes = new Map<string, number>();
+    const dagEdges: Array<{ from: string; to: string; minGap: number }> = [];
+
+    for (let i = 0; i < axisTracks.length; i++) {
+      const td = axisTracks[i]!;
+      const key = trackNodeKey(td.id);
+      dagNodes.add(key);
+      dagSizes.set(key, trackComputedSizes.get(td.id) ?? 0);
+      if (i > 0) {
+        const prevKey = trackNodeKey(axisTracks[i - 1]!.id);
+        dagEdges.push({ from: prevKey, to: key, minGap: defaultTrackGap });
+      }
+    }
+
+    const mapEntityToDagKey = (eid: EntityID): string => {
+      const tc = trackByEntityAxis.get(eid)?.[axis];
+      if (tc && trackDefById.has(tc.trackId)) {
+        return trackNodeKey(tc.trackId);
+      }
+      return eid;
+    };
+
+    for (const dist of axisDistributes) {
+      const baseGap = resolver.resolveNumericToken(dist.gapToken, 24);
+      for (const eid of dist.entityIds) {
+        if (!fieldEntityIds.has(eid)) continue;
+        const key = mapEntityToDagKey(eid);
+        dagNodes.add(key);
+        if (!dagSizes.has(key)) {
+          const rBox = regionBounds.get(eid);
+          dagSizes.set(
+            key,
+            rBox ? (axis === "x" ? rBox.width : rBox.height) : 0
+          );
+        }
+      }
+
+      for (let i = 0; i + 1 < dist.entityIds.length; i++) {
+        const rawU = dist.entityIds[i]!;
+        const rawV = dist.entityIds[i + 1]!;
+        if (!fieldEntityIds.has(rawU) || !fieldEntityIds.has(rawV)) continue;
+
+        const uKey = mapEntityToDagKey(rawU);
+        const vKey = mapEntityToDagKey(rawV);
+        if (uKey === vKey) continue;
+
+        let extraBeforeV = 0;
+        let extraAfterU = 0;
+        if (axis === "y") {
+          const vLabel = pathLabelSize.get(rawV);
+          if (vLabel) {
+            extraBeforeV = vLabel.height + 8;
+          }
+          const uPath = sceneGraph.entities.paths[rawU];
+          if (uPath && uPath.curveType === "orthogonal") {
+            extraAfterU = 16;
+          }
+        }
+
+        dagEdges.push({
+          from: uKey,
+          to: vKey,
+          minGap: baseGap + extraBeforeV + extraAfterU,
+        });
+      }
+    }
+
+    const solvedDag = solveLongestPathDAG(
+      [...dagNodes].sort(),
+      dagSizes,
+      dagEdges,
+      startOrigin
+    );
+
+    for (const td of axisTracks) {
+      const start = solvedDag.get(trackNodeKey(td.id)) ?? startOrigin;
+      const size = trackComputedSizes.get(td.id) ?? 0;
+      solvedTracks[td.id] = {
+        id: td.id,
+        index: td.index,
+        axis: td.axis,
+        start,
+        size,
+        end: start + size,
+      };
+    }
+
+    // Position entities assigned to tracks on `axis`
+    for (const r of fieldRegions) {
+      if (freeGroupIds.has(r.id)) continue;
+      if (intervalTargetAxes.get(r.id)?.has(axis)) continue;
+
+      const tc = trackByEntityAxis.get(r.id)?.[axis];
+      const box = regionBounds.get(r.id)!;
+
+      if (tc) {
+        const band = solvedTracks[tc.trackId];
+        if (!band) continue;
+        const subOffset = subRowOffsetByEntity.get(r.id);
+        if (subOffset !== undefined) {
+          if (axis === "x") box.x = band.start + subOffset;
+          else box.y = band.start + subOffset;
+        } else {
+          const align = tc.alignInTrack ?? "center";
+          if (align === "stretch") {
+            if (axis === "x") {
+              box.x = band.start;
+              box.width = band.size;
+            } else {
+              box.y = band.start;
+              box.height = band.size;
+            }
+          } else {
+            const entitySz = axis === "x" ? box.width : box.height;
+            const pos = alignInBand(band.start, band.size, entitySz, align);
+            if (axis === "x") box.x = pos;
+            else box.y = pos;
+          }
+        }
+      } else if (solvedDag.has(r.id)) {
+        const pos = solvedDag.get(r.id)!;
+        if (axis === "x") box.x = pos;
+        else box.y = pos;
+      }
+    }
+
+    // Record solved Path axial coordinates
+    for (const p of fieldPaths) {
+      const tc = trackByEntityAxis.get(p.id)?.[axis];
+      if (tc && solvedTracks[tc.trackId]) {
+        const band = solvedTracks[tc.trackId]!;
+        const entry = pathAxialCoords.get(p.id) ?? {};
+        entry[axis] = band.start + band.size / 2;
+        pathAxialCoords.set(p.id, entry);
+      } else if (solvedDag.has(p.id)) {
+        const entry = pathAxialCoords.get(p.id) ?? {};
+        entry[axis] = solvedDag.get(p.id)!;
+        pathAxialCoords.set(p.id, entry);
+      }
+    }
+  };
+
+  // Solve pure-distribute flow axis BEFORE track axis so track sub-stacking sees orthogonal spans
+  if (xTracks.length === 0 && yTracks.length > 0) {
+    solveSingleAxis("x", xTracks, xDistributes, xStartGutter, false);
+    solveSingleAxis("y", yTracks, yDistributes, yStartGutter, true);
+  } else {
+    solveSingleAxis("y", yTracks, yDistributes, yStartGutter, false);
+    solveSingleAxis("x", xTracks, xDistributes, xStartGutter, true);
+  }
+
+  // Evaluate IntervalConstraints (recording intervalLockedAxes)
+  evaluateFieldIntervals(
+    intervals,
+    resolver,
+    regionBounds,
+    pathAxialCoords,
+    intervalLockedAxes,
+    trackByEntityAxis,
+    solvedTracks
+  );
+
+  // Evaluate OffsetConstraints in topological order without clobbering IntervalConstraint axes (Guardrail #2)
+  evaluateFieldOffsets(
+    offsets,
+    sceneGraph,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes
+  );
+
+  // Wrap `ContainConstraint(layout: "free")` group zones before stretching background swimlane bands
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  // Stretch `"stretch"` track regions across the full orthogonal span of the Field
+  let maxContentRight = fieldPad + xStartGutter + 120;
+  let maxContentBottom = fieldPad + yStartGutter + 80;
+
+  for (const r of fieldRegions) {
+    const tAssign = trackByEntityAxis.get(r.id);
+    const box = regionBounds.get(r.id)!;
+    if (tAssign?.y?.alignInTrack !== "stretch") {
+      if (box.x + box.width > maxContentRight) {
+        maxContentRight = box.x + box.width;
+      }
+    }
+    if (tAssign?.x?.alignInTrack !== "stretch") {
+      if (box.y + box.height > maxContentBottom) {
+        maxContentBottom = box.y + box.height;
+      }
+    }
+  }
+  for (const tb of Object.values(solvedTracks)) {
+    if (tb.axis === "x" && tb.end > maxContentRight) maxContentRight = tb.end;
+    if (tb.axis === "y" && tb.end > maxContentBottom) maxContentBottom = tb.end;
+  }
+
+  const stretchRightEdge = maxContentRight + fieldPad;
+  const stretchBottomEdge = maxContentBottom + fieldPad;
+
+  for (const r of fieldRegions) {
+    const tAssign = trackByEntityAxis.get(r.id);
+    const box = regionBounds.get(r.id)!;
+    if (tAssign?.y?.alignInTrack === "stretch" && !tAssign.x) {
+      box.x = fieldPad;
+      box.width = Math.max(box.width, stretchRightEdge - fieldPad);
+    }
+    if (tAssign?.x?.alignInTrack === "stretch" && !tAssign.y) {
+      box.y = fieldPad;
+      box.height = Math.max(box.height, stretchBottomEdge - fieldPad);
+    }
+  }
+
+  return finalizeLocalFieldBounds(
+    field.id,
+    fieldPad,
+    fieldRegions.map((r) => r.id),
+    regionBounds,
+    pathAxialCoords,
+    fieldPaths.map((p) => p.id),
+    solvedTracks
+  );
+}
+
+// ============================================================================
+// MODE 3: CARTESIAN FIELD SOLVER (Venn Sets, Wireframes, & Freeform Spaces)
+// ============================================================================
+
+function solveCartesianField(
+  field: Field,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  booleanOutputIds: ReadonlySet<EntityID>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>
+): Pass2FieldLayout {
+  const fieldStyle = pass1.fieldStyles.get(field.id)!;
+  const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
+  const gridGap = resolver.resolveNumericToken("space.xl", 32);
+
+  const fieldRegions = Object.values(sceneGraph.entities.regions)
+    .filter((r) => r.fieldId === field.id && !booleanOutputIds.has(r.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const fieldPaths = Object.values(sceneGraph.entities.paths)
+    .filter((p) => p.fieldId === field.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const fieldEntityIds = new Set<EntityID>([
+    ...fieldRegions.map((r) => r.id),
+    ...fieldPaths.map((p) => p.id),
+  ]);
+
+  const freeContainers = sceneGraph.operators.constraints.filter(
+    (c): c is ContainConstraint =>
+      c.type === "contain" &&
+      c.layout === "free" &&
+      sceneGraph.entities.regions[c.parentRegionId]?.fieldId === field.id &&
+      c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
+  );
+  const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  for (const r of fieldRegions) {
+    const m = pass1.regions.get(r.id)!;
+    regionBounds.set(r.id, {
+      x: fieldPad,
+      y: fieldPad,
+      width: m.width,
+      height: m.height,
+    });
+  }
+
+  const distributes = sceneGraph.operators.constraints.filter(
+    (c): c is DistributeConstraint =>
+      c.type === "distribute" &&
+      (c.axis === "x" || c.axis === "y") &&
+      c.entityIds.some((id) => fieldEntityIds.has(id))
+  );
+
+  const intervals = sceneGraph.operators.constraints.filter(
+    (c): c is IntervalConstraint =>
+      c.type === "interval" &&
+      sceneGraph.entities.regions[c.targetRegionId]?.fieldId === field.id
+  );
+
+  const offsets = sceneGraph.operators.constraints.filter(
+    (c): c is OffsetConstraint =>
+      c.type === "offset" &&
+      (sceneGraph.entities.regions[c.entityId]?.fieldId === field.id ||
+        sceneGraph.entities.glyphs[c.entityId]?.fieldId === field.id)
+  );
+
+  const constrainedIds = new Set<EntityID>();
+
+  for (const axis of ["x", "y"] as const) {
+    const axisDists = distributes.filter((d) => d.axis === axis);
+    if (axisDists.length === 0) continue;
+
+    const nodes = new Set<string>();
+    const sizes = new Map<string, number>();
+    const edges: Array<{ from: string; to: string; minGap: number }> = [];
+
+    for (const dist of axisDists) {
+      const gap = resolver.resolveNumericToken(dist.gapToken, 24);
+      for (const eid of dist.entityIds) {
+        if (!fieldEntityIds.has(eid)) continue;
+        nodes.add(eid);
+        constrainedIds.add(eid);
+        const rBox = regionBounds.get(eid);
+        sizes.set(eid, rBox ? (axis === "x" ? rBox.width : rBox.height) : 0);
+      }
+      for (let i = 0; i + 1 < dist.entityIds.length; i++) {
+        const u = dist.entityIds[i]!;
+        const v = dist.entityIds[i + 1]!;
+        if (fieldEntityIds.has(u) && fieldEntityIds.has(v)) {
+          edges.push({ from: u, to: v, minGap: gap });
+        }
+      }
+    }
+
+    const solved = solveLongestPathDAG([...nodes].sort(), sizes, edges, fieldPad);
+    for (const [eid, pos] of solved.entries()) {
+      const rBox = regionBounds.get(eid);
+      if (rBox) {
+        if (axis === "x") rBox.x = pos;
+        else rBox.y = pos;
+      } else if (sceneGraph.entities.paths[eid]) {
+        const entry = pathAxialCoords.get(eid) ?? {};
+        entry[axis] = pos;
+        pathAxialCoords.set(eid, entry);
+      }
+    }
+  }
+
+  for (const iv of intervals) {
+    constrainedIds.add(iv.targetRegionId);
+    constrainedIds.add(iv.startRefId);
+    constrainedIds.add(iv.endRefId);
+  }
+  for (const off of offsets) {
+    constrainedIds.add(off.entityId);
+    constrainedIds.add(off.referenceEntityId);
+  }
+
+  evaluateFieldIntervals(
+    intervals,
+    resolver,
+    regionBounds,
+    pathAxialCoords,
+    intervalLockedAxes,
+    new Map(),
+    {}
+  );
+
+  evaluateFieldOffsets(
+    offsets,
+    sceneGraph,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes
+  );
+
+  // Deterministically grid-pack any independent unconstrained Regions
+  const freeUnconstrained = fieldRegions.filter(
+    (r) => !constrainedIds.has(r.id) && !freeGroupIds.has(r.id)
+  );
+
+  if (freeUnconstrained.length > 0) {
+    let startY = fieldPad;
+    if (constrainedIds.size > 0) {
+      let maxConstrainedBottom = fieldPad;
+      for (const cid of constrainedIds) {
+        const b = regionBounds.get(cid);
+        if (b && b.y + b.height > maxConstrainedBottom) {
+          maxConstrainedBottom = b.y + b.height;
+        }
+      }
+      startY = maxConstrainedBottom + gridGap;
+    }
+
+    const cols = Math.max(1, Math.ceil(Math.sqrt(freeUnconstrained.length)));
+    const rows = Math.ceil(freeUnconstrained.length / cols);
+    const colWidths = new Array<number>(cols).fill(0);
+    const rowHeights = new Array<number>(rows).fill(0);
+
+    freeUnconstrained.forEach((r, idx) => {
+      const b = regionBounds.get(r.id)!;
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      if (b.width > colWidths[col]!) colWidths[col] = b.width;
+      if (b.height > rowHeights[row]!) rowHeights[row] = b.height;
+    });
+
+    let curY = startY;
+    for (let row = 0; row < rows; row++) {
+      let curX = fieldPad;
+      for (let col = 0; col < cols; col++) {
+        const idx = row * cols + col;
+        if (idx >= freeUnconstrained.length) break;
+        const r = freeUnconstrained[idx]!;
+        const b = regionBounds.get(r.id)!;
+        b.x = curX + (colWidths[col]! - b.width) / 2;
+        b.y = curY + (rowHeights[row]! - b.height) / 2;
+        curX += colWidths[col]! + gridGap;
+      }
+      curY += rowHeights[row]! + gridGap;
+    }
+  }
+
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  return finalizeLocalFieldBounds(
+    field.id,
+    fieldPad,
+    fieldRegions.map((r) => r.id),
+    regionBounds,
+    pathAxialCoords,
+    fieldPaths.map((p) => p.id),
+    {}
+  );
+}
+
+// ============================================================================
+// MODE 4: POLAR FIELD SOLVER (Radar Grids & Radial Track Spaces)
+// ============================================================================
+
+function solvePolarField(
+  field: Field,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  booleanOutputIds: ReadonlySet<EntityID>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: Map<EntityID, Set<"x" | "y">>
+): Pass2FieldLayout {
+  const fieldStyle = pass1.fieldStyles.get(field.id)!;
+  const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
+  const radialGap = resolver.resolveNumericToken("space.xl", 32);
+
+  const startAngleDeg = field.polarConfig?.startAngleDeg ?? 0;
+  const endAngleDeg = field.polarConfig?.endAngleDeg ?? 360;
+  const innerRadiusRatio = clamp(field.polarConfig?.innerRadiusRatio ?? 0, 0, 0.9);
+  const sweepDeg =
+    Math.abs(endAngleDeg - startAngleDeg) > 1e-3
+      ? endAngleDeg - startAngleDeg
+      : 360;
+  const isFullCircle = Math.abs(Math.abs(sweepDeg) - 360) < 1e-3;
+
+  const fieldRegions = Object.values(sceneGraph.entities.regions)
+    .filter((r) => r.fieldId === field.id && !booleanOutputIds.has(r.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const trackDefs = [...(field.tracks ?? [])];
+  const angularTracks = trackDefs
+    .filter((t) => t.axis === "angular")
+    .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
+  const radialTracks = trackDefs
+    .filter((t) => t.axis === "radial")
+    .sort((a, b) => a.index - b.index || a.id.localeCompare(b.id));
+
+  const trackDefById = new Map<string, TrackDefinition>();
+  for (const td of trackDefs) trackDefById.set(td.id, td);
+
+  const trackByEntityAxis = new Map<EntityID, AxisTrackAssignments>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "track" || cst.fieldId !== field.id) continue;
+    const td = trackDefById.get(cst.trackId);
+    if (!td) continue;
+    let entry = trackByEntityAxis.get(cst.entityId);
+    if (!entry) {
+      entry = {};
+      trackByEntityAxis.set(cst.entityId, entry);
+    }
+    entry[td.axis] = cst;
+  }
+
+  let maxEntityDiag = 0;
+  let maxHalfW = 0;
+  let maxHalfH = 0;
+  for (const r of fieldRegions) {
+    const m = pass1.regions.get(r.id)!;
+    const diag = Math.hypot(m.width, m.height);
+    if (diag > maxEntityDiag) maxEntityDiag = diag;
+    if (m.width / 2 > maxHalfW) maxHalfW = m.width / 2;
+    if (m.height / 2 > maxHalfH) maxHalfH = m.height / 2;
+  }
+
+  const count = Math.max(1, angularTracks.length, fieldRegions.length);
+  const sweepRad = (Math.abs(sweepDeg) * Math.PI) / 180;
+  const minCircumferenceRadius =
+    count > 1 ? (count * (maxEntityDiag + radialGap)) / Math.max(0.5, sweepRad) : 80;
+
+  let radialTrackSpan = 0;
+  for (const rt of radialTracks) {
+    radialTrackSpan +=
+      typeof rt.size === "number" ? rt.size : maxEntityDiag + radialGap;
+  }
+
+  const outerRadius = Math.max(
+    100,
+    minCircumferenceRadius,
+    radialTrackSpan / Math.max(0.1, 1 - innerRadiusRatio)
+  );
+  const innerRadius = outerRadius * innerRadiusRatio;
+
+  const solvedTracks: Record<string, SolvedTrackBand> = {};
+
+  if (angularTracks.length > 0) {
+    const stepDeg = sweepDeg / angularTracks.length;
+    angularTracks.forEach((td, i) => {
+      const start = startAngleDeg + i * stepDeg;
+      const size = typeof td.size === "number" ? td.size : stepDeg;
+      solvedTracks[td.id] = {
+        id: td.id,
+        index: td.index,
+        axis: "angular",
+        start,
+        size,
+        end: start + size,
+      };
+    });
+  }
+
+  if (radialTracks.length > 0) {
+    const availableRadial = Math.max(40, outerRadius - innerRadius);
+    let fixedSum = 0;
+    let autoCount = 0;
+    for (const rt of radialTracks) {
+      if (typeof rt.size === "number") fixedSum += rt.size;
+      else autoCount++;
+    }
+    const autoSize =
+      autoCount > 0 ? Math.max(32, (availableRadial - fixedSum) / autoCount) : 0;
+
+    let cursorR = innerRadius;
+    for (const rt of radialTracks) {
+      const sz = typeof rt.size === "number" ? rt.size : autoSize;
+      solvedTracks[rt.id] = {
+        id: rt.id,
+        index: rt.index,
+        axis: "radial",
+        start: cursorR,
+        size: sz,
+        end: cursorR + sz,
+      };
+      cursorR += sz;
+    }
+  }
+
+  const finalOuterRadius = Math.max(
+    outerRadius,
+    ...Object.values(solvedTracks)
+      .filter((t) => t.axis === "radial")
+      .map((t) => t.end)
+  );
+
+  const originX = fieldPad + finalOuterRadius + maxHalfW;
+  const originY = fieldPad + finalOuterRadius + maxHalfH;
+  const polarOrigin: Point2D = { x: originX, y: originY };
+
+  // Angular DistributeConstraints
+  const angularByEntity = new Map<EntityID, number>();
+  const angularDists = sceneGraph.operators.constraints.filter(
+    (c): c is DistributeConstraint =>
+      c.type === "distribute" &&
+      c.axis === "angular" &&
+      c.entityIds.some((id) => sceneGraph.entities.regions[id]?.fieldId === field.id)
+  );
+
+  for (const dist of angularDists) {
+    const ids = dist.entityIds.filter(
+      (id) => sceneGraph.entities.regions[id]?.fieldId === field.id
+    );
+    if (ids.length === 0) continue;
+    const denom = isFullCircle ? ids.length : Math.max(1, ids.length - 1);
+    ids.forEach((eid, idx) => {
+      angularByEntity.set(eid, startAngleDeg + (sweepDeg * idx) / denom);
+    });
+  }
+
+  // Place Regions in polar space
+  fieldRegions.forEach((r, idx) => {
+    const m = pass1.regions.get(r.id)!;
+    const tAssign = trackByEntityAxis.get(r.id);
+
+    let angleDeg: number;
+    if (tAssign?.angular && solvedTracks[tAssign.angular.trackId]) {
+      const band = solvedTracks[tAssign.angular.trackId]!;
+      const align = tAssign.angular.alignInTrack ?? "center";
+      angleDeg =
+        align === "start"
+          ? band.start
+          : align === "end"
+            ? band.end
+            : band.start + band.size / 2;
+    } else if (angularByEntity.has(r.id)) {
+      angleDeg = angularByEntity.get(r.id)!;
+    } else {
+      const denom = isFullCircle
+        ? Math.max(1, fieldRegions.length)
+        : Math.max(1, fieldRegions.length - 1);
+      angleDeg = startAngleDeg + (sweepDeg * idx) / denom;
+    }
+
+    let radius: number;
+    if (tAssign?.radial && solvedTracks[tAssign.radial.trackId]) {
+      const band = solvedTracks[tAssign.radial.trackId]!;
+      const align = tAssign.radial.alignInTrack ?? "center";
+      radius =
+        align === "start"
+          ? band.start
+          : align === "end"
+            ? band.end
+            : band.start + band.size / 2;
+    } else {
+      radius = (innerRadius + finalOuterRadius) / 2;
+    }
+
+    const rad = (angleDeg * Math.PI) / 180;
+    const cx = originX + radius * Math.cos(rad);
+    const cy = originY + radius * Math.sin(rad);
+
+    regionBounds.set(r.id, {
+      x: cx - m.width / 2,
+      y: cy - m.height / 2,
+      width: m.width,
+      height: m.height,
+    });
+  });
+
+  const offsets = sceneGraph.operators.constraints.filter(
+    (c): c is OffsetConstraint =>
+      c.type === "offset" &&
+      (sceneGraph.entities.regions[c.entityId]?.fieldId === field.id ||
+        sceneGraph.entities.glyphs[c.entityId]?.fieldId === field.id)
+  );
+  evaluateFieldOffsets(
+    offsets,
+    sceneGraph,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes
+  );
+
+  const diameterW = 2 * (finalOuterRadius + maxHalfW + fieldPad);
+  const diameterH = 2 * (finalOuterRadius + maxHalfH + fieldPad);
+
+  return {
+    id: field.id,
+    bounds: { x: 0, y: 0, width: diameterW, height: diameterH },
+    tracks: solvedTracks,
+    polarOrigin,
+    polarOuterRadius: finalOuterRadius,
+    polarInnerRadius: innerRadius,
+  };
+}
+
+// ============================================================================
+// LOCAL NORMALIZATION, FIELD NESTING, & CONTAINED CHILD PLACEMENT
+// ============================================================================
+
+function finalizeLocalFieldBounds(
+  fieldId: EntityID,
+  fieldPad: number,
+  regionIds: readonly EntityID[],
+  regionBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  pathIds: readonly EntityID[],
+  tracks: Record<string, SolvedTrackBand>
+): Pass2FieldLayout {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const rid of regionIds) {
+    const b = regionBounds.get(rid);
+    if (!b) continue;
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.width > maxX) maxX = b.x + b.width;
+    if (b.y + b.height > maxY) maxY = b.y + b.height;
+  }
+
+  for (const tb of Object.values(tracks)) {
+    if (tb.axis === "x") {
+      if (tb.start < minX) minX = tb.start;
+      if (tb.end > maxX) maxX = tb.end;
+    } else if (tb.axis === "y") {
+      if (tb.start < minY) minY = tb.start;
+      if (tb.end > maxY) maxY = tb.end;
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    return {
+      id: fieldId,
+      bounds: { x: 0, y: 0, width: 2 * fieldPad + 64, height: 2 * fieldPad + 48 },
+      tracks,
+    };
+  }
+
+  // Shift local coordinates if any negative offset/group padding pushed below fieldPad
+  const shiftX = minX < fieldPad ? fieldPad - minX : 0;
+  const shiftY = minY < fieldPad ? fieldPad - minY : 0;
+
+  if (shiftX !== 0 || shiftY !== 0) {
+    for (const rid of regionIds) {
+      const b = regionBounds.get(rid);
+      if (b) {
+        b.x += shiftX;
+        b.y += shiftY;
+      }
+    }
+    for (const pid of pathIds) {
+      const pc = pathAxialCoords.get(pid);
+      if (pc) {
+        if (pc.x !== undefined) pc.x += shiftX;
+        if (pc.y !== undefined) pc.y += shiftY;
+      }
+    }
+    for (const tb of Object.values(tracks)) {
+      if (tb.axis === "x" && shiftX !== 0) {
+        tb.start += shiftX;
+        tb.end += shiftX;
+      } else if (tb.axis === "y" && shiftY !== 0) {
+        tb.start += shiftY;
+        tb.end += shiftY;
+      }
+    }
+    maxX += shiftX;
+    maxY += shiftY;
+  }
+
+  return {
+    id: fieldId,
+    bounds: {
+      x: 0,
+      y: 0,
+      width: Math.max(2 * fieldPad, maxX + fieldPad),
+      height: Math.max(2 * fieldPad, maxY + fieldPad),
+    },
+    tracks,
+  };
+}
+
+function translateFieldSubtree(
+  fieldId: EntityID,
+  dx: number,
+  dy: number,
+  sceneGraph: UniversalDiagramSceneGraph,
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>,
+  fields: Map<EntityID, Pass2FieldLayout>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>
+): void {
+  if (dx === 0 && dy === 0) return;
+
+  const layout = fields.get(fieldId);
+  if (layout) {
+    layout.bounds.x += dx;
+    layout.bounds.y += dy;
+    if (layout.polarOrigin) {
+      layout.polarOrigin.x += dx;
+      layout.polarOrigin.y += dy;
+    }
+    for (const tb of Object.values(layout.tracks)) {
+      if (tb.axis === "x") {
+        tb.start += dx;
+        tb.end += dx;
+      } else if (tb.axis === "y") {
+        tb.start += dy;
+        tb.end += dy;
+      }
+    }
+  }
+
+  for (const r of Object.values(sceneGraph.entities.regions)) {
+    if (r.fieldId !== fieldId) continue;
+    const b = regionBounds.get(r.id);
+    if (b) {
+      b.x += dx;
+      b.y += dy;
+    }
+    for (const childField of childFieldsByRegion.get(r.id) ?? []) {
+      translateFieldSubtree(
+        childField.id,
+        dx,
+        dy,
+        sceneGraph,
+        childFieldsByRegion,
+        fields,
+        regionBounds,
+        glyphBounds,
+        pathAxialCoords
+      );
+    }
+  }
+
+  for (const p of Object.values(sceneGraph.entities.paths)) {
+    if (p.fieldId !== fieldId) continue;
+    const pc = pathAxialCoords.get(p.id);
+    if (pc) {
+      if (pc.x !== undefined) pc.x += dx;
+      if (pc.y !== undefined) pc.y += dy;
+    }
+  }
+
+  for (const g of Object.values(sceneGraph.entities.glyphs)) {
+    if (g.fieldId !== fieldId) continue;
+    const gb = glyphBounds.get(g.id);
+    if (gb) {
+      gb.x += dx;
+      gb.y += dy;
+    }
+  }
+}
+
+function positionContainedChildren(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>
+): void {
+  const placedRegions = new Set<EntityID>();
+
+  const placeForParent = (parentId: EntityID): void => {
+    if (placedRegions.has(parentId)) return;
+    placedRegions.add(parentId);
+
+    const contain = pass1.containByParent.get(parentId);
+    const parentRegion = sceneGraph.entities.regions[parentId];
+    const parentBox = regionBounds.get(parentId);
+    const parentMeasured = pass1.regions.get(parentId);
+    if (!contain || !parentRegion || !parentBox || !parentMeasured) return;
+
+    const pad = resolver.resolveNumericToken(
+      contain.paddingToken,
+      parentMeasured.style.padding
+    );
+    const gap = contain.gapToken
+      ? resolver.resolveNumericToken(contain.gapToken, parentMeasured.style.gap)
+      : parentMeasured.style.gap;
+
+    // `layout: "free"` containers (subgraph zones): place header Glyphs in top-left band
+    if (contain.layout === "free") {
+      let cursorY = parentBox.y + pad;
+      for (const cid of contain.childIds) {
+        const mg = pass1.glyphs.get(cid);
+        if (mg) {
+          glyphBounds.set(cid, {
+            x: parentBox.x + pad,
+            y: cursorY,
+            width: mg.width,
+            height: mg.height,
+          });
+          cursorY += mg.height + gap;
+        } else if (sceneGraph.entities.regions[cid]) {
+          placeForParent(cid);
+        }
+      }
+      return;
+    }
+
+    const hasEmbeddedField = (childFieldsByRegion.get(parentId)?.length ?? 0) > 0;
+    const inner = computeInscribedInnerBox(parentRegion, parentBox, pad);
+
+    const getItemSize = (cid: EntityID): { width: number; height: number } => {
+      const mg = pass1.glyphs.get(cid);
+      if (mg) return { width: mg.width, height: mg.height };
+      const rb = regionBounds.get(cid);
+      if (rb) return { width: rb.width, height: rb.height };
+      return { width: 0, height: 0 };
+    };
+
+    const setItemBox = (cid: EntityID, box: BoundingBox): void => {
+      if (pass1.glyphs.has(cid)) {
+        glyphBounds.set(cid, box);
+      } else if (regionBounds.has(cid)) {
+        regionBounds.set(cid, box);
+        placeForParent(cid);
+      }
+    };
+
+    const items = contain.childIds.map((cid) => ({
+      id: cid,
+      ...getItemSize(cid),
+    }));
+    if (items.length === 0) return;
+
+    if (contain.layout === "stack_v") {
+      const totalH =
+        items.reduce((s, it) => s + it.height, 0) +
+        Math.max(0, items.length - 1) * gap;
+      let cursorY = hasEmbeddedField
+        ? inner.y
+        : inner.y + Math.max(0, (inner.height - totalH) / 2);
+
+      for (const it of items) {
+        const w = contain.align === "stretch" ? inner.width : it.width;
+        const x = alignInBand(inner.x, inner.width, w, contain.align);
+        setItemBox(it.id, { x, y: cursorY, width: w, height: it.height });
+        cursorY += it.height + gap;
+      }
+      return;
+    }
+
+    if (contain.layout === "stack_h") {
+      const totalW =
+        items.reduce((s, it) => s + it.width, 0) +
+        Math.max(0, items.length - 1) * gap;
+      let cursorX = inner.x + Math.max(0, (inner.width - totalW) / 2);
+
+      for (const it of items) {
+        const h = contain.align === "stretch" ? inner.height : it.height;
+        const y = hasEmbeddedField
+          ? inner.y
+          : alignInBand(inner.y, inner.height, h, contain.align);
+        setItemBox(it.id, { x: cursorX, y, width: it.width, height: h });
+        cursorX += it.width + gap;
+      }
+      return;
+    }
+
+    // `layout: "grid"`
+    const cols = Math.max(1, Math.ceil(Math.sqrt(items.length)));
+    const rows = Math.ceil(items.length / cols);
+    const colWidths = new Array<number>(cols).fill(0);
+    const rowHeights = new Array<number>(rows).fill(0);
+
+    items.forEach((it, idx) => {
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      if (it.width > colWidths[c]!) colWidths[c] = it.width;
+      if (it.height > rowHeights[r]!) rowHeights[r] = it.height;
+    });
+
+    const gridW =
+      colWidths.reduce((s, v) => s + v, 0) + Math.max(0, cols - 1) * gap;
+    const gridH =
+      rowHeights.reduce((s, v) => s + v, 0) + Math.max(0, rows - 1) * gap;
+    let cursorY = inner.y + Math.max(0, (inner.height - gridH) / 2);
+
+    for (let r = 0; r < rows; r++) {
+      let cursorX = inner.x + Math.max(0, (inner.width - gridW) / 2);
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        if (idx >= items.length) break;
+        const it = items[idx]!;
+        const x = alignInBand(cursorX, colWidths[c]!, it.width, contain.align);
+        const y = cursorY + (rowHeights[r]! - it.height) / 2;
+        setItemBox(it.id, { x, y, width: it.width, height: it.height });
+        cursorX += colWidths[c]! + gap;
+      }
+      cursorY += rowHeights[r]! + gap;
+    }
+  };
+
+  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+    placeForParent(regionId);
+  }
+}
+
+// ============================================================================
+// PASS 2 ENTRY POINT
+// ============================================================================
+
+/**
+ * Pass 2 — Field & Spatial Constraint Solve:
+ * Solves `topological`, `track`, `cartesian`, and `polar` Fields, evaluates
+ * `TrackConstraint`, `DistributeConstraint`, `IntervalConstraint`, and `OffsetConstraint`
+ * (preserving interval-locked axes), and places `ContainConstraint` children.
+ *
+ * All `AnchorConstraint`s are strictly deferred to Pass 4 (after Pass 3 materializes
+ * `derived` `BooleanGeometry` Regions).
+ */
+export function runPass2Fields(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver
+): Pass2State {
+  const fields = new Map<EntityID, Pass2FieldLayout>();
+  const regionBounds = new Map<EntityID, BoundingBox>();
+  const glyphBounds = new Map<EntityID, BoundingBox>();
+  const pathAxialCoords = new Map<EntityID, { x?: number; y?: number }>();
+  const intervalLockedAxes = new Map<EntityID, Set<"x" | "y">>();
+
+  // Initialize unpositioned Glyphs to (0, 0) with Pass 1 intrinsic dimensions
+  for (const [gid, mg] of pass1.glyphs.entries()) {
+    glyphBounds.set(gid, { x: 0, y: 0, width: mg.width, height: mg.height });
+  }
+
+  const booleanOutputIds = collectBooleanOutputIds(sceneGraph);
+  const childFieldsByRegion = new Map<EntityID, Field[]>();
+
+  for (const f of Object.values(sceneGraph.entities.fields)) {
+    if (f.parentRegionId) {
+      const list = childFieldsByRegion.get(f.parentRegionId) ?? [];
+      list.push(f);
+      list.sort((a, b) => a.id.localeCompare(b.id));
+      childFieldsByRegion.set(f.parentRegionId, list);
+    }
+  }
+
+  const solveSingleFieldMode = (field: Field): Pass2FieldLayout => {
+    switch (field.mode) {
+      case "topological":
+        return solveTopologicalField(
+          field,
+          sceneGraph,
+          pass1,
+          resolver,
+          booleanOutputIds,
+          regionBounds,
+          glyphBounds,
+          pathAxialCoords,
+          intervalLockedAxes
+        );
+      case "track":
+        return solveTrackField(
+          field,
+          sceneGraph,
+          pass1,
+          resolver,
+          booleanOutputIds,
+          regionBounds,
+          glyphBounds,
+          pathAxialCoords,
+          intervalLockedAxes
+        );
+      case "polar":
+        return solvePolarField(
+          field,
+          sceneGraph,
+          pass1,
+          resolver,
+          booleanOutputIds,
+          regionBounds,
+          glyphBounds,
+          pathAxialCoords,
+          intervalLockedAxes
+        );
+      case "cartesian":
+        return solveCartesianField(
+          field,
+          sceneGraph,
+          pass1,
+          resolver,
+          booleanOutputIds,
+          regionBounds,
+          glyphBounds,
+          pathAxialCoords,
+          intervalLockedAxes
+        );
+    }
+  };
+
+  const computeParentHeaderAllowance = (parentRegionId: EntityID): {
+    pad: number;
+    headerOffset: number;
+  } => {
+    const pm = pass1.regions.get(parentRegionId);
+    const contain = pass1.containByParent.get(parentRegionId);
+    const pad = contain
+      ? resolver.resolveNumericToken(
+          contain.paddingToken,
+          pm?.style.padding ?? 16
+        )
+      : pm?.style.padding ?? 16;
+    const gap = contain?.gapToken
+      ? resolver.resolveNumericToken(contain.gapToken, pm?.style.gap ?? 8)
+      : pm?.style.gap ?? 8;
+
+    let headerOffset = 0;
+    if (contain) {
+      for (const cid of contain.childIds) {
+        const mg = pass1.glyphs.get(cid);
+        if (mg) headerOffset += mg.height + gap;
+      }
+    }
+    return { pad, headerOffset };
+  };
+
+  // 1. Solve Fields locally in post-order so composite Regions size around embedded child Fields
+  const solvedVisited = new Set<EntityID>();
+
+  const solveFieldPostOrder = (field: Field): void => {
+    if (solvedVisited.has(field.id)) return;
+    solvedVisited.add(field.id);
+
+    // Solve any nested child Fields inside Regions of this Field first
+    const memberRegions = Object.values(sceneGraph.entities.regions)
+      .filter((r) => r.fieldId === field.id)
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    for (const r of memberRegions) {
+      const childFields = childFieldsByRegion.get(r.id) ?? [];
+      if (childFields.length === 0) continue;
+
+      const { pad, headerOffset } = computeParentHeaderAllowance(r.id);
+      let accWidth = 0;
+      let accHeight = 0;
+
+      for (const cf of childFields) {
+        solveFieldPostOrder(cf);
+        const cfLayout = fields.get(cf.id)!;
+        if (cfLayout.bounds.width > accWidth) accWidth = cfLayout.bounds.width;
+        accHeight += cfLayout.bounds.height;
+      }
+
+      const mr = pass1.regions.get(r.id);
+      if (mr) {
+        mr.width = Math.max(mr.width, accWidth + 2 * pad);
+        mr.height = Math.max(mr.height, accHeight + 2 * pad + headerOffset);
+      }
+    }
+
+    const layout = solveSingleFieldMode(field);
+    fields.set(field.id, layout);
+  };
+
+  const rootField = sceneGraph.entities.fields[sceneGraph.rootFieldId];
+  if (!rootField) {
+    throw new Error(
+      `[UDSG Solver] Root field "${sceneGraph.rootFieldId}" does not exist.`
+    );
+  }
+  solveFieldPostOrder(rootField);
+
+  for (const fid of Object.keys(sceneGraph.entities.fields).sort()) {
+    solveFieldPostOrder(sceneGraph.entities.fields[fid]!);
+  }
+
+  // 2. Top-down global coordinate placement of embedded child Fields inside solved parent Regions
+  const placeNestedFieldsTopDown = (field: Field): void => {
+    const memberRegions = Object.values(sceneGraph.entities.regions)
+      .filter((r) => r.fieldId === field.id)
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    for (const r of memberRegions) {
+      const childFields = childFieldsByRegion.get(r.id) ?? [];
+      if (childFields.length === 0) continue;
+
+      const parentBox = regionBounds.get(r.id);
+      if (!parentBox) continue;
+
+      const { pad, headerOffset } = computeParentHeaderAllowance(r.id);
+      let cursorY = parentBox.y + pad + headerOffset;
+      const innerX = parentBox.x + pad;
+      const availableW = Math.max(0, parentBox.width - 2 * pad);
+      const availableH = Math.max(0, parentBox.height - 2 * pad - headerOffset);
+
+      for (const cf of childFields) {
+        const cfLayout = fields.get(cf.id)!;
+        const dx = innerX - cfLayout.bounds.x;
+        const dy = cursorY - cfLayout.bounds.y;
+
+        translateFieldSubtree(
+          cf.id,
+          dx,
+          dy,
+          sceneGraph,
+          childFieldsByRegion,
+          fields,
+          regionBounds,
+          glyphBounds,
+          pathAxialCoords
+        );
+
+        if (childFields.length === 1) {
+          cfLayout.bounds.width = Math.max(cfLayout.bounds.width, availableW);
+          cfLayout.bounds.height = Math.max(cfLayout.bounds.height, availableH);
+        }
+        cursorY += cfLayout.bounds.height;
+        placeNestedFieldsTopDown(cf);
+      }
+    }
+  };
+
+  placeNestedFieldsTopDown(rootField);
+
+  // 3. Position `ContainConstraint` child entities inside solved parent Regions
+  positionContainedChildren(
+    sceneGraph,
+    pass1,
+    resolver,
+    childFieldsByRegion,
+    regionBounds,
+    glyphBounds
+  );
+
+  return {
+    fields,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes,
+  };
+}

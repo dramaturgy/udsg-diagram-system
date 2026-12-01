@@ -1,0 +1,566 @@
+import type {
+  ContainConstraint,
+  EntityID,
+  Glyph,
+  Region,
+  UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
+import type { BoundingBox } from "./geometry";
+
+// ============================================================================
+// PASS 1 STATE & CONTRACTS
+// ============================================================================
+
+export interface MeasuredGlyph {
+  id: EntityID;
+  width: number;
+  height: number;
+  lines: string[];
+  style: ResolvedVisualStyle;
+  isContained: boolean;
+}
+
+export interface MeasuredRegion {
+  id: EntityID;
+  width: number;
+  height: number;
+  style: ResolvedVisualStyle;
+  containConstraint?: ContainConstraint;
+}
+
+export interface Pass1MeasurementState {
+  fieldStyles: Map<EntityID, ResolvedVisualStyle>;
+  pathStyles: Map<EntityID, ResolvedVisualStyle>;
+  glyphs: Map<EntityID, MeasuredGlyph>;
+  regions: Map<EntityID, MeasuredRegion>;
+  containByParent: Map<EntityID, ContainConstraint>;
+  containedChildIds: Set<EntityID>;
+}
+
+// ============================================================================
+// DETERMINISTIC TYPOGRAPHIC METRICS & LINE WRAPPING
+// ============================================================================
+
+const NARROW_CHARS = new Set(["i", "l", "I", "1", "!", "|", ".", ",", ":", ";", "'", "`"]);
+const PUNCT_CHARS = new Set(["(", ")", "[", "]", "{", "}", "-", "/", "\\", '"', "*", "?"]);
+const WIDE_LOWER = new Set(["m", "w"]);
+const WIDE_UPPER = new Set(["M", "W"]);
+
+function isMonospaceFont(fontFamily: string): boolean {
+  const lower = fontFamily.toLowerCase();
+  return (
+    lower.includes("mono") ||
+    lower.includes("fira") ||
+    lower.includes("consolas") ||
+    lower.includes("courier")
+  );
+}
+
+export function measureCharAdvance(
+  ch: string,
+  fontSize: number,
+  isMono: boolean,
+  weightScale: number
+): number {
+  const code = ch.codePointAt(0) ?? 0;
+  if (code > 0x2e7f) {
+    return fontSize * 1.0;
+  }
+  if (isMono) {
+    return fontSize * 0.61;
+  }
+  if (ch === " ") return fontSize * 0.3;
+  if (NARROW_CHARS.has(ch)) return fontSize * 0.32 * weightScale;
+  if (PUNCT_CHARS.has(ch)) return fontSize * 0.4 * weightScale;
+  if (WIDE_LOWER.has(ch)) return fontSize * 0.82 * weightScale;
+  if (WIDE_UPPER.has(ch)) return fontSize * 0.9 * weightScale;
+  if (ch >= "A" && ch <= "Z") return fontSize * 0.68 * weightScale;
+  return fontSize * 0.56 * weightScale;
+}
+
+export function measureTextRunWidth(
+  text: string,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: number
+): number {
+  if (text.length === 0) return 0;
+  const isMono = isMonospaceFont(fontFamily);
+  const weightScale = fontWeight >= 600 ? 1.04 : 1.0;
+  let total = 0;
+  for (const ch of text) {
+    total += measureCharAdvance(ch, fontSize, isMono, weightScale);
+  }
+  return total;
+}
+
+function breakOversizedWord(
+  word: string,
+  maxWidth: number,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: number
+): string[] {
+  const chunks: string[] = [];
+  let current = "";
+  let currentWidth = 0;
+  const isMono = isMonospaceFont(fontFamily);
+  const weightScale = fontWeight >= 600 ? 1.04 : 1.0;
+
+  for (const ch of word) {
+    const chWidth = measureCharAdvance(ch, fontSize, isMono, weightScale);
+    if (current.length > 0 && currentWidth + chWidth > maxWidth) {
+      chunks.push(current);
+      current = ch;
+      currentWidth = chWidth;
+    } else {
+      current += ch;
+      currentWidth += chWidth;
+    }
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks.length > 0 ? chunks : [word];
+}
+
+export function wrapTextDeterministically(
+  rawText: string,
+  maxWidth: number | undefined,
+  fontSize: number,
+  fontFamily: string,
+  fontWeight: number
+): { lines: string[]; maxLineWidth: number } {
+  const paragraphs = rawText.split(/\r?\n/);
+  const lines: string[] = [];
+
+  for (const paragraph of paragraphs) {
+    if (!maxWidth || maxWidth <= 0 || paragraph.trim().length === 0) {
+      lines.push(paragraph);
+      continue;
+    }
+
+    const words = paragraph.trim().split(/\s+/);
+    let currentLine = "";
+
+    for (const word of words) {
+      const wordWidth = measureTextRunWidth(word, fontSize, fontFamily, fontWeight);
+      if (wordWidth > maxWidth) {
+        if (currentLine.length > 0) {
+          lines.push(currentLine);
+          currentLine = "";
+        }
+        const pieces = breakOversizedWord(
+          word,
+          maxWidth,
+          fontSize,
+          fontFamily,
+          fontWeight
+        );
+        for (let i = 0; i < pieces.length - 1; i++) {
+          lines.push(pieces[i]!);
+        }
+        currentLine = pieces[pieces.length - 1] ?? "";
+        continue;
+      }
+
+      const candidate = currentLine.length === 0 ? word : `${currentLine} ${word}`;
+      const candidateWidth = measureTextRunWidth(
+        candidate,
+        fontSize,
+        fontFamily,
+        fontWeight
+      );
+      if (currentLine.length > 0 && candidateWidth > maxWidth) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = candidate;
+      }
+    }
+
+    lines.push(currentLine);
+  }
+
+  if (lines.length === 0) {
+    lines.push("");
+  }
+
+  let maxLineWidth = 0;
+  for (const line of lines) {
+    const w = measureTextRunWidth(line, fontSize, fontFamily, fontWeight);
+    if (w > maxLineWidth) maxLineWidth = w;
+  }
+
+  return { lines, maxLineWidth };
+}
+
+// ============================================================================
+// INSCRIBED PARAMETRIC SHAPE GEOMETRY
+// ============================================================================
+
+export function expandForInscribedShape(
+  shape: "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
+  contentWidth: number,
+  contentHeight: number,
+  padding: number
+): { width: number; height: number } {
+  const innerW = contentWidth + 2 * padding;
+  const innerH = contentHeight + 2 * padding;
+
+  switch (shape) {
+    case "rectangle":
+      return { width: innerW, height: innerH };
+
+    case "ellipse":
+      // Circumscribed ellipse around (innerW, innerH) has axes sqrt(2) * inner
+      return {
+        width: innerW * Math.SQRT2,
+        height: innerH * Math.SQRT2,
+      };
+
+    case "diamond":
+      // Rhombus satisfies (contentW / W) + (contentH / H) <= 1 for all padding >= 0
+      return {
+        width: contentWidth * 2 + 2 * padding,
+        height: contentHeight * 2 + 2 * padding,
+      };
+
+    case "hexagon":
+      // Side caps inset 18% on each side -> central flat span is 64% of total width
+      return {
+        width: innerW / 0.64,
+        height: innerH,
+      };
+
+    case "cylinder": {
+      const capRy = Math.min(14, Math.max(8, innerH * 0.16));
+      return {
+        width: innerW,
+        height: innerH + 2 * capRy,
+      };
+    }
+  }
+}
+
+/**
+ * Computes the safe inscribed inner content box of a solved `Region` for child placement.
+ */
+export function computeInscribedInnerBox(
+  region: Region,
+  outerBounds: BoundingBox,
+  padding: number
+): BoundingBox {
+  const { x, y, width: w, height: h } = outerBounds;
+  const shape =
+    region.definition.mode === "parametric"
+      ? region.definition.shape
+      : "rectangle";
+
+  switch (shape) {
+    case "rectangle": {
+      const iw = Math.max(0, w - 2 * padding);
+      const ih = Math.max(0, h - 2 * padding);
+      return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
+    }
+
+    case "ellipse": {
+      const inscribedW = w / Math.SQRT2;
+      const inscribedH = h / Math.SQRT2;
+      const iw = Math.max(0, inscribedW - 2 * padding);
+      const ih = Math.max(0, inscribedH - 2 * padding);
+      return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
+    }
+
+    case "diamond": {
+      const iw = Math.max(0, (w - 2 * padding) / 2);
+      const ih = Math.max(0, (h - 2 * padding) / 2);
+      return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
+    }
+
+    case "hexagon": {
+      const flatW = w * 0.64;
+      const iw = Math.max(0, flatW - 2 * padding);
+      const ih = Math.max(0, h - 2 * padding);
+      return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
+    }
+
+    case "cylinder": {
+      const capRy = Math.min(14, Math.max(6, h * 0.14));
+      const iw = Math.max(0, w - 2 * padding);
+      const ih = Math.max(0, h - 2 * capRy - 2 * padding);
+      return {
+        x: x + (w - iw) / 2,
+        y: y + capRy + Math.max(0, h - 2 * capRy - ih) / 2,
+        width: iw,
+        height: ih,
+      };
+    }
+  }
+}
+
+// ============================================================================
+// PASS 1 ENTRY POINT
+// ============================================================================
+
+function measureGlyph(
+  glyph: Glyph,
+  style: ResolvedVisualStyle,
+  isContained: boolean
+): MeasuredGlyph {
+  const payload = glyph.content;
+
+  if (payload.contentType === "text") {
+    const { lines, maxLineWidth } = wrapTextDeterministically(
+      payload.text,
+      payload.maxWidth,
+      style.fontSize,
+      style.fontFamily,
+      style.fontWeight
+    );
+    const lineAdvance = style.fontSize * style.lineHeight;
+    const rawHeight = lines.length * lineAdvance;
+
+    // Uncontained labels (e.g., edge badges) include compact pill clearance
+    const padX = isContained ? 0 : Math.min(Math.max(0, style.padding), 6);
+    const padY = isContained
+      ? 0
+      : Math.min(Math.max(0, Math.round(style.padding / 2)), 4);
+
+    const width = payload.text.length === 0 ? 0 : maxLineWidth + 2 * padX;
+    const height = payload.text.length === 0 ? 0 : rawHeight + 2 * padY;
+
+    return {
+      id: glyph.id,
+      width,
+      height,
+      lines,
+      style,
+      isContained,
+    };
+  }
+
+  if (payload.contentType === "vector_icon") {
+    const baseSize = style.size > 0 ? style.size : 20;
+    const aspect =
+      payload.aspectRatio && payload.aspectRatio > 0 ? payload.aspectRatio : 1;
+    const width = aspect >= 1 ? baseSize * aspect : baseSize;
+    const height = aspect >= 1 ? baseSize : baseSize / aspect;
+    return {
+      id: glyph.id,
+      width,
+      height,
+      lines: [],
+      style,
+      isContained,
+    };
+  }
+
+  // raster_image
+  const baseSize = style.size > 0 ? style.size : 48;
+  const aspect = payload.aspectRatio > 0 ? payload.aspectRatio : 1;
+  return {
+    id: glyph.id,
+    width: baseSize * aspect,
+    height: baseSize,
+    lines: [],
+    style,
+    isContained,
+  };
+}
+
+/**
+ * Pass 1 — Bottom-Up Intrinsic Measurement:
+ * 1. Resolves design tokens for every primitive.
+ * 2. Measures leaf `Glyph`s deterministically (character-width wrapping & icon aspect ratios).
+ * 3. Propagates `ContainConstraint`s bottom-up in post-order with inscribed shape bounds.
+ */
+export function runPass1Measure(
+  sceneGraph: UniversalDiagramSceneGraph,
+  resolver: DesignTokenResolver
+): Pass1MeasurementState {
+  const fieldStyles = new Map<EntityID, ResolvedVisualStyle>();
+  const pathStyles = new Map<EntityID, ResolvedVisualStyle>();
+  const glyphs = new Map<EntityID, MeasuredGlyph>();
+  const regions = new Map<EntityID, MeasuredRegion>();
+  const containByParent = new Map<EntityID, ContainConstraint>();
+  const containedChildIds = new Set<EntityID>();
+
+  for (const constraint of sceneGraph.operators.constraints) {
+    if (constraint.type === "contain") {
+      containByParent.set(constraint.parentRegionId, constraint);
+      for (const childId of constraint.childIds) {
+        containedChildIds.add(childId);
+      }
+    }
+  }
+
+  for (const fieldId of Object.keys(sceneGraph.entities.fields).sort()) {
+    const field = sceneGraph.entities.fields[fieldId]!;
+    fieldStyles.set(fieldId, resolver.resolveEntityStyle(field));
+  }
+
+  for (const pathId of Object.keys(sceneGraph.entities.paths).sort()) {
+    const path = sceneGraph.entities.paths[pathId]!;
+    pathStyles.set(pathId, resolver.resolveEntityStyle(path));
+  }
+
+  for (const glyphId of Object.keys(sceneGraph.entities.glyphs).sort()) {
+    const glyph = sceneGraph.entities.glyphs[glyphId]!;
+    const style = resolver.resolveEntityStyle(glyph);
+    const isContained = containedChildIds.has(glyphId);
+    glyphs.set(glyphId, measureGlyph(glyph, style, isContained));
+  }
+
+  const visiting = new Set<EntityID>();
+
+  const getChildDimensions = (
+    entityId: EntityID
+  ): { width: number; height: number } => {
+    const glyph = glyphs.get(entityId);
+    if (glyph) {
+      return { width: glyph.width, height: glyph.height };
+    }
+    const regionEntity = sceneGraph.entities.regions[entityId];
+    if (regionEntity) {
+      const measured = measureRegionPostOrder(regionEntity);
+      return { width: measured.width, height: measured.height };
+    }
+    return { width: 0, height: 0 };
+  };
+
+  const measureRegionPostOrder = (region: Region): MeasuredRegion => {
+    const existing = regions.get(region.id);
+    if (existing) return existing;
+
+    const style = resolver.resolveEntityStyle(region);
+    const contain = containByParent.get(region.id);
+
+    if (visiting.has(region.id)) {
+      // Defensive cycle guard
+      const fallback: MeasuredRegion = {
+        id: region.id,
+        width: 64,
+        height: 40,
+        style,
+      };
+      regions.set(region.id, fallback);
+      return fallback;
+    }
+
+    visiting.add(region.id);
+
+    let width = 0;
+    let height = 0;
+
+    if (contain && contain.childIds.length > 0) {
+      const padding = resolver.resolveNumericToken(
+        contain.paddingToken,
+        style.padding
+      );
+      const gap = contain.gapToken
+        ? resolver.resolveNumericToken(contain.gapToken, style.gap)
+        : style.gap;
+
+      const childDims = contain.childIds.map((id) => getChildDimensions(id));
+
+      let contentWidth = 0;
+      let contentHeight = 0;
+
+      if (contain.layout === "stack_v") {
+        for (const d of childDims) {
+          if (d.width > contentWidth) contentWidth = d.width;
+          contentHeight += d.height;
+        }
+        contentHeight += Math.max(0, childDims.length - 1) * gap;
+      } else if (contain.layout === "stack_h") {
+        for (const d of childDims) {
+          contentWidth += d.width;
+          if (d.height > contentHeight) contentHeight = d.height;
+        }
+        contentWidth += Math.max(0, childDims.length - 1) * gap;
+      } else if (contain.layout === "grid") {
+        const cols = Math.max(1, Math.ceil(Math.sqrt(childDims.length)));
+        const rows = Math.ceil(childDims.length / cols);
+        const colWidths = new Array<number>(cols).fill(0);
+        const rowHeights = new Array<number>(rows).fill(0);
+
+        childDims.forEach((d, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          if (d.width > colWidths[c]!) colWidths[c] = d.width;
+          if (d.height > rowHeights[r]!) rowHeights[r] = d.height;
+        });
+
+        contentWidth =
+          colWidths.reduce((s, v) => s + v, 0) + Math.max(0, cols - 1) * gap;
+        contentHeight =
+          rowHeights.reduce((s, v) => s + v, 0) + Math.max(0, rows - 1) * gap;
+      } else {
+        // layout === "free": conservative intrinsic estimate; Pass 2 wraps exact solved child coordinates
+        for (const d of childDims) {
+          if (d.width > contentWidth) contentWidth = d.width;
+          contentHeight += d.height;
+        }
+        contentHeight += Math.max(0, childDims.length - 1) * gap;
+      }
+
+      const shape =
+        region.definition.mode === "parametric"
+          ? region.definition.shape
+          : "rectangle";
+      const expanded = expandForInscribedShape(
+        shape,
+        contentWidth,
+        contentHeight,
+        padding
+      );
+      width = expanded.width;
+      height = expanded.height;
+    } else if (region.definition.mode === "parametric") {
+      width =
+        region.definition.width !== undefined
+          ? region.definition.width
+          : Math.max(48, style.padding * 4);
+      height =
+        region.definition.height !== undefined
+          ? region.definition.height
+          : Math.max(32, style.padding * 2.5);
+    }
+
+    if (region.definition.mode === "parametric") {
+      if (region.definition.width !== undefined) {
+        width = Math.max(width, region.definition.width);
+      }
+      if (region.definition.height !== undefined) {
+        height = Math.max(height, region.definition.height);
+      }
+    }
+
+    visiting.delete(region.id);
+
+    const measured: MeasuredRegion = {
+      id: region.id,
+      width,
+      height,
+      style,
+      ...(contain ? { containConstraint: contain } : {}),
+    };
+    regions.set(region.id, measured);
+    return measured;
+  };
+
+  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+    measureRegionPostOrder(sceneGraph.entities.regions[regionId]!);
+  }
+
+  return {
+    fieldStyles,
+    pathStyles,
+    glyphs,
+    regions,
+    containByParent,
+    containedChildIds,
+  };
+}

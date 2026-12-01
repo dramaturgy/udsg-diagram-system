@@ -7,6 +7,7 @@ export default defineConfig({
       "@udsg/schema": resolve(import.meta.dirname, "packages/schema/index.ts"),
       "@udsg/tokens": resolve(import.meta.dirname, "packages/tokens/index.ts"),
       "@udsg/compiler": resolve(import.meta.dirname, "packages/compiler/index.ts"),
+      "@udsg/solver": resolve(import.meta.dirname, "packages/solver/index.ts"),
     },
   },
   test: {

@@ -40,55 +40,33 @@ This document tracks completed engineering milestones and the active implementat
 
 ---
 
-## Milestone-3 — 4-Pass Deterministic Layout Solver | status: PLANNED
+## Milestone-3 — 4-Pass Deterministic Layout Solver | status: DONE
 
-### Implementation Plan for `packages/solver` (`@udsg/solver`)
+### Delivered (`packages/solver` — `@udsg/solver`)
 
 #### 1. Dependencies & Workspace Setup
-- Install `@dagrejs/dagre` (synchronous Sugiyama layered DAG + compound cluster engine with built-in TypeScript types—resolving the published registry version dynamically via `npm install @dagrejs/dagre` rather than hardcoding a nonexistent/fragile major semver range) and `polygon-clipping` (`^0.15.7`, synchronous Martinez-Rueda-Feito 2D polygon `union` / `intersection` / `difference` engine with built-in types)—both are pure, cross-platform JavaScript with zero native bindings.
-- Create `packages/solver/package.json` (`@udsg/solver`, depending on `@udsg/schema` and `@udsg/tokens`) and `packages/solver/tsconfig.json` (`references: [{ "path": "../schema" }, { "path": "../tokens" }]`).
-- Register `@udsg/solver` in `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, `package-lock.json`, and `node_modules/@udsg/solver`.
+- Installed `@dagrejs/dagre` (`^3.1.4`, synchronous Sugiyama layered DAG + compound cluster engine with built-in TypeScript types) and `polygon-clipping` (`^0.15.7`, synchronous Martinez-Rueda-Feito 2D polygon `union` / `intersection` / `difference` engine with built-in types) cleanly while preserving all cross-platform `node_modules` bindings.
+- Created `packages/solver/package.json` (`@udsg/solver`, depending on `@udsg/schema` and `@udsg/tokens`) and `packages/solver/tsconfig.json` (`references: [{ "path": "../schema" }, { "path": "../tokens" }]`).
+- Registered `@udsg/solver` in `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, `package-lock.json`, and `node_modules/@udsg/solver`.
 
-#### 2. Solved Scene Graph Contract (`packages/solver/solver.ts`)
-- Pure, synchronous entry point `solveSceneGraph(sceneGraph: UniversalDiagramSceneGraph, resolver: DesignTokenResolver): SolvedSceneGraph` executing Passes 1 $\rightarrow$ 2 $\rightarrow$ 3 $\rightarrow$ 4 deterministically (rounding output coordinates to `1e-2` precision to eliminate floating-point noise).
-- Emits `SolvedSceneGraph` containing `canvasBounds`, `fields` (bounds, resolved track bands, polar origin), `regions` (bounds, discretized/clipped `MultiPolygon` rings, `ResolvedVisualStyle`), `paths` (resolved target IDs, routed `points`, `svgPathData`, `totalLength`, `ResolvedVisualStyle`), and `glyphs` (bounds, pre-wrapped `lines[]`, `ResolvedVisualStyle`).
+#### 2. Solved Scene Graph Contract & Pure Geometry (`packages/solver/solver.ts`, `packages/solver/geometry.ts`)
+- Implemented pure, synchronous `solveSceneGraph(sceneGraph: UniversalDiagramSceneGraph, resolver: DesignTokenResolver): SolvedSceneGraph` executing Passes 1 $\rightarrow$ 2 $\rightarrow$ 3 $\rightarrow$ 4 deterministically with `1e-2` coordinate rounding (`-0` normalized to `0`) and zero mutation of input scene graphs.
+- Emits `SolvedSceneGraph` containing `canvasBounds`, `fields` (bounds, resolved track bands, polar origin/radii), `regions` (bounds, discretized/clipped `MultiPolygon` rings, visual `centroid`, `ResolvedVisualStyle`), `paths` (resolved target IDs, routed `points`, `svgPathData`, `totalLength`, `ResolvedVisualStyle`), and `glyphs` (bounds, pre-wrapped `lines[]`, `ResolvedVisualStyle`).
 
 #### 3. Pass 1 — Bottom-Up Intrinsic Measurement (`packages/solver/pass1-measure.ts`)
-- **Leaf `Glyph` Metrics:** Uses `DesignTokenResolver` to resolve font family, font size, line height, icon size, and padding:
-  - `text`: Deterministic character-width & word-wrapping engine respecting `maxWidth` and `\n` newlines, recording `lines[]` and intrinsic `(width, height)`.
-  - `vector_icon` & `raster_image`: Intrinsic `(width, height)` from `style.size` and `aspectRatio`.
-- **Bottom-Up `ContainConstraint` Propagation:** Traverses the containment DAG in post-order (`stack_v`, `stack_h`, `grid`, `free`), resolving `paddingToken` and `gapToken` via `resolver.resolveNumericToken(...)` and applying inscribed-bounds multipliers for `diamond`, `ellipse`, `hexagon`, and `cylinder` shapes so enclosed labels never clip against non-rectangular borders.
+- Implemented deterministic character-advance & word-wrapping metrics (`maxWidth`, `\n` newlines, oversized token chunking) for `text` `Glyph`s alongside `vector_icon` and `raster_image` aspect-ratio sizing.
+- Implemented post-order `ContainConstraint` measurement (`stack_v`, `stack_h`, `grid`, `free`) with inscribed-bounds multipliers for `diamond`, `ellipse`, `hexagon`, and `cylinder` shapes so enclosed labels stay strictly inside non-rectangular borders.
 
 #### 4. Pass 2 — Top-Down Field & Constraint Solve (`packages/solver/pass2-fields.ts`)
-Solves `Field`s outer-to-inner without domain-specific conditionals:
-- **`topological`:** Runs `@dagrejs/dagre` (`multigraph: true, compound: true`) honoring `direction` (`TB`, `LR`, `BT`, `RL`), token-driven node/rank spacing, and compound `ContainConstraint(layout: "free")` subgraph groups.
-- **`track` (Swimlanes & Hybrid Sequence Fields):**
-  - Partitions `"x"` and/or `"y"` `TrackDefinition`s (`"auto"` tracks expand to fit member widths plus cross-track edge-label clearance).
-  - Solves monotonic `DistributeConstraint`s across **both `Region`s and `Path`s** (handling timeline message `Path`s in hybrid fields as well as ranked nodes in swimlanes, sub-stacking parallel same-lane/same-rank nodes so peers never overlap).
-  - Evaluates `IntervalConstraint`s (`axis: "x" | "y"`, deriving `Region` span between `startRefId` and `endRefId` and cross-axis `thickness` via `resolver.resolveNumericToken`) and records interval-locked axes per target `Region`.
-  - Evaluates `OffsetConstraint`s in topological reference order (`+Δx, +Δy` relative to parent activation `Region`s or lifeline `Path`s), **preserving any axis already bound by an `IntervalConstraint`** (e.g., applying only `dx` when `axis === "y"` is interval-bound on nested self-call activation bars so `IntervalConstraint` vertical spans are never clobbered).
-  - Stretches `"stretch"` track regions across the full orthogonal span of the `Field`.
-- **`cartesian`:** Evaluates `DistributeConstraint`s, `IntervalConstraint`s, and `OffsetConstraint`s (respecting interval-bound axes and overlapping Venn sets), deterministically grid-packing any unconstrained free regions.
-- **`polar`:** Maps `"angular"` and `"radial"` tracks/distributions inside `polarConfig` (`startAngleDeg`, `endAngleDeg`, `innerRadiusRatio`) to `(x, y)` coordinates.
-- Positions child `Glyph`s inside solved `ContainConstraint` parent `Region`s (`start`, `center`, `end`, `stretch`), while **deferring all `AnchorConstraint` resolution to Pass 4** (after Pass 3 materializes `derived` `BooleanGeometry` regions).
+- Implemented all 4 `Field` modes (`topological` via `@dagrejs/dagre` with compound group clusters, `track` unifying X/Y tracks with monotonic `DistributeConstraint`s across `Region`s and `Path`s + parallel peer sub-stacking + cross-track edge-label clearance, `cartesian`, and `polar` angular/radial mapping) plus nested composite `Field` coordinate propagation.
+- Enforced `IntervalConstraint` axis locking (`intervalLockedAxes`) so `OffsetConstraint`s never clobber interval-owned axes on nested self-call activation bars (**Guardrail #2**), and deferred all `AnchorConstraint`s to Pass 4 (**Guardrail #4**).
 
 #### 5. Pass 3 — Boolean Geometry Evaluation (`packages/solver/pass3-booleans.ts`)
-- Discretizes solved `parametric` (`rectangle`, `diamond`, `hexagon`, 48-segment `ellipse`/`cylinder`) and `boundary_driven` `Region`s into closed 2D polygons.
-- Evaluates `operators.booleans` (`union`, `intersect`, `subtract`) in dependency order via `polygon-clipping`, populating each `derived` `Region`'s `MultiPolygon`, tight `BoundingBox`, and visual centroid.
+- Discretized solved `parametric`, `derived`, and `boundary_driven` `Region`s into closed 2D polygons and evaluated `operators.booleans` (`union`, `intersect`, `subtract`) in topological dependency order via `polygon-clipping` with tight `BoundingBox`es and interior-verified visual centroids (including concave crescent scanline chords).
 
 #### 6. Pass 4 — Obstacle-Aware Routing & Anchor Placement (`packages/solver/pass4-routing.ts`)
-- **`PathEndpoint.targetIds` Fallback & Axial Coordinate Preservation:** Selects the highest-priority resolved target entity, attaching cleanly to `Region` ports/faces or along target `Path` stems. When a `Path` already has a solved axial coordinate from Pass 2 (e.g., a horizontal sequence message `Path` positioned on `Y` by `DistributeConstraint` without explicit `port` hints), clamps its endpoint attachment to that solved `Y` (or `X`) coordinate along the target vertical `Path` or `Region` side-edge rather than snapping to the target's midpoint (`height / 2`).
-- **Permeability & Obstacle-Aware Routing:**
-  - Collects obstacle boxes while excluding endpoints, `zone.boundary` group wrappers, zero-size anchors, and parent `Region`s of `collisionPolicy: "permeable"` `Field`s (routing around `"strict"` `Field` containers and sibling node obstacles).
-  - Routes `orthogonal` connectors via deterministic H/V channel A* search (plus clean right-hand loops for self-referential orthogonal paths), `linear` segments, `bezier` curves, and polar `arc`s.
-- **`AnchorConstraint` & Label Collision Avoidance (Post-Pass 3):** Resolves **all** `AnchorConstraint`s—including labels anchored to `derived` `BooleanGeometry` `Region`s whose polygons and centroids are computed in Pass 3—placing `Glyph`s on `Region` cardinals/centroids or at normalized `t` along routed `Path`s with normal stroke clearance and deterministic overlap nudging.
+- Resolved `PathEndpoint.targetIds` fallback priority lists in topological wave order while preserving Pass-2 solved axial coordinates on horizontal/vertical sequence `Path`s (**Guardrail #3**).
+- Implemented deterministic H/V channel A* orthogonal routing (plus right-hand self-call loops, `linear`, `bezier`, and polar `arc` trajectories) honoring `permeable` vs. `strict` `Field` container boundaries, `boundary_driven` polygon refinement, and post-Pass-3 `AnchorConstraint` placement + deterministic collision nudging (**Guardrail #4**).
 
-#### 7. Critical Edge-Case Guardrails
-1. **Verify `@dagrejs/dagre` Semver Range:** Resolve `@dagrejs/dagre` via `npm install @dagrejs/dagre` without hardcoding an invalid major semver range so `npm install` succeeds cleanly across registries.
-2. **Prevent `OffsetConstraint` from Clobbering `IntervalConstraint` (Self-Calls):** When an entity (such as `reg_act_api_m2_self_validate` in `examples/auth-sequence.udsg.json`) is governed simultaneously by an `IntervalConstraint` (`axis: "y"`) and an `OffsetConstraint` (`delta: { dx: 8, dy: 0 }`), `pass2-fields.ts` tracks interval-owned axes and only applies `OffsetConstraint` on unbound axes (`x`), preserving the computed `[m2, m3]` `y` span.
-3. **Preserve Message `Y` Coordinates on Horizontal Sequence Paths:** When a `Path` receives a solved `Y` (or `X`) coordinate in Pass 2 (`cst_distribute_timeline`) and attaches to a vertical `Path` (`path_lifeline_*`) or side-edge of an activation `Region` without explicit `port` hints, `pass4-routing.ts` clamps attachment `y` to the `Path`'s solved `Y` instead of snapping to `target.y + target.height / 2`—keeping horizontal messages strictly horizontal.
-4. **Defer `AnchorConstraint`s on `derived` Regions Until After Pass 3:** Pass 2 only positions `ContainConstraint` children; all `AnchorConstraint`s (including labels centered inside Venn `BooleanGeometry` intersections) are resolved exclusively in `pass4-routing.ts` after `pass3-booleans.ts` has computed `derived` `Region` bounds and visual centroids.
-
-#### 8. Deterministic Vitest Suite (`packages/solver/__tests__/`)
-- Verify compiled topological flowcharts, swimlane flowcharts, and UML sequence diagrams (`examples/auth-sequence.macro.json` + multi-participant OAuth2 macro) solve with **zero overlapping peer node bounding boxes**, horizontal `y`-aligned sequence messages, intact self-call `[m2, m3]` interval heights + `+8px` X offsets, and centered Venn intersection labels.
-- Verify `BooleanGeometry` (`union`, `intersect`, `subtract`), `polar` field layout, obstacle-avoiding `orthogonal` routing across `permeable` vs `strict` fields, fallback `targetIds` resolution, and byte-identical output across repeated runs.
+#### 7. Deterministic Vitest Suite (`packages/solver/__tests__/`)
+- Added `macro-layouts.test.ts` and `geometry-routing-determinism.test.ts` verifying zero overlapping peer node bounding boxes across topological flowcharts, swimlanes, and UML sequence diagrams (`examples/auth-sequence.udsg.json` + OAuth2 macro), `BooleanGeometry` clipping + centered intersection labels, `polar` layout, `permeable` vs. `strict` obstacle routing, fallback `targetIds`, deep-frozen input immutability, and byte-identical repeated runs.

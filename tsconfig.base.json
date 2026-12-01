@@ -22,7 +22,9 @@
       "@udsg/tokens": ["./packages/tokens/index.ts"],
       "@udsg/tokens/*": ["./packages/tokens/*"],
       "@udsg/compiler": ["./packages/compiler/index.ts"],
-      "@udsg/compiler/*": ["./packages/compiler/*"]
+      "@udsg/compiler/*": ["./packages/compiler/*"],
+      "@udsg/solver": ["./packages/solver/index.ts"],
+      "@udsg/solver/*": ["./packages/solver/*"]
     }
   }
 }
