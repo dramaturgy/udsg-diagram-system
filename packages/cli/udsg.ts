@@ -507,6 +507,9 @@ function executeCompileCommand(args: ParsedCliArgs, io: CliIo): void {
     sceneGraph.themeId = args.theme;
   }
 
+  // Always verify that the scene graph's themeId resolves in the token catalog, even with --no-render.
+  loadThemeDictionary(sceneGraph.themeId);
+
   const { udsgPath, stemPath } = resolveSidecarAndStemPaths(
     inputPath,
     args.out,
@@ -557,6 +560,7 @@ function executePatchCommand(args: ParsedCliArgs, io: CliIo): void {
   const operations = parsePatchOperations(rawPatch, patchPath);
 
   const patchedSceneGraph = applySceneGraphPatch(baseSceneGraph, operations);
+  loadThemeDictionary(args.theme ?? patchedSceneGraph.themeId);
 
   const { udsgPath, stemPath } = resolveSidecarAndStemPaths(
     targetPath,
@@ -663,6 +667,7 @@ function executeValidateCommand(args: ParsedCliArgs, io: CliIo): void {
     rawPayload,
     inputPath
   );
+  loadThemeDictionary(args.theme ?? sceneGraph.themeId);
 
   const entitySummary = [
     `${Object.keys(sceneGraph.entities.fields).length} fields`,

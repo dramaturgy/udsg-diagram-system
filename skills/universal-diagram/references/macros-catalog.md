@@ -1,0 +1,176 @@
+# UDSG Macros & Domain Composition Catalog
+
+This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
+
+---
+
+## 1. Built-In Macro: `"flowchart"` (DAGs, Subgraph Zones & Swimlanes)
+
+Compiles topological flowcharts (`mode: "topological"`), clustered architecture diagrams (`groups[]`), and cross-functional swimlanes (`lanes[]` $\rightarrow$ `mode: "track"`).
+
+### Schema (`FlowchartMacroInput`)
+
+```json
+{
+  "macro": "flowchart",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "lanes": [
+    {
+      "id": "lane_id",
+      "label": "Swimlane Title",
+      "size": "auto",
+      "semanticRole": "zone.boundary",
+      "tokenOverrides": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "vpc_zone",
+      "label": "Private Subnet",
+      "nodeIds": ["api", "db"],
+      "semanticRole": "zone.boundary"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "api",
+      "label": "API Gateway",
+      "shape": "rectangle",
+      "icon": "server",
+      "laneId": "lane_id",
+      "semanticRole": "entity.primary",
+      "maxLabelWidth": 180,
+      "tokenOverrides": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "api_to_db",
+      "from": "api",
+      "to": "db",
+      "label": "SQL Query",
+      "kind": "sync",
+      "curveType": "orthogonal",
+      "fromPort": "auto",
+      "toPort": "auto",
+      "startMarker": "none",
+      "endMarker": "arrow_filled",
+      "semanticRole": "connector.sync"
+    }
+  ]
+}
+```
+
+### Key Field Rules & Generated Entity IDs
+- **`direction`:** `"TB"` | `"LR"` | `"BT"` | `"RL"` (defaults to `"LR"` when `lanes` are present, `"TB"` otherwise).
+- **`nodes[].shape`:** `"rectangle"` (default) | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"`.
+- **`nodes[].semanticRole`:** Defaults to `"entity.primary"`. Always use `"semanticRole"` (never `"role"`).
+- **`nodes[].laneId`:** Required on every node when `lanes` is non-empty.
+- **`edges[].kind`:** `"sync"` (default $\rightarrow$ `connector.sync` + `arrow_filled`) | `"async"` ($\rightarrow$ `connector.async` + `arrow_open`).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Root field: `field_root`
+  - Node region / label / icon: `reg_<nodeId>`, `glyph_<nodeId>`, `glyph_icon_<nodeId>`
+  - Group region / label: `reg_group_<groupId>`, `glyph_group_<groupId>`
+  - Swimlane region / label / track: `reg_lane_<laneId>`, `glyph_lane_<laneId>`, `track_lane_<laneId>`
+  - Edge path / label: `path_<edgeId>` (or `path_<from>_to_<to>`), `glyph_edge_<edgeId>`
+
+---
+
+## 2. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
+
+Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant headers at `Y = 0`, dashed lifelines, `IntervalConstraint`-derived activation bars, ordered fallback `targetIds`, and `+Δx` nested self-call activation bars.
+
+### Schema (`SequenceMacroInput`)
+
+```json
+{
+  "macro": "sequence",
+  "themeId": "blueprint-light",
+  "selfCallOffsetX": 8,
+  "participants": [
+    {
+      "id": "client",
+      "label": "SPA Client",
+      "shape": "rectangle",
+      "icon": "monitor",
+      "semanticRole": "entity.primary"
+    },
+    {
+      "id": "api",
+      "label": "API Gateway",
+      "semanticRole": "entity.primary"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1_req",
+      "from": "client",
+      "to": "api",
+      "label": "POST /oauth/token",
+      "kind": "sync",
+      "activate": true
+    },
+    {
+      "id": "m2_verify",
+      "from": "api",
+      "to": "api",
+      "label": "verifyPKCE()",
+      "kind": "sync",
+      "activate": true
+    },
+    {
+      "id": "m3_verified",
+      "from": "api",
+      "to": "api",
+      "label": "pkceValid = true",
+      "kind": "return",
+      "deactivate": true
+    },
+    {
+      "id": "m4_res",
+      "from": "api",
+      "to": "client",
+      "label": "200 OK { access_token }",
+      "kind": "return",
+      "deactivate": true
+    }
+  ]
+}
+```
+
+### Key Field Rules & Generated Entity IDs
+- **`participants[].shape`:** `"rectangle"` (default) | `"ellipse"` | `"cylinder"` | `"hexagon"`.
+- **`messages[].kind`:** `"sync"` (default, solid + `arrow_filled`) | `"async"` (dashed + `arrow_open`) | `"return"` (dashed + `arrow_open`).
+- **Inline vs. Explicit Activations:**
+  - Set `"activate": true` on a call message to open an activation bar on `to`, and `"deactivate": true` on a reply message to close the innermost open bar on `from`.
+  - Alternatively, supply `"activations": [{ "id": "act1", "participant": "api", "startMessageId": "m1_req", "endMessageId": "m4_res" }]`.
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Participant header region / label / lifeline: `reg_part_<id>`, `glyph_part_<id>`, `path_lifeline_<id>`
+  - Message path / label: `path_msg_<msgId>`, `glyph_msg_<msgId>`
+  - Activation bar region: `reg_act_<participantId>_<startMsgId>` (or `reg_act_<explicitId>`)
+
+---
+
+## 3. Atomic Scene Graph Compositions (Non-Macro Domains)
+
+Diagrams outside `"flowchart"` and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-spec.md`) with zero spatial math:
+
+1. **Venn / Set Overlaps:**
+   - Root `Field` (`mode: "cartesian"`).
+   - Two or more `parametric` `"ellipse"` `Region`s (`semanticRole`: `"zone.overlap.venn_a"`, `"zone.overlap.venn_b"`) positioned relative to one another via `OffsetConstraint` (e.g., `delta: { "dx": 110, "dy": 0 }` on ` width: 180, height: 180` ellipses—no manual `(x, y)` coordinates).
+   - A `derived` `Region` (`sourceOperatorId: "bool_ab"`, `semanticRole: "zone.overlap.intersection"`) populated by `BooleanGeometry` (`operation: "intersect"`, `operandRegionIds: ["reg_a", "reg_b"]`, `outputRegionId: "reg_ab"`).
+   - Labels attached to `"reg_a"`, `"reg_b"`, and `"reg_ab"` via `AnchorConstraint` (`position: "center"`).
+
+2. **Hierarchical Statecharts:**
+   - Root `Field` (`mode: "topological"`, `collisionPolicy: "permeable"`).
+   - Simple states: `Region` + `Glyph` + `ContainConstraint`.
+   - Composite states: Parent `Region` (`semanticRole: "zone.boundary"`) containing an embedded child `Field` (`parentRegionId: "reg_composite_state"`, `mode: "topological"`, `collisionPolicy: "permeable"`), allowing cross-hierarchy transitions (`Path`s) to route cleanly across parent boundaries.
+
+3. **Polar / Radar Charts:**
+   - Root or nested `Field` with `mode: "polar"`, `polarConfig: { "startAngleDeg": -90, "endAngleDeg": 270, "innerRadiusRatio": 0 }`, and `angular` + `radial` `tracks[]`.
+   - Data vertices pinned via `TrackConstraint`s to `(angularTrack, radialTrack)` intersections and connected by `linear` `Path`s forming a `boundary_driven` `Region`.
+
+4. **Sankey Flow Ribbons:**
+   - Root `Field` (`mode: "track"` with `x` column tracks and `y` band tracks).
+   - Flow ribbons modeled as `boundary_driven` `Region`s bounded by `bezier` top/bottom `Path`s connecting source and sink `Region`s.

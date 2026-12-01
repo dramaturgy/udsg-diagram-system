@@ -110,6 +110,8 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-5 — Standalone `udsg` CLI | status: DONE
 
+**Commit:** `4ed0974`
+
 ### Delivered (`packages/cli` — `@udsg/cli` and `skills/universal-diagram/scripts/`)
 
 #### 1. CLI Package & Workspace Wiring (`packages/cli/`)

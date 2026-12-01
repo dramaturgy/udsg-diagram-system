@@ -88,13 +88,22 @@ const ENTITY_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const BASE_ACTIVATION_Z_INDEX = 6;
 const DEFAULT_SELF_CALL_DX = 8;
 
-function assertValidMacroId(rawId: string, context: string): EntityID {
-  if (!ENTITY_ID_REGEX.test(rawId)) {
+function assertValidMacroId(rawId: unknown, context: string): EntityID {
+  if (typeof rawId !== "string" || rawId.length === 0 || !ENTITY_ID_REGEX.test(rawId)) {
     throw new Error(
-      `[UDSG SequenceMacro] Invalid ${context} id "${rawId}" (must match /^[a-zA-Z0-9_-]+$/)`
+      `[UDSG SequenceMacro] Invalid ${context} id "${String(rawId)}" (must be a non-empty string matching /^[a-zA-Z0-9_-]+$/)`
     );
   }
   return rawId;
+}
+
+function assertStringLabel(rawLabel: unknown, context: string): string {
+  if (typeof rawLabel !== "string") {
+    throw new Error(
+      `[UDSG SequenceMacro] Invalid ${context} label (expected string, got ${typeof rawLabel}).`
+    );
+  }
+  return rawLabel;
 }
 
 // ============================================================================
@@ -116,9 +125,19 @@ function assertValidMacroId(rawId: string, context: string): EntityID {
 export function compileSequenceMacro(
   input: SequenceMacroInput
 ): UniversalDiagramSceneGraph {
-  if (input.participants.length === 0) {
+  if (!Array.isArray(input.participants) || input.participants.length === 0) {
     throw new Error(
       "[UDSG SequenceMacro] Sequence diagram requires at least one participant."
+    );
+  }
+  if (!Array.isArray(input.messages)) {
+    throw new Error(
+      "[UDSG SequenceMacro] Sequence diagram requires a \"messages\" array."
+    );
+  }
+  if (input.activations !== undefined && !Array.isArray(input.activations)) {
+    throw new Error(
+      "[UDSG SequenceMacro] \"activations\" must be an array when provided."
     );
   }
 
@@ -209,7 +228,7 @@ export function compileSequenceMacro(
       fieldId: rootFieldId,
       content: {
         contentType: "text",
-        text: participant.label,
+        text: assertStringLabel(participant.label, `participant "${pid}"`),
         align: "center",
       },
     };
@@ -347,6 +366,17 @@ export function compileSequenceMacro(
     if (!participantIds.has(msg.to)) {
       throw new Error(
         `[UDSG SequenceMacro] Message "${mid}" references unknown receiver "${msg.to}".`
+      );
+    }
+    assertStringLabel(msg.label, `message "${mid}"`);
+    if (
+      msg.kind !== undefined &&
+      msg.kind !== "sync" &&
+      msg.kind !== "async" &&
+      msg.kind !== "return"
+    ) {
+      throw new Error(
+        `[UDSG SequenceMacro] Message "${mid}" has invalid kind "${String(msg.kind)}" (expected "sync", "async", or "return").`
       );
     }
     messageIndexById.set(mid, idx);

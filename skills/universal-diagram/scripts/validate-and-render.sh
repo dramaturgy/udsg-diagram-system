@@ -23,7 +23,19 @@ fi
 
 INPUT_JSON="$1"
 OUTPUT_TARGET="$2"
-THEME_ID="${3:-}"
+
+THEME_ID=""
+EXTRA_ARGS=()
+if [[ $# -ge 3 ]]; then
+  if [[ "${3}" != -* ]]; then
+    THEME_ID="$3"
+    if [[ $# -gt 3 ]]; then
+      EXTRA_ARGS=("${@:4}")
+    fi
+  else
+    EXTRA_ARGS=("${@:3}")
+  fi
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
@@ -50,8 +62,8 @@ if [[ -n "${THEME_ID}" ]]; then
   COMPILE_ARGS+=(--theme "${THEME_ID}")
 fi
 
-if [[ $# -gt 3 ]]; then
-  COMPILE_ARGS+=("${@:4}")
+if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
+  COMPILE_ARGS+=("${EXTRA_ARGS[@]}")
 fi
 
 "${UDSG_CMD[@]}" "${COMPILE_ARGS[@]}"

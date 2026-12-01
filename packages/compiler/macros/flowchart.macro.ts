@@ -75,7 +75,7 @@ export interface FlowchartMacroInput {
   lanes?: FlowchartLane[];
   groups?: FlowchartGroup[];
   nodes: FlowchartNode[];
-  edges: FlowchartEdge[];
+  edges?: FlowchartEdge[];
   meta?: Record<string, unknown>;
 }
 
@@ -85,13 +85,22 @@ export interface FlowchartMacroInput {
 
 const ENTITY_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
-function assertValidMacroId(rawId: string, context: string): EntityID {
-  if (!ENTITY_ID_REGEX.test(rawId)) {
+function assertValidMacroId(rawId: unknown, context: string): EntityID {
+  if (typeof rawId !== "string" || rawId.length === 0 || !ENTITY_ID_REGEX.test(rawId)) {
     throw new Error(
-      `[UDSG FlowchartMacro] Invalid ${context} id "${rawId}" (must match /^[a-zA-Z0-9_-]+$/)`
+      `[UDSG FlowchartMacro] Invalid ${context} id "${String(rawId)}" (must be a non-empty string matching /^[a-zA-Z0-9_-]+$/)`
     );
   }
   return rawId;
+}
+
+function assertStringLabel(rawLabel: unknown, context: string): string {
+  if (typeof rawLabel !== "string") {
+    throw new Error(
+      `[UDSG FlowchartMacro] Invalid ${context} label (expected string, got ${typeof rawLabel}).`
+    );
+  }
+  return rawLabel;
 }
 
 /**
@@ -151,10 +160,20 @@ function selectAcyclicForwardEdges(
 export function compileFlowchartMacro(
   input: FlowchartMacroInput
 ): UniversalDiagramSceneGraph {
-  if (input.nodes.length === 0) {
+  if (!Array.isArray(input.nodes) || input.nodes.length === 0) {
     throw new Error("[UDSG FlowchartMacro] Flowchart requires at least one node.");
   }
+  if (input.edges !== undefined && !Array.isArray(input.edges)) {
+    throw new Error("[UDSG FlowchartMacro] \"edges\" must be an array when provided.");
+  }
+  if (input.lanes !== undefined && !Array.isArray(input.lanes)) {
+    throw new Error("[UDSG FlowchartMacro] \"lanes\" must be an array when provided.");
+  }
+  if (input.groups !== undefined && !Array.isArray(input.groups)) {
+    throw new Error("[UDSG FlowchartMacro] \"groups\" must be an array when provided.");
+  }
 
+  const edges = input.edges ?? [];
   const hasLanes = Boolean(input.lanes && input.lanes.length > 0);
   const direction = input.direction ?? (hasLanes ? "LR" : "TB");
   const isHorizontalFlow = direction === "LR" || direction === "RL";
@@ -217,7 +236,7 @@ export function compileFlowchartMacro(
         fieldId: rootFieldId,
         content: {
           contentType: "text",
-          text: lane.label,
+          text: assertStringLabel(lane.label, `lane "${laneId}"`),
           align: "left",
         },
       };
@@ -315,7 +334,7 @@ export function compileFlowchartMacro(
       fieldId: rootFieldId,
       content: {
         contentType: "text",
-        text: node.label,
+        text: assertStringLabel(node.label, `node "${nodeId}"`),
         align: "center",
         ...(node.maxLabelWidth !== undefined ? { maxWidth: node.maxLabelWidth } : {}),
       },
@@ -365,7 +384,7 @@ export function compileFlowchartMacro(
       }
       seenGroupIds.add(groupId);
 
-      if (group.nodeIds.length === 0) {
+      if (!Array.isArray(group.nodeIds) || group.nodeIds.length === 0) {
         throw new Error(
           `[UDSG FlowchartMacro] Group "${groupId}" must include at least one nodeId.`
         );
@@ -430,9 +449,14 @@ export function compileFlowchartMacro(
 
   // 4. Compile Edges -> Path (+ Edge Label Glyph + AnchorConstraint)
   const usedEdgeIds = new Set<string>();
-  input.edges.forEach((edge, idx) => {
+  edges.forEach((edge, idx) => {
     const fromId = assertValidMacroId(edge.from, "edge.from");
     const toId = assertValidMacroId(edge.to, "edge.to");
+    if (edge.kind !== undefined && edge.kind !== "sync" && edge.kind !== "async") {
+      throw new Error(
+        `[UDSG FlowchartMacro] Edge #${idx} has invalid kind "${String(edge.kind)}" (expected "sync" or "async").`
+      );
+    }
 
     if (!seenNodeIds.has(fromId)) {
       throw new Error(
@@ -514,7 +538,7 @@ export function compileFlowchartMacro(
 
   // 5. Swimlane primary-axis monotonic ordering via DistributeConstraints
   if (hasLanes) {
-    const forwardEdges = selectAcyclicForwardEdges(orderedNodeIds, input.edges);
+    const forwardEdges = selectAcyclicForwardEdges(orderedNodeIds, edges);
     forwardEdges.forEach((edge, idx) => {
       const orderedPair: [EntityID, EntityID] =
         direction === "BT" || direction === "RL"

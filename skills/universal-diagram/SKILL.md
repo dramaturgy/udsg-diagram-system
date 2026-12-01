@@ -21,8 +21,8 @@ Determine which operation the user is asking for and follow the corresponding pa
 
 ### Path A: Create a New Diagram
 1. **Select the Input Format:**
-   - **Standard Diagram Type** (`flowchart`, `sequence`, `statechart`, `venn`, `sankey`, `radar`): Construct a **Macro JSON** payload. Consult `references/macros-catalog.md` for exact macro schemas and options.
-   - **Custom / Hybrid Visual** (e.g., an annotated wireframe, a Venn-flowchart hybrid, or custom spatial layout): Construct a raw **UDSG Scene Graph JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`). Consult `references/udsg-spec.md`.
+   - **Built-In Macro Diagram** (`flowchart` — including topological graphs, subgraph `groups`, and `lanes` swimlanes — or `sequence` UML timelines): Construct a **Macro JSON** payload. Consult `references/macros-catalog.md` for exact macro schemas and options.
+   - **Atomic Domain or Custom / Hybrid Visual** (e.g., Venn `BooleanGeometry` overlaps, hierarchical statecharts, Sankey ribbons, polar radar charts, or hybrid spatial layouts): Construct a raw **UDSG Scene Graph JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`). Consult `references/udsg-spec.md` and `references/macros-catalog.md` §3.
 2. **Assign Semantic Roles:** Map every node, container, connector, and label to a role in `references/semantic-roles.md`.
 3. **Compile, Solve & Render:**
    - **MCP Harness:** Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.

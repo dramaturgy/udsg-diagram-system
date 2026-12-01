@@ -166,8 +166,8 @@ describe("Standalone `udsg` CLI (@udsg/cli)", () => {
           macro: "flowchart",
           direction: "LR",
           nodes: [
-            { id: "gateway", label: "API Gateway", role: "entity.accent" },
-            { id: "db", label: "Primary DB", shape: "cylinder", role: "entity.primary" },
+            { id: "gateway", label: "API Gateway", semanticRole: "entity.accent" },
+            { id: "db", label: "Primary DB", shape: "cylinder", semanticRole: "entity.primary" },
           ],
           edges: [{ from: "gateway", to: "db", label: "SQL" }],
         },
@@ -212,6 +212,9 @@ describe("Standalone `udsg` CLI (@udsg/cli)", () => {
       readFileSync(join(workspace, "out-1x.udsg.json"), "utf8")
     ) as UniversalDiagramSceneGraph;
     expect(compiledDark.themeId).toBe("blueprint-dark");
+    expect(compiledDark.entities.regions.reg_gateway?.semanticRole).toBe(
+      "entity.accent"
+    );
 
     const scale2Res = invokeCliInProcess(
       [
@@ -302,6 +305,34 @@ describe("Standalone `udsg` CLI (@udsg/cli)", () => {
     const unsupportedRes = spawnCompiledCli(["validate", unsupportedMacroPath]);
     expect(unsupportedRes.status).toBe(1);
     expect(unsupportedRes.stderr).toContain('Unsupported macro type "pie_chart"');
+
+    // Malformed Macro (missing node id & unknown themeId) -> 1 without RegExp undefined coercion
+    const missingNodeIdPath = join(workspace, "missing-node-id.macro.json");
+    writeFileSync(
+      missingNodeIdPath,
+      JSON.stringify({
+        macro: "flowchart",
+        nodes: [{ label: "Forgot ID" }],
+      }),
+      "utf8"
+    );
+    const missingIdRes = invokeCliInProcess(["validate", missingNodeIdPath]);
+    expect(missingIdRes.exitCode).toBe(1);
+    expect(missingIdRes.stderr.join("\n")).toContain("Invalid node id");
+
+    const typoThemePath = join(workspace, "typo-theme.macro.json");
+    writeFileSync(
+      typoThemePath,
+      JSON.stringify({
+        macro: "flowchart",
+        themeId: "blueprint-drak",
+        nodes: [{ id: "only", label: "Single Node" }],
+      }),
+      "utf8"
+    );
+    const typoThemeRes = invokeCliInProcess(["validate", typoThemePath]);
+    expect(typoThemeRes.exitCode).toBe(1);
+    expect(typoThemeRes.stderr.join("\n")).toContain('Unknown themeId "blueprint-drak"');
   });
 
   it("applies lossless RFC 6902 JSON Patches via udsg patch, re-renders SVG+PNG, and leaves target untouched on error", () => {
@@ -506,5 +537,39 @@ describe("Standalone `udsg` CLI (@udsg/cli)", () => {
     expect(existsSync(`${badPrefix}.udsg.json`)).toBe(false);
     expect(existsSync(`${badPrefix}.svg`)).toBe(false);
     expect(existsSync(`${badPrefix}.png`)).toBe(false);
+
+    // Extra CLI flags forwarded when optional themeId positional is omitted
+    const flagOnlyPrefix = join(workspace, "flag-only");
+    const flagOnlyRun = spawnSync(
+      "bash",
+      [
+        VALIDATE_AND_RENDER_SCRIPT,
+        resolve(EXAMPLES_DIR, "auth-sequence.macro.json"),
+        flagOnlyPrefix,
+        "--scale",
+        "1",
+      ],
+      {
+        cwd: workspace,
+        encoding: "utf8",
+      }
+    );
+    expect(flagOnlyRun.status).toBe(0);
+    expect(existsSync(`${flagOnlyPrefix}.png`)).toBe(true);
+
+    // Verify all SKILL.md reference catalogs are present and non-empty
+    for (const refFile of [
+      "macros-catalog.md",
+      "semantic-roles.md",
+      "udsg-spec.md",
+    ]) {
+      const refPath = resolve(
+        REPO_ROOT,
+        "skills/universal-diagram/references",
+        refFile
+      );
+      expect(existsSync(refPath)).toBe(true);
+      expect(statSync(refPath).size).toBeGreaterThan(200);
+    }
   });
 });

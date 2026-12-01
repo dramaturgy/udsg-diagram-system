@@ -16,7 +16,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `docs/architecture-note.md` — Canonical specification for primitives, operators, domain decompositions, and the 4-pass solver.
 - `packages/schema/` — `udsg.types.ts` & `udsg.schema.json` (the 4 atomic primitives & 2 relational operators).
 - `packages/tokens/` — `token-resolver.ts` & theme dictionaries (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
-- `packages/compiler/` — High-level AI Macros (`flowchart`, `sequence`, `statechart`, `venn`, `sankey`, `radar`) and the RFC 6902 JSON Patch engine.
+- `packages/compiler/` — High-level AI Macros (`flowchart` — including swimlanes & subgraph zones — and `sequence`) and the RFC 6902 JSON Patch engine.
 - `packages/solver/` — The 4-pass deterministic layout engine (Measure $\rightarrow$ Field Solve $\rightarrow$ Boolean Geometry $\rightarrow$ Obstacle-Aware Routing).
 - `packages/renderer/` — Deterministic SVG & `@resvg/resvg-js` PNG renderers plus bundled OFL static fonts (`packages/renderer/fonts/`).
 - `packages/mcp-server/` — MCP tool definitions (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
@@ -29,8 +29,8 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ### A. Creating a New Diagram
 1. **Choose the Abstraction Level:**
-   - **Standard Diagram Types** (Flowcharts, Swimlanes, UML Sequences, Statecharts, Venn, Sankey, Radar): Emit a high-level **Macro JSON** payload. The compiler will expand it into atomic UDSG primitives automatically.
-   - **Custom / Hybrid Visuals** (e.g., an annotated wireframe or a Venn-flowchart hybrid): Emit raw **UDSG JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`).
+   - **Built-In Macros** (`flowchart` — including topological DAGs, subgraph `groups`, and track `lanes` swimlanes — and `sequence` UML diagrams): Emit a high-level **Macro JSON** payload. The compiler will expand it into atomic UDSG primitives automatically.
+   - **Domain & Custom / Hybrid Visuals** (e.g., Venn `BooleanGeometry` overlaps, hierarchical statecharts, Sankey ribbons, polar radar charts, or hybrid diagrams): Emit raw **UDSG JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`).
 2. **Compile, Solve & Render:**
    - **If MCP tools are available:** Call `create_diagram` with your Macro or UDSG payload and target output path.
    - **If using CLI / Shell:**
