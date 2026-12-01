@@ -5,12 +5,12 @@ import {
 import {
   compileFlowchartMacro,
   type FlowchartMacroInput,
-} from "./macros/flowchart.macro";
+} from "./macros/flowchart.macro.js";
 import {
   compileSequenceMacro,
   type SequenceMacroInput,
-} from "./macros/sequence.macro";
-import { assertReferentialIntegrity } from "./patch-engine";
+} from "./macros/sequence.macro.js";
+import { assertReferentialIntegrity } from "./patch-engine.js";
 
 export type MacroInput = FlowchartMacroInput | SequenceMacroInput;
 

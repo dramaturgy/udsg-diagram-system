@@ -14,11 +14,11 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
-import { clamp, type BoundingBox, type Point2D } from "./geometry";
+import { clamp, type BoundingBox, type Point2D } from "./geometry.js";
 import {
   computeInscribedInnerBox,
   type Pass1MeasurementState,
-} from "./pass1-measure";
+} from "./pass1-measure.js";
 
 // ============================================================================
 // PASS 2 STATE & CONTRACTS

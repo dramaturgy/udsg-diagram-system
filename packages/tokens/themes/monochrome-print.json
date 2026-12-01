@@ -1,0 +1,270 @@
+{
+  "$schema": "../token.schema.json",
+  "themeId": "monochrome-print",
+  "version": "1.0.0",
+
+  "primitives": {
+    "color": {
+      "neutral": {
+        "0": "#FFFFFF",
+        "50": "#FAFAFA",
+        "100": "#F5F5F5",
+        "200": "#E5E5E5",
+        "400": "#737373",
+        "700": "#262626",
+        "900": "#0A0A0A"
+      },
+      "blue": {
+        "50": "#F5F5F5",
+        "200": "#D4D4D4",
+        "500": "#171717",
+        "700": "#0A0A0A"
+      },
+      "emerald": {
+        "50": "#FAFAFA",
+        "500": "#262626",
+        "700": "#0A0A0A"
+      },
+      "amber": {
+        "50": "#F5F5F5",
+        "500": "#404040",
+        "700": "#171717"
+      },
+      "rose": {
+        "50": "#EBEBEB",
+        "500": "#0A0A0A",
+        "700": "#000000"
+      },
+      "violet": {
+        "50": "#F5F5F5",
+        "500": "#525252"
+      }
+    },
+    "space": {
+      "none": 0,
+      "xs": 4,
+      "sm": 8,
+      "md": 16,
+      "lg": 24,
+      "xl": 32,
+      "xxl": 48
+    },
+    "radius": {
+      "none": 0,
+      "sm": 2,
+      "md": 4,
+      "lg": 8,
+      "full": 9999
+    },
+    "border": {
+      "width": {
+        "none": 0,
+        "hairline": 1,
+        "thin": 1.5,
+        "medium": 2.25,
+        "thick": 3
+      },
+      "dash": {
+        "solid": [],
+        "dashed": [6, 4],
+        "dotted": [2, 3]
+      }
+    },
+    "opacity": {
+      "transparent": 0,
+      "tint": 0.1,
+      "muted": 0.6,
+      "solid": 1
+    },
+    "font": {
+      "family": {
+        "sans": "Geist, Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+        "mono": "Geist Mono, JetBrains Mono, monospace"
+      },
+      "size": {
+        "xs": 11,
+        "sm": 13,
+        "md": 14,
+        "lg": 16,
+        "xl": 20
+      },
+      "weight": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600,
+        "bold": 700
+      },
+      "lineHeight": {
+        "tight": 1.2,
+        "normal": 1.4
+      }
+    }
+  },
+
+  "semanticRoles": {
+    "canvas.root": {
+      "fill": "{primitives.color.neutral.0}",
+      "gridColor": "{primitives.color.neutral.200}",
+      "padding": "{primitives.space.xl}"
+    },
+
+    "entity.primary": {
+      "fill": "{primitives.color.neutral.0}",
+      "fillOpacity": "{primitives.opacity.solid}",
+      "stroke": "{primitives.color.neutral.900}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "padding": "{primitives.space.md}",
+      "gap": "{primitives.space.sm}",
+      "textColor": "{primitives.color.neutral.900}",
+      "fontFamily": "{primitives.font.family.sans}",
+      "fontSize": "{primitives.font.size.md}",
+      "fontWeight": "{primitives.font.weight.semibold}",
+      "lineHeight": "{primitives.font.lineHeight.tight}"
+    },
+
+    "entity.secondary": {
+      "fill": "{primitives.color.neutral.100}",
+      "fillOpacity": "{primitives.opacity.solid}",
+      "stroke": "{primitives.color.neutral.400}",
+      "strokeWidth": "{primitives.border.width.hairline}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "padding": "{primitives.space.md}",
+      "gap": "{primitives.space.xs}",
+      "textColor": "{primitives.color.neutral.700}",
+      "fontFamily": "{primitives.font.family.sans}",
+      "fontSize": "{primitives.font.size.sm}",
+      "fontWeight": "{primitives.font.weight.medium}",
+      "lineHeight": "{primitives.font.lineHeight.normal}"
+    },
+
+    "entity.accent": {
+      "fill": "{primitives.color.neutral.100}",
+      "fillOpacity": "{primitives.opacity.solid}",
+      "stroke": "{primitives.color.neutral.900}",
+      "strokeWidth": "{primitives.border.width.medium}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "padding": "{primitives.space.md}",
+      "textColor": "{primitives.color.neutral.900}",
+      "fontFamily": "{primitives.font.family.sans}",
+      "fontSize": "{primitives.font.size.md}",
+      "fontWeight": "{primitives.font.weight.bold}",
+      "lineHeight": "{primitives.font.lineHeight.tight}"
+    },
+
+    "entity.status.success": {
+      "fill": "{primitives.color.emerald.50}",
+      "stroke": "{primitives.color.emerald.500}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "textColor": "{primitives.color.emerald.700}"
+    },
+
+    "entity.status.warning": {
+      "fill": "{primitives.color.amber.50}",
+      "stroke": "{primitives.color.amber.500}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.dashed}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "textColor": "{primitives.color.amber.700}"
+    },
+
+    "entity.status.danger": {
+      "fill": "{primitives.color.rose.50}",
+      "stroke": "{primitives.color.rose.500}",
+      "strokeWidth": "{primitives.border.width.thick}",
+      "cornerRadius": "{primitives.radius.sm}",
+      "textColor": "{primitives.color.rose.700}"
+    },
+
+    "zone.boundary": {
+      "fill": "{primitives.color.neutral.50}",
+      "fillOpacity": "{primitives.opacity.muted}",
+      "stroke": "{primitives.color.neutral.400}",
+      "strokeWidth": "{primitives.border.width.hairline}",
+      "strokeDash": "{primitives.border.dash.dashed}",
+      "cornerRadius": "{primitives.radius.md}",
+      "padding": "{primitives.space.lg}",
+      "gap": "{primitives.space.md}",
+      "textColor": "{primitives.color.neutral.700}",
+      "fontFamily": "{primitives.font.family.sans}",
+      "fontSize": "{primitives.font.size.sm}",
+      "fontWeight": "{primitives.font.weight.bold}",
+      "lineHeight": "{primitives.font.lineHeight.tight}"
+    },
+
+    "zone.overlap.venn_a": {
+      "fill": "{primitives.color.neutral.700}",
+      "fillOpacity": 0.08,
+      "stroke": "{primitives.color.neutral.900}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.solid}"
+    },
+
+    "zone.overlap.venn_b": {
+      "fill": "{primitives.color.neutral.700}",
+      "fillOpacity": 0.08,
+      "stroke": "{primitives.color.neutral.700}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.dashed}"
+    },
+
+    "zone.overlap.intersection": {
+      "fill": "{primitives.color.neutral.900}",
+      "fillOpacity": 0.2,
+      "stroke": "{primitives.color.neutral.900}",
+      "strokeWidth": "{primitives.border.width.medium}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "textColor": "{primitives.color.neutral.900}",
+      "fontWeight": "{primitives.font.weight.bold}"
+    },
+
+    "connector.sync": {
+      "stroke": "{primitives.color.neutral.900}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "markerSize": 8
+    },
+
+    "connector.async": {
+      "stroke": "{primitives.color.neutral.700}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.dashed}",
+      "markerSize": 8
+    },
+
+    "connector.lifeline": {
+      "stroke": "{primitives.color.neutral.400}",
+      "strokeWidth": "{primitives.border.width.hairline}",
+      "strokeDash": "{primitives.border.dash.dotted}",
+      "markerSize": 0
+    },
+
+    "glyph.label.node": {
+      "textColor": "{primitives.color.neutral.900}",
+      "fontFamily": "{primitives.font.family.sans}",
+      "fontSize": "{primitives.font.size.md}",
+      "fontWeight": "{primitives.font.weight.semibold}",
+      "lineHeight": "{primitives.font.lineHeight.tight}"
+    },
+
+    "glyph.label.edge": {
+      "fill": "{primitives.color.neutral.0}",
+      "padding": "{primitives.space.xs}",
+      "textColor": "{primitives.color.neutral.700}",
+      "fontFamily": "{primitives.font.family.mono}",
+      "fontSize": "{primitives.font.size.xs}",
+      "fontWeight": "{primitives.font.weight.medium}",
+      "lineHeight": "{primitives.font.lineHeight.tight}"
+    },
+
+    "glyph.icon.default": {
+      "stroke": "{primitives.color.neutral.900}",
+      "fill": "none",
+      "size": 20
+    }
+  }
+}

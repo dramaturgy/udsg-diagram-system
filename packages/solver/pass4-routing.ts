@@ -21,14 +21,14 @@ import {
   type BoundingBox,
   type MultiPolygonGeometry,
   type Point2D,
-} from "./geometry";
-import type { Pass1MeasurementState } from "./pass1-measure";
-import type { Pass2State } from "./pass2-fields";
+} from "./geometry.js";
+import type { Pass1MeasurementState } from "./pass1-measure.js";
+import type { Pass2State } from "./pass2-fields.js";
 import {
   assembleBoundaryLoopPolygon,
   type Pass3RegionGeometry,
   type Pass3State,
-} from "./pass3-booleans";
+} from "./pass3-booleans.js";
 
 // ============================================================================
 // PASS 4 STATE & CONTRACTS

@@ -6,7 +6,7 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
-import type { BoundingBox } from "./geometry";
+import type { BoundingBox } from "./geometry.js";
 
 // ============================================================================
 // PASS 1 STATE & CONTRACTS
@@ -45,7 +45,8 @@ export interface Pass1MeasurementState {
 const NARROW_CHARS = new Set(["i", "l", "I", "1", "!", "|", ".", ",", ":", ";", "'", "`"]);
 const PUNCT_CHARS = new Set(["(", ")", "[", "]", "{", "}", "-", "/", "\\", '"', "*", "?"]);
 const WIDE_LOWER = new Set(["m", "w"]);
-const WIDE_UPPER = new Set(["M", "W"]);
+const EXTRA_WIDE_SYMBOLS = new Set(["@", "%"]);
+const WIDE_SYMBOLS = new Set(["&", "+", "=", "<", ">", "~", "^", "$", "#"]);
 
 function isMonospaceFont(fontFamily: string): boolean {
   const lower = fontFamily.toLowerCase();
@@ -55,6 +56,12 @@ function isMonospaceFont(fontFamily: string): boolean {
     lower.includes("consolas") ||
     lower.includes("courier")
   );
+}
+
+function resolveWeightScale(fontWeight: number): number {
+  if (fontWeight >= 700) return 1.06;
+  if (fontWeight >= 600) return 1.04;
+  return 1.0;
 }
 
 export function measureCharAdvance(
@@ -71,11 +78,15 @@ export function measureCharAdvance(
     return fontSize * 0.61;
   }
   if (ch === " ") return fontSize * 0.3;
-  if (NARROW_CHARS.has(ch)) return fontSize * 0.32 * weightScale;
+  if (NARROW_CHARS.has(ch)) return fontSize * 0.34 * weightScale;
   if (PUNCT_CHARS.has(ch)) return fontSize * 0.4 * weightScale;
-  if (WIDE_LOWER.has(ch)) return fontSize * 0.82 * weightScale;
-  if (WIDE_UPPER.has(ch)) return fontSize * 0.9 * weightScale;
-  if (ch >= "A" && ch <= "Z") return fontSize * 0.68 * weightScale;
+  if (EXTRA_WIDE_SYMBOLS.has(ch)) return fontSize * 0.98 * weightScale;
+  if (WIDE_SYMBOLS.has(ch)) return fontSize * 0.74 * weightScale;
+  if (WIDE_LOWER.has(ch)) return fontSize * 0.84 * weightScale;
+  if (ch === "W") return fontSize * 1.02 * weightScale;
+  if (ch === "M") return fontSize * 0.92 * weightScale;
+  if (ch >= "0" && ch <= "9") return fontSize * 0.65 * weightScale;
+  if (ch >= "A" && ch <= "Z") return fontSize * 0.72 * weightScale;
   return fontSize * 0.56 * weightScale;
 }
 
@@ -87,7 +98,7 @@ export function measureTextRunWidth(
 ): number {
   if (text.length === 0) return 0;
   const isMono = isMonospaceFont(fontFamily);
-  const weightScale = fontWeight >= 600 ? 1.04 : 1.0;
+  const weightScale = resolveWeightScale(fontWeight);
   let total = 0;
   for (const ch of text) {
     total += measureCharAdvance(ch, fontSize, isMono, weightScale);
@@ -106,7 +117,7 @@ function breakOversizedWord(
   let current = "";
   let currentWidth = 0;
   const isMono = isMonospaceFont(fontFamily);
-  const weightScale = fontWeight >= 600 ? 1.04 : 1.0;
+  const weightScale = resolveWeightScale(fontWeight);
 
   for (const ch of word) {
     const chWidth = measureCharAdvance(ch, fontSize, isMono, weightScale);

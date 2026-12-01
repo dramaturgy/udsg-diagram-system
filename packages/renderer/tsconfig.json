@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "./dist"
+  },
+  "references": [
+    { "path": "../schema" },
+    { "path": "../tokens" },
+    { "path": "../solver" }
+  ],
+  "include": ["./**/*.ts"],
+  "exclude": [
+    "dist",
+    "fonts",
+    "node_modules",
+    "package.json",
+    "tsconfig*.json",
+    "**/__tests__/**",
+    "**/*.test.ts"
+  ]
+}

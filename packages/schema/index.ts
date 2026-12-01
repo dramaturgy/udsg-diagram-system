@@ -1,3 +1,3 @@
-export * from "./udsg.types";
-export * from "./validator";
-export { default as udsgSchema } from "./udsg.schema.json";
+export * from "./udsg.types.js";
+export * from "./validator.js";
+export { default as udsgSchema } from "./udsg.schema.json" with { type: "json" };

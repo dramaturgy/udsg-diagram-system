@@ -20,8 +20,8 @@ import {
   type MultiPolygonGeometry,
   type Point2D,
   type PolygonPair,
-} from "./geometry";
-import type { Pass2State } from "./pass2-fields";
+} from "./geometry.js";
+import type { Pass2State } from "./pass2-fields.js";
 
 // ============================================================================
 // PASS 3 STATE & CONTRACTS

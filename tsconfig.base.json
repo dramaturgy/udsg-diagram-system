@@ -24,7 +24,9 @@
       "@udsg/compiler": ["./packages/compiler/index.ts"],
       "@udsg/compiler/*": ["./packages/compiler/*"],
       "@udsg/solver": ["./packages/solver/index.ts"],
-      "@udsg/solver/*": ["./packages/solver/*"]
+      "@udsg/solver/*": ["./packages/solver/*"],
+      "@udsg/renderer": ["./packages/renderer/index.ts"],
+      "@udsg/renderer/*": ["./packages/renderer/*"]
     }
   }
 }

@@ -1,7 +1,24 @@
-import Ajv2020, { type ErrorObject, type ValidateFunction } from "ajv/dist/2020";
-import addFormats from "ajv-formats";
-import udsgSchema from "./udsg.schema.json";
-import type { UniversalDiagramSceneGraph } from "./udsg.types";
+import Ajv2020Import, {
+  type ErrorObject,
+  type Options as AjvOptions,
+  type ValidateFunction,
+} from "ajv/dist/2020.js";
+import addFormatsImport from "ajv-formats";
+import udsgSchema from "./udsg.schema.json" with { type: "json" };
+import type { UniversalDiagramSceneGraph } from "./udsg.types.js";
+
+type Ajv2020Constructor = new (opts?: AjvOptions) => InstanceType<
+  typeof Ajv2020Import
+>;
+const Ajv2020: Ajv2020Constructor =
+  typeof Ajv2020Import === "function"
+    ? Ajv2020Import
+    : (Ajv2020Import as { default: Ajv2020Constructor }).default;
+
+const addFormats: typeof addFormatsImport =
+  typeof addFormatsImport === "function"
+    ? addFormatsImport
+    : (addFormatsImport as { default: typeof addFormatsImport }).default;
 
 export type SceneGraphValidationResult =
   | {

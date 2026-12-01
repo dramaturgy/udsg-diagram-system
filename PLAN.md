@@ -75,39 +75,34 @@ This document tracks completed engineering milestones and the active implementat
 
 ---
 
-## Milestone-4 — Theme Catalog & Deterministic SVG/PNG Renderer | status: PLANNED
+## Milestone-4 — Theme Catalog & Deterministic SVG/PNG Renderer | status: DONE
 
-### Scope: `packages/tokens` (`@udsg/tokens`), `packages/renderer` (`@udsg/renderer`), and `examples/`
+### Delivered (`packages/tokens`, `packages/renderer`, and `examples/`)
 
 #### 1. Workspace, Themes & Bundled Font Wiring
 - **Built-In Theme Catalog (`packages/tokens/themes/`):**
-  - Add `blueprint-dark.json`, `monochrome-print.json`, and `sketch-whiteboard.json` alongside `blueprint-light.json` (using `Inter` / `Geist` + `JetBrains Mono` / `Geist Mono`, all validated against `token.schema.json`).
-  - Export `loadThemeDictionary(themeId)` and `listAvailableThemes()` from `@udsg/tokens`.
-- **Renderer Package & Dependencies (`packages/renderer/` — `@udsg/renderer`):**
-  - Install `@resvg/resvg-js` (`^2.6.2`, Rust-backed synchronous SVG-to-PNG rasterizer with configurable HiDPI scaling and zero headless browser overhead), preserving both `@resvg/resvg-js-darwin-arm64` and `@resvg/resvg-js-linux-arm64-gnu` native optional bindings in `node_modules`.
-  - Register `@udsg/renderer` in `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, and `package-lock.json`.
-  - Normalize `"type": "module"` and explicit `.js` relative import specifiers across `@udsg/*` packages so `tsc -b` outputs in `dist/` execute directly under native `node`.
-- **Bundled Repository Fonts (`packages/renderer/fonts/`):**
-  - Load curated static weight `.ttf` files (`Regular` 400, `Medium` 500, `SemiBold` 600, `Bold` 700 + `Italic`) from the checked-in OFL font families (`Inter`, `Geist`, `JetBrains_Mono`, `Geist_Mono`), resolving `fonts/` across both Vitest (`./fonts`) and compiled `dist/` (`../fonts`) with `loadSystemFonts: false` for pixel-identical cross-OS PNGs.
-  - **Guardrail (OpenType Family Naming):** Google Fonts' static `Inter_18pt-*.ttf` files declare internal OpenType family `"Inter 18pt"`; normalize `"Inter"` in SVG `font-family` stacks to include `"Inter 18pt"` (`sansSerifFamily: "Inter 18pt"`, `monospaceFamily: "JetBrains Mono"`).
-  - **Guardrail (Pass-1 Metric Alignment with Bundled Fonts):** Visually inspect `examples/auth-sequence.png` once rendered via `@resvg/resvg-js` using the real `Inter` and `JetBrains Mono` OpenType glyph metrics; if any bold header or monospace edge label renders wider than `pass1-measure.ts` estimated, calibrate the character-advance factors in `packages/solver/pass1-measure.ts` so node/pill bounding boxes preserve comfortable breathing room.
+  - Added `blueprint-dark.json`, `monochrome-print.json`, and `sketch-whiteboard.json` alongside `blueprint-light.json` (using `Inter` / `Geist` + `JetBrains Mono` / `Geist Mono`, all validated against `token.schema.json`).
+  - Exported `loadThemeDictionary(themeId)` and `listAvailableThemes()` from `@udsg/tokens` (`packages/tokens/theme-catalog.ts`).
+- **Renderer Package & Native Node ESM (`packages/renderer/` — `@udsg/renderer`):**
+  - Installed `@resvg/resvg-js` (`^2.6.2`), preserving both `@resvg/resvg-js-darwin-arm64` and `@resvg/resvg-js-linux-arm64-gnu` (plus existing `@rolldown/binding-darwin-arm64`, `lightningcss-darwin-arm64`, and `fsevents`) in `node_modules` with zero spurious `package-lock.json` churn.
+  - Registered `@udsg/renderer` in `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, and `package-lock.json`.
+  - Normalized `"type": "module"`, JSON import attributes (`with { type: "json" }`), and explicit `.js` relative import specifiers across `@udsg/*` packages so `tsc -b` outputs in `dist/` execute directly under native `node`.
+- **Bundled Repository Fonts & Metric Calibration (`packages/renderer/fonts/`, `packages/solver/pass1-measure.ts`):**
+  - Loaded curated static weight `.ttf` files (`Regular`, `Medium`, `SemiBold`, `Bold`, `Italic`, `BoldItalic`) from the 4 checked-in OFL font families (`Inter`, `Geist`, `JetBrains_Mono`, `Geist_Mono`), resolving `fonts/` across both Vitest (`./fonts`) and compiled `dist/` (`../fonts`) with `loadSystemFonts: false`.
+  - Normalized `"Inter"` in SVG `font-family` stacks to include `"Inter 18pt"` (`sansSerifFamily: "Inter 18pt"`, `monospaceFamily: "JetBrains Mono"`), and calibrated `pass1-measure.ts` character-advance factors (`W`, `M`, digits `0-9`, wide symbols `@`/`%`/`&`, uppercase `A-Z`, and `700` bold weight scale) against real OpenType glyph metrics.
 
 #### 2. Deterministic SVG & PNG Renderer (`packages/renderer/`)
 - **`svg-renderer.ts` (`renderSvg(solved: SolvedSceneGraph, options?: SvgRenderOptions): string`):**
   - Emits self-contained `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 W H" width="W" height="H">` with XML-escaped attributes/text and `1e-2`-rounded coordinates.
-  - **`<defs>` Registry:** Directional `<marker>` definitions (`arrow_filled`, `arrow_open`, `diamond`, `circle`, `bar`) scaled to `style.markerSize` and stroke color, plus `<clipPath id="clip_<regionId>">` masks for `Region`s with `clipChildren: true`.
-  - **Deterministic `zIndex` Paint Order:** Renders canvas background (`rootField.style.fill`), then flattens renderable `Region`s, `Path`s, and `Glyph`s sorted by `(zIndex ASC, primitiveOrder ASC, id ASC)`.
-  - **Primitives:** Rounded `rectangle`s (`rx`/`ry`), `ellipse`s, 3D `cylinder` caps, `MultiPolygon` rings (`fill-rule="evenodd"` for `BooleanGeometry` & `boundary_driven` shapes), `SolvedPath.svgPathData` trajectories with markers/dash arrays, `Path`-anchored edge-label pills, pre-wrapped `<tspan>` text lines, built-in vector icons, and `<image>` glyphs.
+  - Emits `<defs>` directional `<marker>` definitions (`arrow_filled`, `arrow_open`, `diamond`, `circle`, `bar`) and `<clipPath id="clip_<regionId>">` masks for `Region`s with `clipChildren: true`.
+  - Enforces deterministic `(zIndex ASC, primitiveOrder ASC, id ASC)` paint order across rounded `rectangle`s, `ellipse`s, 3D `cylinder` caps, `MultiPolygon` rings (`fill-rule="evenodd"`), `SolvedPath` trajectories, `Path`-anchored edge-label pills, pre-wrapped `<tspan>` text lines, built-in vector icons (`icons.ts`), and `<image>` glyphs.
 - **`png-renderer.ts` (`renderPng(svgOrSolved: string | SolvedSceneGraph, options?: PngRenderOptions): Uint8Array`):**
   - Rasterizes SVG strings or `SolvedSceneGraph`s via `@resvg/resvg-js` defaulting to `scale: 2` (2x HiDPI) using the bundled static `.ttf` weights.
 
-#### 3. Testable Deliverables for Milestone 4
-- **Golden Visual Artifacts:** Generate and check in `examples/auth-sequence.svg` and `examples/auth-sequence.png` directly from `examples/auth-sequence.macro.json` so they can be visually inspected immediately.
-- **Unit & Golden Test Suites:**
-  - `packages/tokens/__tests__/themes.test.ts`: Validates all 4 theme JSON files against `token.schema.json` and `loadThemeDictionary(...)`.
-  - `packages/renderer/__tests__/renderer.test.ts`: Verifies byte-identical SVG determinism, `zIndex` stacking, `clipChildren` `<clipPath>`, `BooleanGeometry` `evenodd` rings, arrowheads, `<tspan>` wrapping, icons, and valid 2x HiDPI PNG buffers with rendered text pixels.
-  - `examples/__tests__/golden.test.ts`: Powers `npm run test:golden` by asserting `examples/auth-sequence.macro.json` compiles, solves, and renders byte-identically to `examples/auth-sequence.svg`.
-- **Verification Gate:** `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:golden` all pass.
+#### 3. Golden Artifacts & Test Suites
+- Generated and visually verified `examples/auth-sequence.svg` and `examples/auth-sequence.png` from `examples/auth-sequence.macro.json`.
+- Added `packages/tokens/__tests__/themes.test.ts`, `packages/renderer/__tests__/renderer.test.ts`, and `examples/__tests__/golden.test.ts`.
+- Verified `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:golden` all pass.
 
 ---
 

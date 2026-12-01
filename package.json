@@ -1,6 +1,7 @@
 {
   "name": "udsg-diagram-system",
   "private": true,
+  "type": "module",
   "workspaces": [
     "packages/*"
   ],

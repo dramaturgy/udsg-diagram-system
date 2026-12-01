@@ -17,15 +17,15 @@ import {
   type BoundingBox,
   type MultiPolygonGeometry,
   type Point2D,
-} from "./geometry";
-import { runPass1Measure } from "./pass1-measure";
-import { runPass2Fields, type SolvedTrackBand } from "./pass2-fields";
-import { runPass3Booleans } from "./pass3-booleans";
+} from "./geometry.js";
+import { runPass1Measure } from "./pass1-measure.js";
+import { runPass2Fields, type SolvedTrackBand } from "./pass2-fields.js";
+import { runPass3Booleans } from "./pass3-booleans.js";
 import {
   formatCurveSvgPath,
   runPass4Routing,
   type PathCurveGeometry,
-} from "./pass4-routing";
+} from "./pass4-routing.js";
 
 // ============================================================================
 // SOLVED SCENE GRAPH PUBLIC CONTRACT
@@ -38,8 +38,8 @@ export type {
   PolygonPair,
   PolygonRing,
   PolygonShape,
-} from "./geometry";
-export type { SolvedTrackBand } from "./pass2-fields";
+} from "./geometry.js";
+export type { SolvedTrackBand } from "./pass2-fields.js";
 
 export interface SolvedField {
   id: EntityID;
@@ -59,6 +59,8 @@ export interface SolvedRegion {
   polygons: MultiPolygonGeometry;
   centroid: Point2D;
   style: ResolvedVisualStyle;
+  derivedFromBoolean?: boolean;
+  clipRegionIds?: EntityID[];
 }
 
 export interface SolvedPath {
@@ -71,6 +73,7 @@ export interface SolvedPath {
   totalLength: number;
   bounds: BoundingBox;
   style: ResolvedVisualStyle;
+  clipRegionIds?: EntityID[];
 }
 
 export interface SolvedGlyph {
@@ -79,6 +82,8 @@ export interface SolvedGlyph {
   bounds: BoundingBox;
   lines: string[];
   style: ResolvedVisualStyle;
+  isPathAnchored?: boolean;
+  clipRegionIds?: EntityID[];
 }
 
 export interface SolvedSceneGraph {
@@ -251,11 +256,59 @@ export function solveSceneGraph(
     };
   }
 
+  const booleanOutputIds = new Set<EntityID>(
+    sceneGraph.operators.booleans.map((op) => op.outputRegionId)
+  );
+  const parentByContainedChild = new Map<EntityID, EntityID>();
+  const pathAnchoredGlyphIds = new Set<EntityID>();
+
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "contain") {
+      for (const childId of cst.childIds) {
+        parentByContainedChild.set(childId, cst.parentRegionId);
+      }
+    } else if (
+      cst.type === "anchor" &&
+      Boolean(sceneGraph.entities.paths[cst.targetId])
+    ) {
+      pathAnchoredGlyphIds.add(cst.entityId);
+    }
+  }
+
+  const resolveClipRegionIds = (
+    entityId: EntityID,
+    fieldId: EntityID
+  ): EntityID[] => {
+    const chain: EntityID[] = [];
+    const visited = new Set<EntityID>([entityId]);
+
+    let cursorRegionId: EntityID | null =
+      parentByContainedChild.get(entityId) ??
+      sceneGraph.entities.fields[fieldId]?.parentRegionId ??
+      null;
+
+    while (cursorRegionId && !visited.has(cursorRegionId)) {
+      visited.add(cursorRegionId);
+      const reg = sceneGraph.entities.regions[cursorRegionId];
+      if (!reg) break;
+      if (reg.clipChildren) {
+        chain.push(reg.id);
+      }
+      cursorRegionId =
+        parentByContainedChild.get(reg.id) ??
+        sceneGraph.entities.fields[reg.fieldId]?.parentRegionId ??
+        null;
+    }
+
+    return chain.reverse();
+  };
+
   const regions: Record<EntityID, SolvedRegion> = {};
   for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
     const entity = sceneGraph.entities.regions[regionId]!;
     const rg = pass3.regions.get(regionId)!;
     const mr = pass1.regions.get(regionId)!;
+    const clipRegionIds = resolveClipRegionIds(regionId, entity.fieldId);
 
     const shiftedPolygons = translateMultiPolygon(rg.polygons, shiftX, shiftY);
     regions[regionId] = {
@@ -273,6 +326,8 @@ export function solveSceneGraph(
         y: rg.centroid.y + shiftY,
       }),
       style: mr.style,
+      ...(booleanOutputIds.has(regionId) ? { derivedFromBoolean: true } : {}),
+      ...(clipRegionIds.length > 0 ? { clipRegionIds } : {}),
     };
   }
 
@@ -280,6 +335,7 @@ export function solveSceneGraph(
   for (const pathId of Object.keys(sceneGraph.entities.paths).sort()) {
     const entity = sceneGraph.entities.paths[pathId]!;
     const rp = pass4.paths.get(pathId)!;
+    const clipRegionIds = resolveClipRegionIds(pathId, entity.fieldId);
 
     const shiftedPoints = rp.points.map((pt) =>
       roundPoint({ x: pt.x + shiftX, y: pt.y + shiftY })
@@ -298,6 +354,7 @@ export function solveSceneGraph(
       totalLength: roundCoord(rp.totalLength),
       bounds: pathBounds,
       style: pass1.pathStyles.get(pathId)!,
+      ...(clipRegionIds.length > 0 ? { clipRegionIds } : {}),
     };
   }
 
@@ -306,6 +363,8 @@ export function solveSceneGraph(
     const entity = sceneGraph.entities.glyphs[glyphId]!;
     const mg = pass1.glyphs.get(glyphId)!;
     const gb = pass4.glyphBounds.get(glyphId)!;
+    const clipRegionIds = resolveClipRegionIds(glyphId, entity.fieldId);
+    const isPathAnchored = !mg.isContained && pathAnchoredGlyphIds.has(glyphId);
 
     glyphs[glyphId] = {
       id: glyphId,
@@ -318,6 +377,8 @@ export function solveSceneGraph(
       }),
       lines: [...mg.lines],
       style: mg.style,
+      ...(isPathAnchored ? { isPathAnchored: true } : {}),
+      ...(clipRegionIds.length > 0 ? { clipRegionIds } : {}),
     };
   }
 

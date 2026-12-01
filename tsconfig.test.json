@@ -9,7 +9,8 @@
     { "path": "./packages/schema" },
     { "path": "./packages/tokens" },
     { "path": "./packages/compiler" },
-    { "path": "./packages/solver" }
+    { "path": "./packages/solver" },
+    { "path": "./packages/renderer" }
   ],
   "include": [
     "packages/**/*.test.ts",
