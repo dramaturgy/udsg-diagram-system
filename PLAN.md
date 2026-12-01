@@ -42,6 +42,8 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-3 — 4-Pass Deterministic Layout Solver | status: DONE
 
+**Commit:** `2fbf441`
+
 ### Delivered (`packages/solver` — `@udsg/solver`)
 
 #### 1. Dependencies & Workspace Setup

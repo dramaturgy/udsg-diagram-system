@@ -286,10 +286,18 @@ describe("4-Pass Solver — Macro Layouts & Core Guardrails", () => {
     expect(clientHeader.y).toBe(apiHeader.y);
     expect(clientHeader.x + clientHeader.width).toBeLessThan(apiHeader.x);
 
-    // 2. Lifeline footers sit at identical Y below all messages
+    // 2. Lifeline footers and lifeline stems share identical start Y, end Y, and total length
     const clientFooter = solved.regions.reg_lifeline_end_client!.bounds;
     const apiFooter = solved.regions.reg_lifeline_end_api!.bounds;
     expect(clientFooter.y).toBe(apiFooter.y);
+
+    const clientLifeline = solved.paths.path_lifeline_client!;
+    const apiLifeline = solved.paths.path_lifeline_api!;
+    expect(clientLifeline.points[0]!.y).toBe(apiLifeline.points[0]!.y);
+    expect(clientLifeline.points[clientLifeline.points.length - 1]!.y).toBe(
+      apiLifeline.points[apiLifeline.points.length - 1]!.y
+    );
+    expect(clientLifeline.totalLength).toBe(apiLifeline.totalLength);
 
     // 3. Guardrail #3: Horizontal messages (`m1_login` & `m4_jwt`) preserve exact solved Y coordinates
     const m1 = solved.paths.path_msg_m1_login!;

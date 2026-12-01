@@ -307,7 +307,8 @@ export function computeInscribedInnerBox(
 function measureGlyph(
   glyph: Glyph,
   style: ResolvedVisualStyle,
-  isContained: boolean
+  isContained: boolean,
+  hasPillPadding: boolean
 ): MeasuredGlyph {
   const payload = glyph.content;
 
@@ -322,11 +323,11 @@ function measureGlyph(
     const lineAdvance = style.fontSize * style.lineHeight;
     const rawHeight = lines.length * lineAdvance;
 
-    // Uncontained labels (e.g., edge badges) include compact pill clearance
-    const padX = isContained ? 0 : Math.min(Math.max(0, style.padding), 6);
-    const padY = isContained
-      ? 0
-      : Math.min(Math.max(0, Math.round(style.padding / 2)), 4);
+    // Path-anchored labels (e.g., edge badges) include compact pill clearance
+    const padX = hasPillPadding ? Math.min(Math.max(0, style.padding), 6) : 0;
+    const padY = hasPillPadding
+      ? Math.min(Math.max(0, Math.round(style.padding / 2)), 4)
+      : 0;
 
     const width = payload.text.length === 0 ? 0 : maxLineWidth + 2 * padX;
     const height = payload.text.length === 0 ? 0 : rawHeight + 2 * padY;
@@ -386,6 +387,7 @@ export function runPass1Measure(
   const regions = new Map<EntityID, MeasuredRegion>();
   const containByParent = new Map<EntityID, ContainConstraint>();
   const containedChildIds = new Set<EntityID>();
+  const pathAnchoredGlyphIds = new Set<EntityID>();
 
   for (const constraint of sceneGraph.operators.constraints) {
     if (constraint.type === "contain") {
@@ -393,6 +395,11 @@ export function runPass1Measure(
       for (const childId of constraint.childIds) {
         containedChildIds.add(childId);
       }
+    } else if (
+      constraint.type === "anchor" &&
+      Boolean(sceneGraph.entities.paths[constraint.targetId])
+    ) {
+      pathAnchoredGlyphIds.add(constraint.entityId);
     }
   }
 
@@ -410,7 +417,8 @@ export function runPass1Measure(
     const glyph = sceneGraph.entities.glyphs[glyphId]!;
     const style = resolver.resolveEntityStyle(glyph);
     const isContained = containedChildIds.has(glyphId);
-    glyphs.set(glyphId, measureGlyph(glyph, style, isContained));
+    const hasPillPadding = !isContained && pathAnchoredGlyphIds.has(glyphId);
+    glyphs.set(glyphId, measureGlyph(glyph, style, isContained, hasPillPadding));
   }
 
   const visiting = new Set<EntityID>();

@@ -1,10 +1,16 @@
-import * as polygonClipping from "polygon-clipping";
+import * as polygonClippingNs from "polygon-clipping";
 import type {
   BooleanGeometry,
   EntityID,
   Region,
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
+
+type PolygonClippingModule = typeof polygonClippingNs;
+const polygonClipping: PolygonClippingModule =
+  "default" in polygonClippingNs && polygonClippingNs.default
+    ? (polygonClippingNs.default as PolygonClippingModule)
+    : polygonClippingNs;
 import {
   closeRing,
   computeMultiPolygonBounds,

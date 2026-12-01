@@ -234,8 +234,16 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     expect(pointInMultiPolygon(onlyA.centroid, setA.polygons)).toBe(true);
     expect(pointInMultiPolygon(onlyA.centroid, setB.polygons)).toBe(false);
 
-    // 4. Guardrail #4: Anchored label on `derived` intersection Region is centered at Pass-3 centroid
+    // 4. Guardrail #4: Anchored label on `derived` intersection Region sits inside intersection bounds & at Pass-3 centroid
     const interGlyph = solved.glyphs.glyph_inter_label!;
+    expect(interGlyph.bounds.x).toBeGreaterThanOrEqual(inter.bounds.x);
+    expect(interGlyph.bounds.y).toBeGreaterThanOrEqual(inter.bounds.y);
+    expect(interGlyph.bounds.x + interGlyph.bounds.width).toBeLessThanOrEqual(
+      inter.bounds.x + inter.bounds.width
+    );
+    expect(interGlyph.bounds.y + interGlyph.bounds.height).toBeLessThanOrEqual(
+      inter.bounds.y + inter.bounds.height
+    );
     const glyphCenter = {
       x: interGlyph.bounds.x + interGlyph.bounds.width / 2,
       y: interGlyph.bounds.y + interGlyph.bounds.height / 2,
@@ -716,16 +724,17 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
       ],
     });
 
-    const baselineJson = JSON.stringify(
-      solveSceneGraph(complexFlow, createResolver())
-    );
+    const run1 = solveSceneGraph(complexFlow, createResolver());
+    const run2 = solveSceneGraph(complexFlow, createResolver());
+    expect(run1).toEqual(run2);
 
-    // 1. 10 repeated solves produce byte-identical JSON
+    const baselineJson = JSON.stringify(run1);
+
+    // 1. 10 repeated solves produce deep-equal objects & byte-identical JSON
     for (let run = 0; run < 10; run++) {
-      const nextJson = JSON.stringify(
-        solveSceneGraph(complexFlow, createResolver())
-      );
-      expect(nextJson).toBe(baselineJson);
+      const nextRun = solveSceneGraph(complexFlow, createResolver());
+      expect(nextRun).toEqual(run1);
+      expect(JSON.stringify(nextRun)).toBe(baselineJson);
     }
 
     // 2. Reversing dictionary insertion order of entities still produces byte-identical output
