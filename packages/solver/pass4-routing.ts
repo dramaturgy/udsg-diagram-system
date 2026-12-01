@@ -602,12 +602,44 @@ function findCoordIndex(coords: readonly number[], target: number): number {
   return bestIdx;
 }
 
+function portExitDir(port: CardinalPort): number {
+  switch (port) {
+    case "right":
+      return 1;
+    case "left":
+      return 2;
+    case "bottom":
+      return 3;
+    case "top":
+      return 4;
+    case "center":
+      return 0;
+  }
+}
+
+function portApproachDir(port: CardinalPort): number {
+  switch (port) {
+    case "left":
+      return 1;
+    case "right":
+      return 2;
+    case "top":
+      return 3;
+    case "bottom":
+      return 4;
+    case "center":
+      return 0;
+  }
+}
+
 /**
  * Deterministic H/V channel A* search between `startStub` and `endStub`.
  */
 function runOrthogonalChannelAStar(
   startStub: Point2D,
   endStub: Point2D,
+  startPort: CardinalPort,
+  endPort: CardinalPort,
   inflatedObstacles: readonly BoundingBox[],
   rawObstacles: readonly BoundingBox[],
   allowSoftInflation: boolean
@@ -746,13 +778,15 @@ function runOrthogonalChannelAStar(
   const heuristic = (xi: number, yi: number): number =>
     Math.abs(xs[xi]! - xs[endXi]!) + Math.abs(ys[yi]! - ys[endYi]!);
 
-  const initialState = stateId(startXi, startYi, 0);
+  const startDir = portExitDir(startPort);
+  const endApproachDir = portApproachDir(endPort);
+  const initialState = stateId(startXi, startYi, startDir);
   gScore[initialState] = 0;
   heapPush({
     state: initialState,
     xi: startXi,
     yi: startYi,
-    dir: 0,
+    dir: startDir,
     f: heuristic(startXi, startYi),
     g: 0,
   });
@@ -798,7 +832,14 @@ function runOrthogonalChannelAStar(
 
       const dist = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y);
       const bendPenalty = cur.dir !== 0 && cur.dir !== step.dir ? 24 : 0;
-      const tentativeG = cur.g + dist + bendPenalty;
+      const goalExitPenalty =
+        nxi === endXi &&
+        nyi === endYi &&
+        endApproachDir !== 0 &&
+        step.dir !== endApproachDir
+          ? 24
+          : 0;
+      const tentativeG = cur.g + dist + bendPenalty + goalExitPenalty;
 
       if (tentativeG + 1e-6 < gScore[nextState]!) {
         gScore[nextState] = tentativeG;
@@ -959,6 +1000,8 @@ function routeOrthogonalPath(
     runOrthogonalChannelAStar(
       startStub,
       endStub,
+      startPort,
+      endPort,
       inflatedObstacles,
       obstacles,
       false
@@ -966,6 +1009,8 @@ function routeOrthogonalPath(
     runOrthogonalChannelAStar(
       startStub,
       endStub,
+      startPort,
+      endPort,
       inflatedObstacles,
       obstacles,
       true

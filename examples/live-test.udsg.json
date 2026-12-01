@@ -1,0 +1,537 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-dark",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "direction": "LR",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        },
+        "tracks": [
+          {
+            "id": "track_row_primary",
+            "index": 0,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "track_row_auth",
+            "index": 1,
+            "axis": "y",
+            "size": "auto"
+          }
+        ]
+      }
+    },
+    "regions": {
+      "reg_client": {
+        "id": "reg_client",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "client"
+        }
+      },
+      "reg_gateway": {
+        "id": "reg_gateway",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "hexagon"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "gateway"
+        }
+      },
+      "reg_auth": {
+        "id": "reg_auth",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "auth"
+        }
+      },
+      "reg_redis": {
+        "id": "reg_redis",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "cylinder"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "redis"
+        },
+        "tokenOverrides": {
+          "fill": "{primitives.color.rose.50}",
+          "stroke": "{primitives.color.rose.500}",
+          "strokeWidth": "{primitives.border.width.medium}"
+        }
+      },
+      "reg_group_backend": {
+        "id": "reg_group_backend",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "role": "group",
+          "groupId": "backend"
+        }
+      }
+    },
+    "paths": {
+      "path_client_to_gateway": {
+        "id": "path_client_to_gateway",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_client"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_gateway"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "client",
+          "to": "gateway"
+        }
+      },
+      "path_gateway_to_auth": {
+        "id": "path_gateway_to_auth",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_gateway"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_auth"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "gateway",
+          "to": "auth"
+        }
+      },
+      "path_gateway_to_redis": {
+        "id": "path_gateway_to_redis",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.async",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_gateway"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_redis"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "gateway",
+          "to": "redis"
+        }
+      },
+      "path_auth_to_redis": {
+        "id": "path_auth_to_redis",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.async",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_auth"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_redis"
+          ],
+          "port": "bottom"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "auth",
+          "to": "redis"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_icon_client": {
+        "id": "glyph_icon_client",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "monitor",
+          "aspectRatio": 1
+        }
+      },
+      "glyph_client": {
+        "id": "glyph_client",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Client",
+          "align": "center"
+        }
+      },
+      "glyph_icon_gateway": {
+        "id": "glyph_icon_gateway",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "globe",
+          "aspectRatio": 1
+        }
+      },
+      "glyph_gateway": {
+        "id": "glyph_gateway",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "API Gateway",
+          "align": "center"
+        }
+      },
+      "glyph_icon_auth": {
+        "id": "glyph_icon_auth",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "shield",
+          "aspectRatio": 1
+        }
+      },
+      "glyph_auth": {
+        "id": "glyph_auth",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Auth Service",
+          "align": "center"
+        }
+      },
+      "glyph_icon_redis": {
+        "id": "glyph_icon_redis",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "zap",
+          "aspectRatio": 1
+        },
+        "tokenOverrides": {
+          "stroke": "{primitives.color.rose.500}"
+        }
+      },
+      "glyph_redis": {
+        "id": "glyph_redis",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Redis Cache",
+          "align": "center"
+        },
+        "tokenOverrides": {
+          "textColor": "{primitives.color.rose.700}"
+        }
+      },
+      "glyph_group_backend": {
+        "id": "glyph_group_backend",
+        "kind": "glyph",
+        "zIndex": 3,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Backend Microservices",
+          "align": "left"
+        }
+      },
+      "glyph_edge_client_to_gateway": {
+        "id": "glyph_edge_client_to_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "HTTPS Request",
+          "align": "center"
+        }
+      },
+      "glyph_edge_gateway_to_auth": {
+        "id": "glyph_edge_gateway_to_auth",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Verify JWT",
+          "align": "center"
+        }
+      },
+      "glyph_edge_gateway_to_redis": {
+        "id": "glyph_edge_gateway_to_redis",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Cache Lookup",
+          "align": "center"
+        }
+      },
+      "glyph_edge_auth_to_redis": {
+        "id": "glyph_edge_auth_to_redis",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Session Token",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_client",
+        "type": "contain",
+        "parentRegionId": "reg_client",
+        "childIds": [
+          "glyph_icon_client",
+          "glyph_client"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_gateway",
+        "type": "contain",
+        "parentRegionId": "reg_gateway",
+        "childIds": [
+          "glyph_icon_gateway",
+          "glyph_gateway"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_auth",
+        "type": "contain",
+        "parentRegionId": "reg_auth",
+        "childIds": [
+          "glyph_icon_auth",
+          "glyph_auth"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_redis",
+        "type": "contain",
+        "parentRegionId": "reg_redis",
+        "childIds": [
+          "glyph_icon_redis",
+          "glyph_redis"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_group_backend",
+        "type": "contain",
+        "parentRegionId": "reg_group_backend",
+        "childIds": [
+          "glyph_group_backend",
+          "reg_gateway",
+          "reg_auth",
+          "reg_redis"
+        ],
+        "layout": "free",
+        "align": "start",
+        "paddingToken": "space.lg",
+        "gapToken": "space.md"
+      },
+      {
+        "id": "cst_anchor_edge_client_to_gateway",
+        "type": "anchor",
+        "entityId": "glyph_edge_client_to_gateway",
+        "targetId": "path_client_to_gateway",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_gateway_to_auth",
+        "type": "anchor",
+        "entityId": "glyph_edge_gateway_to_auth",
+        "targetId": "path_gateway_to_auth",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_gateway_to_redis",
+        "type": "anchor",
+        "entityId": "glyph_edge_gateway_to_redis",
+        "targetId": "path_gateway_to_redis",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_auth_to_redis",
+        "type": "anchor",
+        "entityId": "glyph_edge_auth_to_redis",
+        "targetId": "path_auth_to_redis",
+        "position": 0.5
+      },
+      {
+        "id": "cst_track_client",
+        "type": "track",
+        "entityId": "reg_client",
+        "fieldId": "field_root",
+        "trackId": "track_row_primary",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_gateway",
+        "type": "track",
+        "entityId": "reg_gateway",
+        "fieldId": "field_root",
+        "trackId": "track_row_primary",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_redis",
+        "type": "track",
+        "entityId": "reg_redis",
+        "fieldId": "field_root",
+        "trackId": "track_row_primary",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_auth",
+        "type": "track",
+        "entityId": "reg_auth",
+        "fieldId": "field_root",
+        "trackId": "track_row_auth",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_dist_flow_x",
+        "type": "distribute",
+        "entityIds": [
+          "reg_client",
+          "reg_gateway",
+          "reg_auth",
+          "reg_redis"
+        ],
+        "axis": "x",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      }
+    ]
+  }
+}

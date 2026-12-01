@@ -135,6 +135,8 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-6 — MCP Server & OpenCode Integration | status: DONE
 
+**Commit:** `4b60734`
+
 ### Delivered (`packages/mcp-server` — `@udsg/mcp-server`, `opencode.json`, and `.claude-plugin/plugin.json`)
 
 #### 1. Dependencies & Workspace Setup
