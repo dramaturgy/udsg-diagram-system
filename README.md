@@ -84,7 +84,22 @@ claude plugin add /path/to/udsg-diagram-system
 
 ### 2. OpenCode / Cursor / Antigravity (MCP + `SKILL.md`)
 
-Add the UDSG MCP server to your harness configuration (`opencode.json` or MCP settings):
+For **OpenCode** (`opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "udsg": {
+      "type": "local",
+      "command": ["node", "./packages/mcp-server/dist/index.js"],
+      "enabled": true
+    }
+  }
+}
+```
+
+For **Cursor / Antigravity** (`mcp.json` / MCP settings):
 
 ```json
 {
@@ -95,7 +110,6 @@ Add the UDSG MCP server to your harness configuration (`opencode.json` or MCP se
     }
   }
 }
-
 ```
 
 Point your agent's skill directory to `skills/universal-diagram/` (or copy it into `.agents/skills/`).

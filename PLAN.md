@@ -72,3 +72,101 @@ This document tracks completed engineering milestones and the active implementat
 
 #### 7. Deterministic Vitest Suite (`packages/solver/__tests__/`)
 - Added `macro-layouts.test.ts` and `geometry-routing-determinism.test.ts` verifying zero overlapping peer node bounding boxes across topological flowcharts, swimlanes, and UML sequence diagrams (`examples/auth-sequence.udsg.json` + OAuth2 macro), `BooleanGeometry` clipping + centered intersection labels, `polar` layout, `permeable` vs. `strict` obstacle routing, fallback `targetIds`, deep-frozen input immutability, and byte-identical repeated runs.
+
+---
+
+## Milestone-4 — Theme Catalog & Deterministic SVG/PNG Renderer | status: PLANNED
+
+### Scope: `packages/tokens` (`@udsg/tokens`), `packages/renderer` (`@udsg/renderer`), and `examples/`
+
+#### 1. Workspace, Themes & Bundled Font Wiring
+- **Built-In Theme Catalog (`packages/tokens/themes/`):**
+  - Add `blueprint-dark.json`, `monochrome-print.json`, and `sketch-whiteboard.json` alongside `blueprint-light.json` (using `Inter` / `Geist` + `JetBrains Mono` / `Geist Mono`, all validated against `token.schema.json`).
+  - Export `loadThemeDictionary(themeId)` and `listAvailableThemes()` from `@udsg/tokens`.
+- **Renderer Package & Dependencies (`packages/renderer/` — `@udsg/renderer`):**
+  - Install `@resvg/resvg-js` (`^2.6.2`, Rust-backed synchronous SVG-to-PNG rasterizer with configurable HiDPI scaling and zero headless browser overhead), preserving both `@resvg/resvg-js-darwin-arm64` and `@resvg/resvg-js-linux-arm64-gnu` native optional bindings in `node_modules`.
+  - Register `@udsg/renderer` in `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, and `package-lock.json`.
+  - Normalize `"type": "module"` and explicit `.js` relative import specifiers across `@udsg/*` packages so `tsc -b` outputs in `dist/` execute directly under native `node`.
+- **Bundled Repository Fonts (`packages/renderer/fonts/`):**
+  - Load curated static weight `.ttf` files (`Regular` 400, `Medium` 500, `SemiBold` 600, `Bold` 700 + `Italic`) from the checked-in OFL font families (`Inter`, `Geist`, `JetBrains_Mono`, `Geist_Mono`), resolving `fonts/` across both Vitest (`./fonts`) and compiled `dist/` (`../fonts`) with `loadSystemFonts: false` for pixel-identical cross-OS PNGs.
+  - **Guardrail (OpenType Family Naming):** Google Fonts' static `Inter_18pt-*.ttf` files declare internal OpenType family `"Inter 18pt"`; normalize `"Inter"` in SVG `font-family` stacks to include `"Inter 18pt"` (`sansSerifFamily: "Inter 18pt"`, `monospaceFamily: "JetBrains Mono"`).
+  - **Guardrail (Pass-1 Metric Alignment with Bundled Fonts):** Visually inspect `examples/auth-sequence.png` once rendered via `@resvg/resvg-js` using the real `Inter` and `JetBrains Mono` OpenType glyph metrics; if any bold header or monospace edge label renders wider than `pass1-measure.ts` estimated, calibrate the character-advance factors in `packages/solver/pass1-measure.ts` so node/pill bounding boxes preserve comfortable breathing room.
+
+#### 2. Deterministic SVG & PNG Renderer (`packages/renderer/`)
+- **`svg-renderer.ts` (`renderSvg(solved: SolvedSceneGraph, options?: SvgRenderOptions): string`):**
+  - Emits self-contained `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 W H" width="W" height="H">` with XML-escaped attributes/text and `1e-2`-rounded coordinates.
+  - **`<defs>` Registry:** Directional `<marker>` definitions (`arrow_filled`, `arrow_open`, `diamond`, `circle`, `bar`) scaled to `style.markerSize` and stroke color, plus `<clipPath id="clip_<regionId>">` masks for `Region`s with `clipChildren: true`.
+  - **Deterministic `zIndex` Paint Order:** Renders canvas background (`rootField.style.fill`), then flattens renderable `Region`s, `Path`s, and `Glyph`s sorted by `(zIndex ASC, primitiveOrder ASC, id ASC)`.
+  - **Primitives:** Rounded `rectangle`s (`rx`/`ry`), `ellipse`s, 3D `cylinder` caps, `MultiPolygon` rings (`fill-rule="evenodd"` for `BooleanGeometry` & `boundary_driven` shapes), `SolvedPath.svgPathData` trajectories with markers/dash arrays, `Path`-anchored edge-label pills, pre-wrapped `<tspan>` text lines, built-in vector icons, and `<image>` glyphs.
+- **`png-renderer.ts` (`renderPng(svgOrSolved: string | SolvedSceneGraph, options?: PngRenderOptions): Uint8Array`):**
+  - Rasterizes SVG strings or `SolvedSceneGraph`s via `@resvg/resvg-js` defaulting to `scale: 2` (2x HiDPI) using the bundled static `.ttf` weights.
+
+#### 3. Testable Deliverables for Milestone 4
+- **Golden Visual Artifacts:** Generate and check in `examples/auth-sequence.svg` and `examples/auth-sequence.png` directly from `examples/auth-sequence.macro.json` so they can be visually inspected immediately.
+- **Unit & Golden Test Suites:**
+  - `packages/tokens/__tests__/themes.test.ts`: Validates all 4 theme JSON files against `token.schema.json` and `loadThemeDictionary(...)`.
+  - `packages/renderer/__tests__/renderer.test.ts`: Verifies byte-identical SVG determinism, `zIndex` stacking, `clipChildren` `<clipPath>`, `BooleanGeometry` `evenodd` rings, arrowheads, `<tspan>` wrapping, icons, and valid 2x HiDPI PNG buffers with rendered text pixels.
+  - `examples/__tests__/golden.test.ts`: Powers `npm run test:golden` by asserting `examples/auth-sequence.macro.json` compiles, solves, and renders byte-identically to `examples/auth-sequence.svg`.
+- **Verification Gate:** `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:golden` all pass.
+
+---
+
+## Milestone-5 — Standalone `udsg` CLI | status: PLANNED
+
+### Scope: `packages/cli` (`@udsg/cli`) and `skills/universal-diagram/scripts/`
+
+#### 1. CLI Package & Commands (`packages/cli/udsg.ts`)
+- Create `packages/cli/package.json` (`"bin": { "udsg": "./dist/udsg.js" }`, `"postbuild": "chmod +x dist/udsg.js"`, depending on `@udsg/schema`, `@udsg/tokens`, `@udsg/compiler`, `@udsg/solver`, and `@udsg/renderer`) and wire `@udsg/cli` into TypeScript project references, root build `chmod +x`, and Vitest aliases.
+- **Guardrail (CLI Shebang & Executable Bit):** Ensure `packages/cli/udsg.ts` starts with `#!/usr/bin/env node` on line 1 and `dist/udsg.js` has `+x` executable permissions after `npm run build` so `npx udsg` and `npm link` work reliably across macOS and Linux shells.
+- Implement `udsg` subcommands supporting `--format svg,png` (defaulting to both `svg,png`), `--theme <themeId>`, and `--scale <number>`:
+  1. **`udsg compile <input.json> [--out <name.udsg.json>] [--theme <themeId>] [--format svg,png] [--no-render]`:**
+     - Validates & compiles Macro JSON (or raw UDSG JSON), writes `<name>.udsg.json`, and by default solves & renders `<name>.svg` and `<name>.png` alongside it so sidecar state and rendered assets never drift.
+  2. **`udsg patch <target.udsg.json> <patch.json> [--out <out.udsg.json>] [--render] [--theme <themeId>] [--format svg,png]`:**
+     - Applies RFC 6902 JSON Patch operations via `applySceneGraphPatch`, updates `<name>.udsg.json`, and re-renders `<name>.svg` and `<name>.png` (rendering `svg,png` by default unless `--no-render` is passed; `--render` accepted explicitly for `AGENTS.md` / `README.md` CLI compatibility).
+  3. **`udsg render <input.udsg.json> [--out <prefix>] [--theme <themeId>] [--format svg,png]`:**
+     - Solves `<name>.udsg.json` with its `themeId` or `--theme` override and writes `<name>.svg` and/or `<name>.png`.
+  4. **`udsg validate <input.json>`:**
+     - Validates Macro or `.udsg.json` inputs (`Ajv2020` + referential integrity), exiting `0` on valid inputs and `1` with actionable error diagnostics on invalid inputs.
+- Add `skills/universal-diagram/scripts/validate-and-render.sh` wrapping `udsg` as referenced by `skills/universal-diagram/SKILL.md`.
+
+#### 2. Testable Deliverables for Milestone 5
+- **Direct Shell Execution:** `node packages/cli/dist/udsg.js` (and `npx udsg`) runs natively in Node.js without any TypeScript/Vite loader wrapper.
+- **End-to-End CLI Test Suite (`packages/cli/__tests__/cli.test.ts`):**
+  - Spawns/invokes `udsg compile`, `udsg validate`, `udsg patch`, and `udsg render --theme blueprint-dark` against temp workspaces, verifying `.udsg.json` + `.svg` + `.png` creation, lossless patch updates, theme switching, and non-zero exit codes on invalid schemas.
+- **Verification Gate:** `npm run build`, `npm run typecheck`, `npm test`, and live CLI smoke execution against `examples/auth-sequence.macro.json`.
+
+---
+
+## Milestone-6 — MCP Server & OpenCode Integration | status: PLANNED
+
+### Scope: `packages/mcp-server` (`@udsg/mcp-server`) and `opencode.json`
+
+#### 1. Stdio MCP Server (`packages/mcp-server/index.ts`)
+- Install `@modelcontextprotocol/sdk` (`^1.32.2`) and `zod` in `@udsg/mcp-server` and wire into workspace TypeScript references and Vitest aliases.
+- **Guardrail (Pure `stdio` JSON-RPC Hygiene Across Dependencies):** Confirm `DesignTokenResolver` diagnostics stay strictly on `stderr` (`console.warn`) and verify in child-process stdio tests that neither `@udsg/*` nor any third-party dependency (`@dagrejs/dagre`, `@resvg/resvg-js`, `ajv`) ever writes non-JSON-RPC output to `stdout`.
+- Implement 4 MCP tools over `McpServer` + `StdioServerTransport`:
+  1. **`create_diagram`:** Accepts `{ input, outputPath, themeId?, formats?, scale? }`, compiles & writes `<name>.udsg.json`, `<name>.svg`, and `<name>.png`, and returns **both** structured artifact paths/metadata **and** a base64 `{ type: "image", data, mimeType: "image/png" }` MCP image content block for immediate visual inspection.
+  2. **`patch_diagram`:** Accepts `{ udsgPath, patch, formats?, scale? }`, applies RFC 6902 patches to `<name>.udsg.json`, re-renders `<name>.svg` and `<name>.png`, and returns updated artifact metadata + a fresh base64 `image/png` content block.
+  3. **`switch_theme`:** Accepts `{ udsgPath, themeId, persistTheme?: boolean, formats?, scale? }`, re-renders `<name>.udsg.json` under `themeId`, and returns updated artifact paths + a fresh base64 `image/png` content block.
+  4. **`inspect_tokens`:** Accepts `{ themeId? }`, returning available theme IDs, `semanticRole` definitions, and resolved primitive tokens.
+
+#### 2. OpenCode Integration (`opencode.json`)
+- **Guardrail (`opencode.json` Direct `mcp.udsg` Schema Key):** Place `"udsg"` directly under `"mcp"` (without a nested `"servers"` wrapper, which breaks OpenCode V1 host configs while direct `"mcp": { "udsg": ... }` satisfies `#/$defs/McpLocalConfig` in `https://opencode.ai/config.json` across OpenCode versions), and validate `opencode.json` against the `$schema` before finishing:
+  ```json
+  {
+    "$schema": "https://opencode.ai/config.json",
+    "mcp": {
+      "udsg": {
+        "type": "local",
+        "command": ["node", "./packages/mcp-server/dist/index.js"],
+        "enabled": true
+      }
+    }
+  }
+  ```
+
+#### 3. Testable Deliverables for Milestone 6
+- **End-to-End MCP Roundtrip Suite (`packages/mcp-server/__tests__/mcp-server.test.ts`):**
+  - Connects an `@modelcontextprotocol/sdk` `Client` to the UDSG MCP server (both in-memory transport and spawned `StdioClientTransport` child process running `node packages/mcp-server/dist/index.js`), exercising `inspect_tokens` $\rightarrow$ `create_diagram` $\rightarrow$ `patch_diagram` $\rightarrow$ `switch_theme` and asserting every returned `image/png` base64 block decodes to a valid PNG matching the written file on disk.
+- **Live Harness Readiness:** `opencode.json` validated and ready for immediate interactive agent diagram generation & visual self-verification.
+- **Verification Gate:** `npm run build`, `npm run typecheck`, `npm test`, and `npm run test:golden` all pass.

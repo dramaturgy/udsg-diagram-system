@@ -18,6 +18,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `packages/tokens/` — `token-resolver.ts` & theme dictionaries (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
 - `packages/compiler/` — High-level AI Macros (`flowchart`, `sequence`, `statechart`, `venn`, `sankey`, `radar`) and the RFC 6902 JSON Patch engine.
 - `packages/solver/` — The 4-pass deterministic layout engine (Measure $\rightarrow$ Field Solve $\rightarrow$ Boolean Geometry $\rightarrow$ Obstacle-Aware Routing).
+- `packages/renderer/` — Deterministic SVG & `@resvg/resvg-js` PNG renderers plus bundled OFL static fonts (`packages/renderer/fonts/`).
 - `packages/mcp-server/` — MCP tool definitions (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/cli/` — Shell CLI (`udsg compile`, `udsg patch`, `udsg render`, `udsg validate`).
 - `skills/universal-diagram/` — Detailed reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`).
