@@ -92,7 +92,7 @@ To eliminate circular layout dependencies (e.g., parent containers sizing around
    - Measure leaf `Glyphs` (text line-wrapping using resolved font tokens, icon aspect ratios).
    - Propagate `contain` constraints from innermost leaf `Regions` upward to compute minimum bounding boxes for all composite containers.
 2. **Pass 2 — Top-Down Field & Constraint Solve (`pass2-fields.ts`):**
-   - Resolve `track`, `distribute`, `offset`, and `interval` constraints within each `Field` (Cartesian, Polar, Track, or Topological DAG via ELK/Dagre).
+   - Resolve `track`, `distribute`, `offset`, and `interval` constraints within each `Field` (Cartesian, Polar, Track, or Topological DAG via `@dagrejs/dagre`).
 3. **Pass 3 — Boolean Geometry Evaluation (`pass3-booleans.ts`):**
    - Now that base `Region` coordinates are finalized, execute polygon clipping (`union`, `intersect`, `subtract`) to materialize `derived` `Regions`.
 4. **Pass 4 — Boundary-Aware Routing & Label Collision (`pass4-routing.ts`):**

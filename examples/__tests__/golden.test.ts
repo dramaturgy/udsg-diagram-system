@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { assertValidSceneGraph, type UniversalDiagramSceneGraph } from "@udsg/schema";
 import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
-import { compileDiagramInput, type MacroInput } from "@udsg/compiler";
+import {
+  assertReferentialIntegrity,
+  compileDiagramInput,
+  type MacroInput,
+} from "@udsg/compiler";
 import { solveSceneGraph } from "@udsg/solver";
 import { renderPng, renderSvg } from "@udsg/renderer";
 
@@ -29,6 +34,31 @@ describe("Golden Visual Fixtures (examples/)", () => {
       loadThemeDictionary(compiled.themeId)
     );
     const solved = solveSceneGraph(compiled, resolver);
+
+    const actualSvg = renderSvg(solved);
+    expect(actualSvg).toBe(expectedSvg);
+
+    const actualPng = renderPng(solved);
+    expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
+  });
+
+  it("validates, solves, and renders examples/live-test.udsg.json byte-identically to golden SVG and PNG artifacts", () => {
+    const udsgGraph = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "live-test.udsg.json"), "utf8")
+    ) as UniversalDiagramSceneGraph;
+    const expectedSvg = readFileSync(
+      resolve(EXAMPLES_DIR, "live-test.svg"),
+      "utf8"
+    );
+    const expectedPng = readFileSync(resolve(EXAMPLES_DIR, "live-test.png"));
+
+    assertValidSceneGraph(udsgGraph);
+    assertReferentialIntegrity(udsgGraph);
+
+    const resolver = new DesignTokenResolver(
+      loadThemeDictionary(udsgGraph.themeId)
+    );
+    const solved = solveSceneGraph(udsgGraph, resolver);
 
     const actualSvg = renderSvg(solved);
     expect(actualSvg).toBe(expectedSvg);

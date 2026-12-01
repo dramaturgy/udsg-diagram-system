@@ -79,7 +79,7 @@ Example `tokenOverrides` on an entity:
 
 ## 4. Built-In Vector Icon Registry (`icon` / `iconKey`)
 
-`@udsg/renderer` ships 28 stroke-based vector icons plus common domain aliases:
+`@udsg/renderer` ships 30 stroke-based vector icons plus common domain aliases:
 
 - **Canonical `iconKey`s:**
   `activity`, `alert`, `bell`, `box`, `check`, `clock`, `cloud`, `code`, `cpu`, `database`, `file`, `folder`, `globe`, `hard-drive`, `info`, `key`, `layers`, `lock`, `mail`, `monitor`, `search`, `server`, `settings`, `shield`, `smartphone`, `terminal`, `user`, `users`, `wifi`, `zap`

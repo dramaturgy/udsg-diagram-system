@@ -919,4 +919,126 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
       1
     );
   });
+
+  it("routes unobstructed perpendicular port pairs (right -> bottom and bottom -> left) as single-bend L-corners", () => {
+    const perpendicularScene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-dark",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "track",
+            tracks: [
+              { id: "row_top", index: 0, axis: "y", size: "auto" },
+              { id: "row_bottom", index: 1, axis: "y", size: "auto" },
+            ],
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_gateway: {
+            id: "reg_gateway",
+            kind: "region",
+            zIndex: 10,
+            semanticRole: "entity.accent",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 120, height: 50 },
+            clipChildren: false,
+          },
+          reg_auth: {
+            id: "reg_auth",
+            kind: "region",
+            zIndex: 10,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 120, height: 50 },
+            clipChildren: false,
+          },
+          reg_redis: {
+            id: "reg_redis",
+            kind: "region",
+            zIndex: 10,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "cylinder", width: 120, height: 60 },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          path_down_right: {
+            id: "path_down_right",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_gateway"], port: "bottom" },
+            end: { targetIds: ["reg_auth"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_right_up: {
+            id: "path_right_up",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.async",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_auth"], port: "right" },
+            end: { targetIds: ["reg_redis"], port: "bottom" },
+            startMarker: "none",
+            endMarker: "arrow_open",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_t1",
+            type: "track",
+            entityId: "reg_gateway",
+            fieldId: "field_root",
+            trackId: "row_top",
+          },
+          {
+            id: "cst_t2",
+            type: "track",
+            entityId: "reg_auth",
+            fieldId: "field_root",
+            trackId: "row_bottom",
+          },
+          {
+            id: "cst_t3",
+            type: "track",
+            entityId: "reg_redis",
+            fieldId: "field_root",
+            trackId: "row_top",
+          },
+          {
+            id: "cst_dx",
+            type: "distribute",
+            entityIds: ["reg_gateway", "reg_auth", "reg_redis"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.xxl",
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(perpendicularScene);
+    const solved = solveSceneGraph(perpendicularScene, createResolver());
+
+    // Both perpendicular connectors should simplify to 3 points (1 single 90° L-corner bend)
+    expect(solved.paths.path_down_right!.points).toHaveLength(3);
+    expect(solved.paths.path_right_up!.points).toHaveLength(3);
+  });
 });
