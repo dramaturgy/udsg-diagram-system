@@ -26,7 +26,9 @@
       "@udsg/solver": ["./packages/solver/index.ts"],
       "@udsg/solver/*": ["./packages/solver/*"],
       "@udsg/renderer": ["./packages/renderer/index.ts"],
-      "@udsg/renderer/*": ["./packages/renderer/*"]
+      "@udsg/renderer/*": ["./packages/renderer/*"],
+      "@udsg/cli": ["./packages/cli/index.ts"],
+      "@udsg/cli/*": ["./packages/cli/*"]
     }
   }
 }

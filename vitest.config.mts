@@ -9,6 +9,7 @@ export default defineConfig({
       "@udsg/compiler": resolve(import.meta.dirname, "packages/compiler/index.ts"),
       "@udsg/solver": resolve(import.meta.dirname, "packages/solver/index.ts"),
       "@udsg/renderer": resolve(import.meta.dirname, "packages/renderer/index.ts"),
+      "@udsg/cli": resolve(import.meta.dirname, "packages/cli/index.ts"),
     },
   },
   test: {

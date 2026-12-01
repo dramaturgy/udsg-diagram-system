@@ -108,29 +108,26 @@ This document tracks completed engineering milestones and the active implementat
 
 ---
 
-## Milestone-5 — Standalone `udsg` CLI | status: PLANNED
+## Milestone-5 — Standalone `udsg` CLI | status: DONE
 
-### Scope: `packages/cli` (`@udsg/cli`) and `skills/universal-diagram/scripts/`
+### Delivered (`packages/cli` — `@udsg/cli` and `skills/universal-diagram/scripts/`)
 
-#### 1. CLI Package & Commands (`packages/cli/udsg.ts`)
-- Create `packages/cli/package.json` (`"bin": { "udsg": "./dist/udsg.js" }`, `"postbuild": "chmod +x dist/udsg.js"`, depending on `@udsg/schema`, `@udsg/tokens`, `@udsg/compiler`, `@udsg/solver`, and `@udsg/renderer`) and wire `@udsg/cli` into TypeScript project references, root build `chmod +x`, and Vitest aliases.
-- **Guardrail (CLI Shebang & Executable Bit):** Ensure `packages/cli/udsg.ts` starts with `#!/usr/bin/env node` on line 1 and `dist/udsg.js` has `+x` executable permissions after `npm run build` so `npx udsg` and `npm link` work reliably across macOS and Linux shells.
-- Implement `udsg` subcommands supporting `--format svg,png` (defaulting to both `svg,png`), `--theme <themeId>`, and `--scale <number>`:
-  1. **`udsg compile <input.json> [--out <name.udsg.json>] [--theme <themeId>] [--format svg,png] [--no-render]`:**
-     - Validates & compiles Macro JSON (or raw UDSG JSON), writes `<name>.udsg.json`, and by default solves & renders `<name>.svg` and `<name>.png` alongside it so sidecar state and rendered assets never drift.
-  2. **`udsg patch <target.udsg.json> <patch.json> [--out <out.udsg.json>] [--render] [--theme <themeId>] [--format svg,png]`:**
-     - Applies RFC 6902 JSON Patch operations via `applySceneGraphPatch`, updates `<name>.udsg.json`, and re-renders `<name>.svg` and `<name>.png` (rendering `svg,png` by default unless `--no-render` is passed; `--render` accepted explicitly for `AGENTS.md` / `README.md` CLI compatibility).
-  3. **`udsg render <input.udsg.json> [--out <prefix>] [--theme <themeId>] [--format svg,png]`:**
-     - Solves `<name>.udsg.json` with its `themeId` or `--theme` override and writes `<name>.svg` and/or `<name>.png`.
-  4. **`udsg validate <input.json>`:**
-     - Validates Macro or `.udsg.json` inputs (`Ajv2020` + referential integrity), exiting `0` on valid inputs and `1` with actionable error diagnostics on invalid inputs.
-- Add `skills/universal-diagram/scripts/validate-and-render.sh` wrapping `udsg` as referenced by `skills/universal-diagram/SKILL.md`.
+#### 1. CLI Package & Workspace Wiring (`packages/cli/`)
+- Created `packages/cli/package.json` (`"type": "module"`, `"bin": { "udsg": "./dist/udsg.js" }`, `"postbuild": "chmod +x dist/udsg.js"`, depending on `@udsg/schema`, `@udsg/tokens`, `@udsg/compiler`, `@udsg/solver`, and `@udsg/renderer`), `packages/cli/tsconfig.json`, and `packages/cli/index.ts`.
+- Registered `@udsg/cli` across `tsconfig.base.json`, `tsconfig.json`, `tsconfig.test.json`, `vitest.config.mts`, root `package.json` (`"build": "tsc -b && chmod +x packages/cli/dist/udsg.js"`), `package-lock.json` (preserving cross-platform `darwin-arm64` + `linux-arm64-gnu` native bindings with zero churn), `node_modules/@udsg/cli`, and `node_modules/.bin/udsg`.
+- Preserved `#!/usr/bin/env node` on line 1 of `packages/cli/dist/udsg.js` with `+x` executable permissions and symlink-safe `realpathSync` entrypoint detection so direct `./packages/cli/dist/udsg.js`, `node packages/cli/dist/udsg.js`, `npx udsg`, and `npm link` execute natively under Node.js.
 
-#### 2. Testable Deliverables for Milestone 5
-- **Direct Shell Execution:** `node packages/cli/dist/udsg.js` (and `npx udsg`) runs natively in Node.js without any TypeScript/Vite loader wrapper.
-- **End-to-End CLI Test Suite (`packages/cli/__tests__/cli.test.ts`):**
-  - Spawns/invokes `udsg compile`, `udsg validate`, `udsg patch`, and `udsg render --theme blueprint-dark` against temp workspaces, verifying `.udsg.json` + `.svg` + `.png` creation, lossless patch updates, theme switching, and non-zero exit codes on invalid schemas.
-- **Verification Gate:** `npm run build`, `npm run typecheck`, `npm test`, and live CLI smoke execution against `examples/auth-sequence.macro.json`.
+#### 2. Subcommands & Skill Script (`packages/cli/udsg.ts`, `skills/universal-diagram/scripts/validate-and-render.sh`)
+- Implemented zero-dependency typed argument parsing (`--out`, `--theme`, `--format svg,png`, `--scale`, `--render`, `--no-render`, `--help`, `--version`) and all 4 subcommands:
+  1. **`udsg compile <input.json>`:** Validates & compiles Macro or raw UDSG JSON, writes `<name>.udsg.json`, and by default solves & renders `<name>.svg` and `<name>.png` alongside it (unless `--no-render` is passed).
+  2. **`udsg patch <target.udsg.json> <patch.json>`:** Applies atomic RFC 6902 JSON Patch operations via `applySceneGraphPatch`, updates `<name>.udsg.json`, and re-renders `<name>.svg` and `<name>.png` by default (accepting explicit `--render` or `--no-render`).
+  3. **`udsg render <input.udsg.json>`:** Solves `<name>.udsg.json` under its `themeId` or `--theme <themeId>` override and writes `<name>.svg` and/or `<name>.png` without mutating the `.udsg.json` sidecar.
+  4. **`udsg validate <input.json>`:** Validates Macro or `.udsg.json` inputs (`Ajv2020` + referential integrity), exiting `0` on valid inputs and `1` with actionable `stderr` diagnostics on invalid inputs.
+- Added executable `skills/universal-diagram/scripts/validate-and-render.sh` wrapping `udsg validate` + `udsg compile` as referenced by `skills/universal-diagram/SKILL.md`.
+
+#### 3. End-to-End CLI Test Suite & Verification
+- Added `packages/cli/__tests__/cli.test.ts` verifying shebang & executable permissions, byte-identical golden compilation (`examples/auth-sequence.{udsg.json,svg,png}`), `--no-render` / `--format` / `--scale` / `--theme` flags, lossless RFC 6902 patching and rollback on broken references, non-mutating theme swaps, `validate` exit codes, and `validate-and-render.sh` execution.
+- Verified `npm run build`, `npm run typecheck`, `npm test`, `npm run test:golden`, and live `npx udsg` smoke renders across themes.
 
 ---
 
