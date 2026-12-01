@@ -12,6 +12,8 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ## 2. Repository Map & Where to Look
 
+- `PLAN.md` — Engineering roadmap, completed milestones (`DONE`), and active milestone implementation plan.
+- `docs/architecture-note.md` — Canonical specification for primitives, operators, domain decompositions, and the 4-pass solver.
 - `packages/schema/` — `udsg.types.ts` & `udsg.schema.json` (the 4 atomic primitives & 2 relational operators).
 - `packages/tokens/` — `token-resolver.ts` & theme dictionaries (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
 - `packages/compiler/` — High-level AI Macros (`flowchart`, `sequence`, `statechart`, `venn`, `sankey`, `radar`) and the RFC 6902 JSON Patch engine.
@@ -90,6 +92,7 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 
 ## 5. Development & Contribution Standards (When Modifying Engine Code)
 
+- **Milestone Tracking (`PLAN.md`):** Consult `PLAN.md` before starting engine work and update milestone statuses (`PLANNED` $\rightarrow$ `DONE`) as milestones are completed.
 - **Strict Schema Sync:** Any change to `packages/schema/udsg.types.ts` MUST be mirrored in `packages/schema/udsg.schema.json` and verified with `npm run test:schema`.
 - **Solver Determinism:** The 4-pass solver in `packages/solver/` must remain pure and deterministic—given the same `.udsg.json` and `TokenDictionary`, it must produce byte-identical SVG output across runs.
 - **No Domain Leakage in Core:** Never add diagram-specific hacks (e.g., `if (entity.id.includes("uml"))`) inside `packages/solver/` or `packages/renderer/`. Domain-specific abstractions belong exclusively in `packages/compiler/macros/`.
