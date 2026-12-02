@@ -26,9 +26,9 @@ Determine which operation the user is asking for and follow the corresponding pa
 2. **Assign Semantic Roles:** Map every node, container, connector, and label to a role in `references/semantic-roles.md`.
 3. **Compile, Solve & Render:**
    - **MCP Harness:** Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
-   - **CLI / Shell Harness:** Write the JSON to a temp file and run:
+   - **CLI / Shell Harness:** Write the JSON to a temp file and run `scripts/validate-and-render.sh` from this skill's base directory (e.g., `skills/universal-diagram/scripts/validate-and-render.sh` inside the UDSG repo):
      ```bash
-     bash skills/universal-diagram/scripts/validate-and-render.sh /tmp/diagram.input.json docs/output-name blueprint-light
+     bash <skill-dir>/scripts/validate-and-render.sh /tmp/diagram.input.json docs/output-name blueprint-light
      ```
      *(This validates the schema, compiles macros to `docs/output-name.udsg.json`, runs the 4-pass solver, and outputs `docs/output-name.svg` + `docs/output-name.png`.)*
 

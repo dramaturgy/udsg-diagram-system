@@ -40,9 +40,12 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 LOCAL_CLI_DIST="${REPO_ROOT}/packages/cli/dist/udsg.js"
+BUNDLE_CLI_DIST="${REPO_ROOT}/dist/cli.js"
 
 if [[ -f "${LOCAL_CLI_DIST}" ]]; then
   UDSG_CMD=(node "${LOCAL_CLI_DIST}")
+elif [[ -f "${BUNDLE_CLI_DIST}" ]]; then
+  UDSG_CMD=(node "${BUNDLE_CLI_DIST}")
 elif command -v udsg >/dev/null 2>&1; then
   UDSG_CMD=(udsg)
 else

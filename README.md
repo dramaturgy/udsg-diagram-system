@@ -13,7 +13,7 @@ LLMs are great at understanding system structure and relationships, but notoriou
 - **Truly Universal Bedrock:** Built on **4 mathematical primitives** (`Field`, `Region`, `Path`, `Glyph`) and **2 relational operators** (`BooleanGeometry`, `SpatialConstraints`). The exact same engine renders flowcharts, swimlanes, UML sequence diagrams, hierarchical statecharts, Venn intersections, Sankey ribbons, and radar charts without special-case hacks.
 - **Design System Consistency:** Every node, connector, and zone binds to a `semanticRole` (e.g., `entity.primary`, `connector.async`, `zone.boundary`). Swap themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`) instantly without touching diagram structure.
 - **Lossless Iterative Edits:** Every rendered `.svg` or `.png` writes a companion `.udsg.json` file. When you ask an agent to *"highlight the database in red and add a Redis cache before it"*, the agent applies a 3-line RFC 6902 JSON Patch—preserving all existing layout tracks and IDs.
-- **Works Across Every AI Harness:** Ships simultaneously as an **Agent Skill (`SKILL.md`)**, a **Model Context Protocol (MCP) server**, **`AGENTS.md` instructions**, and a **standalone CLI**.
+- **Works Across Every AI Harness:** Ships simultaneously as **OpenCode & Claude Code plugins**, an **Agent Skill (`SKILL.md`)**, a **Model Context Protocol (MCP) server**, **`AGENTS.md` instructions**, and a **standalone CLI**.
 
 ---
 
@@ -70,19 +70,45 @@ LLMs are great at understanding system structure and relationships, but notoriou
 
 ### Prerequisites
 
-- Node.js `>= 20.0.0`
-- `npm install && npm run build`
+- **Node.js `>= 20.0.0`** (required at runtime for the stdio MCP server and `@resvg/resvg-js` PNG rasterizer)
+- When installing from a local clone: run `npm install && npm run build` once first
 
-### 1. Claude Code (Plugin + Skill + MCP)
+### 1. OpenCode (Plugin + Skill + MCP)
 
-Install directly as a Claude Code plugin to register both the `universal-diagram` skill and the local MCP server:
+`packages/opencode-plugin` (`opencode-plugin-udsg`) is a self-contained OpenCode plugin that bundles the `udsg` stdio MCP server, standalone CLI, OFL static fonts, and the `universal-diagram` skill—requiring zero manual MCP or skill path wiring in target repositories.
+
+#### Option A: Install Globally via OpenCode CLI (Any External Project)
 
 ```bash
-claude plugin add /path/to/udsg-diagram-system
+# Install directly from GitHub:
+opencode plugin add github:dramaturgy/udsg-diagram-system
 
+# Or target the plugin workspace subdirectory on a branch:
+opencode plugin add 'github:dramaturgy/udsg-diagram-system#master::path:packages/opencode-plugin'
+
+# Or from npm (if published):
+opencode plugin add opencode-plugin-udsg
 ```
 
-### 2. OpenCode / Cursor / Antigravity (MCP + `SKILL.md`)
+Once installed, OpenCode automatically registers:
+- **MCP Server (`udsg`):** `create_diagram`, `patch_diagram`, `switch_theme`, and `inspect_tokens`
+- **Agent Skill (`universal-diagram`):** `SKILL.md`, reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`), and `validate-and-render.sh`
+
+#### Option B: Configure Per-Project (`opencode.json` / `opencode.jsonc`)
+
+To scope the plugin to a single repository—or point at a local built checkout (`/path/to/udsg-diagram-system` after running `npm install && npm run build`)—add it to `plugins`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    // Published package or local built plugin directory:
+    "/path/to/udsg-diagram-system/packages/opencode-plugin"
+  ]
+}
+```
+
+#### Option C: Direct Local MCP Config (Inside This Monorepo)
 
 For **OpenCode** (`opencode.json`):
 
@@ -99,6 +125,16 @@ For **OpenCode** (`opencode.json`):
 }
 ```
 
+### 2. Claude Code (Plugin + Skill + MCP)
+
+Install directly as a Claude Code plugin to register both the `universal-diagram` skill and the local MCP server:
+
+```bash
+claude plugin add /path/to/udsg-diagram-system
+```
+
+### 3. Cursor / Antigravity (MCP + `SKILL.md`)
+
 For **Cursor / Antigravity** (`mcp.json` / MCP settings):
 
 ```json
@@ -114,13 +150,12 @@ For **Cursor / Antigravity** (`mcp.json` / MCP settings):
 
 Point your agent's skill directory to `skills/universal-diagram/` (or copy it into `.agents/skills/`).
 
-### 3. OpenAI Codex / Headless Shell Agents
+### 4. OpenAI Codex / Headless Shell Agents
 
 Codex automatically reads `AGENTS.md` at the repository root and uses the `udsg` CLI:
 
 ```bash
 npm link --workspace=packages/cli
-
 ```
 
 ---
@@ -130,10 +165,10 @@ npm link --workspace=packages/cli
 You can compile, patch, and render diagrams directly from your terminal or CI pipelines:
 
 ```bash
-# 1. Compile a high-level macro into a standardized Scene Graph
+# 1. Compile a high-level macro into a standardized Scene Graph (and render SVG + PNG by default)
 udsg compile examples/auth-sequence.macro.json --out docs/auth.udsg.json
 
-# 2. Render to SVG and PNG using a design token theme
+# 2. Re-render an existing Scene Graph to SVG and PNG using a design token theme
 udsg render docs/auth.udsg.json --theme blueprint-light --format svg,png
 
 # 3. Apply a surgical JSON Patch revision and re-render
@@ -142,6 +177,8 @@ udsg patch docs/auth.udsg.json edits.patch.json --render --format svg,png
 # 4. Switch themes without modifying diagram structure
 udsg render docs/auth.udsg.json --theme blueprint-dark --format svg
 
+# 5. Validate a Macro or .udsg.json file against Draft 2020-12 schema & referential integrity
+udsg validate docs/auth.udsg.json
 ```
 
 ---
@@ -154,8 +191,8 @@ Themes live in `packages/tokens/themes/` and map `semanticRole` keys (`entity.pr
 | ------------------- | ----------------------------------------------------------------------- | ------------------------------------------------ |
 | `blueprint-light`   | Crisp neutral surfaces, high-contrast slate strokes, blue accents       | Technical docs, PRs, architecture specs          |
 | `blueprint-dark`    | Deep slate canvas, luminous borders, muted surface fills                | Dark-mode documentation, presentations           |
-| `monochrome-print`  | Pure black/white with distinct dash patterns and hatch fills            | Academic papers, PDF exports, grayscale printing |
-| `sketch-whiteboard` | Warm off-white canvas, organic stroke weights, hand-lettered font stack | Brainstorming, RFCs, early product flows         |
+| `monochrome-print`  | Pure white/black ink-saving grayscale with distinct weights and dashes  | Academic papers, PDF exports, grayscale printing |
+| `sketch-whiteboard` | Warm `#FAF7F0` paper canvas, organic stroke weights, `Geist` typography | Brainstorming, RFCs, early product flows         |
 
 ---
 
@@ -173,6 +210,7 @@ udsg-diagram-system/
 │   ├── solver/                # 4-pass deterministic layout, boolean & routing engine
 │   ├── renderer/              # Deterministic SVG & PNG (Resvg) renderers + bundled OFL fonts
 │   ├── mcp-server/            # MCP tools (create_diagram, patch_diagram, switch_theme, inspect_tokens)
+│   ├── opencode-plugin/       # Distributable `opencode-plugin-udsg` bundle (MCP + CLI + fonts + skill)
 │   └── cli/                   # Standalone `udsg` CLI binary
 ├── examples/                  # Reference macros, compiled .udsg.json graphs & golden SVGs/PNGs
 ├── opencode.json              # OpenCode local MCP server configuration
@@ -186,15 +224,20 @@ udsg-diagram-system/
 ## Development & Testing
 
 ```bash
-# Type-check all packages
+# Build all workspace packages & OpenCode plugin bundle
+npm run build
+
+# Type-check all packages & test suites
 npm run typecheck
 
-# Run unit tests (schema validation, token resolution, macro compiler, solver passes)
+# Run full Vitest suite (schema, tokens, compiler, solver, renderer, CLI, MCP, OpenCode plugin)
 npm test
 
-# Verify deterministic rendering against golden SVG fixtures
-npm run test:golden
+# Validate Draft 2020-12 JSON Schema parity
+npm run test:schema
 
+# Verify deterministic rendering against golden SVG & PNG fixtures
+npm run test:golden
 ```
 
 ## License

@@ -4,6 +4,10 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "main": "./packages/opencode-plugin/dist/index.js",
+  "exports": {
+    ".": "./packages/opencode-plugin/dist/index.js"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -11,18 +15,21 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b && chmod +x packages/cli/dist/udsg.js packages/mcp-server/dist/index.js",
+    "build": "tsc -b && chmod +x packages/cli/dist/udsg.js packages/mcp-server/dist/index.js && node packages/opencode-plugin/build.mjs",
+    "prepare": "node -e \"import('esbuild').then(() => import('./packages/opencode-plugin/build.mjs'), () => {})\"",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json --noEmit",
     "test": "vitest run",
     "test:schema": "vitest run packages/schema",
     "test:golden": "vitest run examples"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.7.0",
     "vitest": "^5.1.2"
   },

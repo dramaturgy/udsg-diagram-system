@@ -12,7 +12,8 @@
     { "path": "./packages/solver" },
     { "path": "./packages/renderer" },
     { "path": "./packages/cli" },
-    { "path": "./packages/mcp-server" }
+    { "path": "./packages/mcp-server" },
+    { "path": "./packages/opencode-plugin" }
   ],
   "include": [
     "packages/**/*.test.ts",

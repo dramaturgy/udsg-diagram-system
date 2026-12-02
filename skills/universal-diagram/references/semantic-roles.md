@@ -11,7 +11,7 @@ Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignToke
 | `blueprint-light` *(default)* | Crisp `#F8FAFC` slate canvas, white cards, blue/emerald/amber/rose status accents | `Inter` + `JetBrains Mono` |
 | `blueprint-dark` | Deep `#0F172A` slate canvas, `#1E293B` cards, luminous strokes & high-contrast `#F8FAFC` text | `Inter` + `JetBrains Mono` |
 | `monochrome-print` | Pure white/black ink-saving grayscale with distinct stroke weights & dash patterns | `Geist` + `Geist Mono` |
-| `sketch-whiteboard` | Warm `#FAF8F5` paper canvas, organic stroke weights, indigo/coral/sage/ochre markers | `Geist` + `Geist Mono` |
+| `sketch-whiteboard` | Warm `#FAF7F0` paper canvas, organic stroke weights, indigo/teal/amber/rose markers | `Geist` + `Geist Mono` |
 
 ---
 

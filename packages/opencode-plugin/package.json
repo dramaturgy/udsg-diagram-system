@@ -1,0 +1,45 @@
+{
+  "name": "opencode-plugin-udsg",
+  "version": "1.0.0",
+  "description": "Self-contained OpenCode plugin bundling the UDSG diagram engine MCP server, CLI, OFL fonts, and universal-diagram skill.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "bin": {
+    "udsg": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "fonts",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "udsg",
+    "diagrams",
+    "mcp",
+    "skills",
+    "flowchart",
+    "sequence",
+    "svg",
+    "png"
+  ],
+  "scripts": {
+    "build": "node ./build.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

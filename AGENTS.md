@@ -21,6 +21,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `packages/renderer/` — Deterministic SVG & `@resvg/resvg-js` PNG renderers plus bundled OFL static fonts (`packages/renderer/fonts/`).
 - `packages/mcp-server/` — MCP tool definitions (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/cli/` — Shell CLI (`udsg compile`, `udsg patch`, `udsg render`, `udsg validate`).
+- `packages/opencode-plugin/` — Self-contained distributable `opencode-plugin-udsg` package bundling the MCP server, CLI, OFL fonts, and `universal-diagram` skill.
 - `skills/universal-diagram/` — Detailed reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`).
 
 ---
@@ -85,6 +86,7 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 
 ### Canonical `semanticRole` Keys
 
+- Canvas / Fields: `canvas.root`
 - Regions / Containers: `entity.primary`, `entity.secondary`, `entity.accent`, `entity.status.success`, `entity.status.warning`, `entity.status.danger`, `zone.boundary`, `zone.overlap.venn_a`, `zone.overlap.venn_b`, `zone.overlap.intersection`
 - Paths / Connectors: `connector.sync`, `connector.async`, `connector.lifeline`
 - Glyphs: `glyph.label.node`, `glyph.label.edge`, `glyph.icon.default`
@@ -98,6 +100,8 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 - **Solver Determinism:** The 4-pass solver in `packages/solver/` must remain pure and deterministic—given the same `.udsg.json` and `TokenDictionary`, it must produce byte-identical SVG output across runs.
 - **No Domain Leakage in Core:** Never add diagram-specific hacks (e.g., `if (entity.id.includes("uml"))`) inside `packages/solver/` or `packages/renderer/`. Domain-specific abstractions belong exclusively in `packages/compiler/macros/`.
 - **Verification Commands:**
+  - `npm run build` — Compile all workspace packages and bundle `packages/opencode-plugin/`.
   - `npm run typecheck` — Verify TypeScript strict mode across all workspaces.
-  - `npm run test` — Run unit tests for token resolution, macro compilation, JSON Patch integrity, and 4-pass solver invariants.
-  - `npm run test:golden` — Re-render `examples/*.macro.json` and diff against golden SVG fixtures.
+  - `npm run test` — Run unit tests for token resolution, macro compilation, JSON Patch integrity, 4-pass solver invariants, CLI, MCP server, and OpenCode plugin bundle.
+  - `npm run test:schema` — Run Draft 2020-12 schema and invariant validation tests.
+  - `npm run test:golden` — Re-render `examples/*.macro.json` and `examples/*.udsg.json` and diff against golden SVG/PNG fixtures.
