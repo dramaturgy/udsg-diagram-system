@@ -1041,4 +1041,610 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     expect(solved.paths.path_down_right!.points).toHaveLength(3);
     expect(solved.paths.path_right_up!.points).toHaveLength(3);
   });
+
+  it("snaps opposing <= 4px near-collinear orthogonal paths to 2-point straight lines and detours when blocked", () => {
+    const buildCollinearScene = (withObstacle: boolean): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_src: {
+            id: "reg_src",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: {
+              mode: "parametric",
+              shape: "hexagon",
+              width: 100,
+              height: 50,
+            },
+            clipChildren: false,
+          },
+          reg_dst_h: {
+            id: "reg_dst_h",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: {
+              mode: "parametric",
+              shape: "diamond",
+              width: 100,
+              height: 56,
+            },
+            clipChildren: false,
+          },
+          reg_dst_v: {
+            id: "reg_dst_v",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            definition: {
+              mode: "parametric",
+              shape: "rectangle",
+              width: 94,
+              height: 50,
+            },
+            clipChildren: false,
+          },
+          ...(withObstacle
+            ? {
+                reg_blocker: {
+                  id: "reg_blocker",
+                  kind: "region" as const,
+                  zIndex: 5,
+                  semanticRole: "entity.status.danger",
+                  fieldId: "field_root",
+                  definition: {
+                    mode: "parametric" as const,
+                    shape: "rectangle" as const,
+                    width: 40,
+                    height: 60,
+                  },
+                  clipChildren: false,
+                },
+              }
+            : {}),
+        },
+        paths: {
+          path_h: {
+            id: "path_h",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_src"], port: "right" },
+            end: { targetIds: ["reg_dst_h"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_v: {
+            id: "path_v",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_src"], port: "bottom" },
+            end: { targetIds: ["reg_dst_v"], port: "top" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          // reg_src center Y = y0 + 25; reg_dst_h height = 56 at dy = 0 -> center Y = y0 + 28 (3px delta <= 4px!)
+          {
+            id: "off_h",
+            type: "offset",
+            entityId: "reg_dst_h",
+            referenceEntityId: "reg_src",
+            delta: { dx: 200, dy: 0 },
+          },
+          // reg_src center X = x0 + 50; reg_dst_v width = 94 at dx = 0 -> center X = x0 + 47 (3px delta <= 4px!)
+          {
+            id: "off_v",
+            type: "offset",
+            entityId: "reg_dst_v",
+            referenceEntityId: "reg_src",
+            delta: { dx: 0, dy: 140 },
+          },
+          ...(withObstacle
+            ? [
+                {
+                  id: "off_block",
+                  type: "offset" as const,
+                  entityId: "reg_blocker",
+                  referenceEntityId: "reg_src",
+                  delta: { dx: 130, dy: -4 },
+                },
+              ]
+            : []),
+        ],
+      },
+    });
+
+    const resolver = createResolver();
+    const clearSolved = solveSceneGraph(buildCollinearScene(false), resolver);
+    const pathH = clearSolved.paths.path_h!;
+    const pathV = clearSolved.paths.path_v!;
+
+    // 1. Both <= 4px near-collinear paths snap to 2-point straight segments with zero Z-jogs
+    expect(pathH.points).toHaveLength(2);
+    expect(pathH.points[0]!.y).toBe(pathH.points[1]!.y);
+    // Endpoints re-project accurately onto non-rectangular hexagon & diamond perimeters
+    const srcHex = clearSolved.regions.reg_src!;
+    const dstDiamond = clearSolved.regions.reg_dst_h!;
+    expect(pathH.points[0]!.x).toBeLessThan(srcHex.bounds.x + srcHex.bounds.width);
+    expect(pathH.points[1]!.x).toBeGreaterThan(dstDiamond.bounds.x);
+
+    expect(pathV.points).toHaveLength(2);
+    expect(pathV.points[0]!.x).toBe(pathV.points[1]!.x);
+
+    // 2. When an obstacle blocks the <= 4px corridor, fast-path yields to obstacle-avoiding detour
+    const blockedSolved = solveSceneGraph(buildCollinearScene(true), resolver);
+    const blockedPathH = blockedSolved.paths.path_h!;
+    const blockerBox = blockedSolved.regions.reg_blocker!.bounds;
+    expect(blockedPathH.points.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i + 1 < blockedPathH.points.length; i++) {
+      expect(
+        segmentCrossesBoxInterior(
+          blockedPathH.points[i]!,
+          blockedPathH.points[i + 1]!,
+          blockerBox
+        )
+      ).toBe(false);
+    }
+  });
+
+  it("distributes multi-port face slots across [0.2, 0.8] sorted by opposite cross-axis while preserving explicit t", () => {
+    const fanScene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_hub: {
+            id: "reg_hub",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.accent",
+            fieldId: "field_root",
+            definition: {
+              mode: "parametric",
+              shape: "rectangle",
+              width: 100,
+              height: 100,
+            },
+            clipChildren: false,
+          },
+          reg_top: {
+            id: "reg_top",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "circle", width: 50, height: 50 },
+            clipChildren: false,
+          },
+          reg_mid: {
+            id: "reg_mid",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "circle", width: 50, height: 50 },
+            clipChildren: false,
+          },
+          reg_bot: {
+            id: "reg_bot",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "circle", width: 50, height: 50 },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          // Intentionally unordered IDs relative to Y so oppositeHint.y sorting is proven
+          path_z_to_top: {
+            id: "path_z_to_top",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_hub"], port: "right" },
+            end: { targetIds: ["reg_top"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_m_to_mid: {
+            id: "path_m_to_mid",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_hub"], port: "right" },
+            end: { targetIds: ["reg_mid"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_a_to_bot: {
+            id: "path_a_to_bot",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_hub"], port: "right" },
+            end: { targetIds: ["reg_bot"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_explicit_t: {
+            id: "path_explicit_t",
+            kind: "path",
+            zIndex: 6,
+            semanticRole: "connector.async",
+            fieldId: "field_root",
+            curveType: "bezier",
+            start: { targetIds: ["reg_hub"], port: "right", t: 0.9 },
+            end: { targetIds: ["reg_bot"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_open",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "off_top",
+            type: "offset",
+            entityId: "reg_top",
+            referenceEntityId: "reg_hub",
+            delta: { dx: 200, dy: -80 },
+          },
+          {
+            id: "off_mid",
+            type: "offset",
+            entityId: "reg_mid",
+            referenceEntityId: "reg_hub",
+            delta: { dx: 200, dy: 25 },
+          },
+          {
+            id: "off_bot",
+            type: "offset",
+            entityId: "reg_bot",
+            referenceEntityId: "reg_hub",
+            delta: { dx: 200, dy: 130 },
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(fanScene);
+    const solved = solveSceneGraph(fanScene, createResolver());
+    const hub = solved.regions.reg_hub!.bounds;
+
+    // Eligible N=3 endpoints on reg_hub:right distribute at t = 0.2, 0.5, 0.8 sorted by opposite Y
+    expect(solved.paths.path_z_to_top!.points[0]!.y).toBeCloseTo(
+      hub.y + hub.height * 0.2,
+      1
+    );
+    expect(solved.paths.path_m_to_mid!.points[0]!.y).toBeCloseTo(
+      hub.y + hub.height * 0.5,
+      1
+    );
+    expect(solved.paths.path_a_to_bot!.points[0]!.y).toBeCloseTo(
+      hub.y + hub.height * 0.8,
+      1
+    );
+
+    // Explicit endpoint.t = 0.9 is strictly preserved
+    expect(solved.paths.path_explicit_t!.points[0]!.y).toBeCloseTo(
+      hub.y + hub.height * 0.9,
+      1
+    );
+
+    // Two paths sharing reg_bot:left (circle!) split across t = 0.2 and t = 0.8 and re-project onto circle arc
+    const botCircle = solved.regions.reg_bot!;
+    const botEndA = solved.paths.path_a_to_bot!.points.at(-1)!;
+    const botEndExp = solved.paths.path_explicit_t!.points.at(-1)!;
+    expect(botEndA.y).not.toBeCloseTo(botEndExp.y, 1);
+    const rBot = botCircle.bounds.width / 2;
+    expect(
+      Math.hypot(
+        botEndA.x - botCircle.centroid.x,
+        botEndA.y - botCircle.centroid.y
+      )
+    ).toBeCloseTo(rBot, 0);
+  });
+
+  it("insets Region cardinal edge and corner/perimeter AnchorConstraints inward by space.sm while keeping center at centroid", () => {
+    const anchorScene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_box: {
+            id: "reg_box",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "zone.boundary",
+            fieldId: "field_root",
+            definition: {
+              mode: "parametric",
+              shape: "rectangle",
+              width: 260,
+              height: 180,
+            },
+            clipChildren: false,
+          },
+        },
+        paths: {},
+        glyphs: {
+          g_top: {
+            id: "g_top",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Top" },
+          },
+          g_bot: {
+            id: "g_bot",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Bot" },
+          },
+          g_left: {
+            id: "g_left",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "L" },
+          },
+          g_right: {
+            id: "g_right",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "R" },
+          },
+          g_corner_tl: {
+            id: "g_corner_tl",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "TL" },
+          },
+          g_center: {
+            id: "g_center",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          { id: "a_top", type: "anchor", entityId: "g_top", targetId: "reg_box", position: "top" },
+          { id: "a_bot", type: "anchor", entityId: "g_bot", targetId: "reg_box", position: "bottom" },
+          { id: "a_left", type: "anchor", entityId: "g_left", targetId: "reg_box", position: "left" },
+          { id: "a_right", type: "anchor", entityId: "g_right", targetId: "reg_box", position: "right" },
+          { id: "a_tl", type: "anchor", entityId: "g_corner_tl", targetId: "reg_box", position: 0 },
+          { id: "a_ctr", type: "anchor", entityId: "g_center", targetId: "reg_box", position: "center" },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(anchorScene);
+    const resolver = createResolver();
+    const spaceSm = resolver.resolveNumericToken("space.sm", 8);
+    const solved = solveSceneGraph(anchorScene, resolver);
+    const box = solved.regions.reg_box!;
+
+    expect(solved.glyphs.g_top!.bounds.y).toBeCloseTo(box.bounds.y + spaceSm, 2);
+    expect(
+      solved.glyphs.g_bot!.bounds.y + solved.glyphs.g_bot!.bounds.height
+    ).toBeCloseTo(box.bounds.y + box.bounds.height - spaceSm, 2);
+    expect(solved.glyphs.g_left!.bounds.x).toBeCloseTo(box.bounds.x + spaceSm, 2);
+    expect(
+      solved.glyphs.g_right!.bounds.x + solved.glyphs.g_right!.bounds.width
+    ).toBeCloseTo(box.bounds.x + box.bounds.width - spaceSm, 2);
+
+    // Corner fraction (t = 0 -> top-left corner) is inset inward by space.sm on both axes
+    expect(solved.glyphs.g_corner_tl!.bounds.x).toBeCloseTo(
+      box.bounds.x + spaceSm,
+      2
+    );
+    expect(solved.glyphs.g_corner_tl!.bounds.y).toBeCloseTo(
+      box.bounds.y + spaceSm,
+      2
+    );
+
+    // Center stays anchored at targetReg.centroid
+    const ctr = solved.glyphs.g_center!.bounds;
+    expect(ctr.x + ctr.width / 2).toBeCloseTo(box.centroid.x, 2);
+    expect(ctr.y + ctr.height / 2).toBeCloseTo(box.centroid.y, 2);
+  });
+
+  it("computes compact content-proportional single-ring polar radii with zero outer moat bloat and honors innerRadiusRatio", () => {
+    const buildRingScene = (innerRadiusRatio: number): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_polar",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_polar: {
+            id: "field_polar",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "polar",
+            polarConfig: {
+              startAngleDeg: -90,
+              endAngleDeg: 270,
+              innerRadiusRatio,
+            },
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_0: {
+            id: "reg_0",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_polar",
+            definition: { mode: "parametric", shape: "circle", width: 40, height: 40 },
+            clipChildren: false,
+          },
+          reg_1: {
+            id: "reg_1",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_polar",
+            definition: { mode: "parametric", shape: "circle", width: 40, height: 40 },
+            clipChildren: false,
+          },
+          reg_2: {
+            id: "reg_2",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_polar",
+            definition: { mode: "parametric", shape: "circle", width: 40, height: 40 },
+            clipChildren: false,
+          },
+          reg_3: {
+            id: "reg_3",
+            kind: "region",
+            zIndex: 5,
+            semanticRole: "entity.primary",
+            fieldId: "field_polar",
+            definition: { mode: "parametric", shape: "circle", width: 40, height: 40 },
+            clipChildren: false,
+          },
+        },
+        paths: {},
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "c_ring",
+            type: "distribute",
+            entityIds: ["reg_0", "reg_1", "reg_2", "reg_3"],
+            axis: "angular",
+            monotonic: true,
+            gapToken: "space.lg",
+          },
+        ],
+      },
+    });
+
+    const resolver = createResolver();
+    const compact = solveSceneGraph(buildRingScene(0), resolver);
+    const pf = compact.fields.field_polar!;
+    const origin = pf.polarOrigin!;
+    const outerR = pf.polarOuterRadius!;
+
+    // Single-ring members sit directly on polarOuterRadius (not 0.5 * outerR!) and stay compact (< 70px for four 40px circles)
+    expect(outerR).toBeLessThan(70);
+    const distFromOrigin = Math.hypot(
+      compact.regions.reg_0!.centroid.x - origin.x,
+      compact.regions.reg_0!.centroid.y - origin.y
+    );
+    expect(distFromOrigin).toBeCloseTo(outerR, 2);
+
+    // Zero outer moat bloat: top/right/bottom/left ring members touch exact root canvas padding (32px)
+    expect(compact.regions.reg_0!.bounds.y).toBeCloseTo(32, 2);
+    expect(
+      compact.regions.reg_1!.bounds.x + compact.regions.reg_1!.bounds.width
+    ).toBeCloseTo(compact.canvasBounds.width - 32, 2);
+    expect(
+      compact.regions.reg_2!.bounds.y + compact.regions.reg_2!.bounds.height
+    ).toBeCloseTo(compact.canvasBounds.height - 32, 2);
+    expect(compact.regions.reg_3!.bounds.x).toBeCloseTo(32, 2);
+
+    // Zero overlap among ring members
+    const ids = ["reg_0", "reg_1", "reg_2", "reg_3"];
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        expect(
+          boxesOverlap(
+            compact.regions[ids[i]!]!.bounds,
+            compact.regions[ids[j]!]!.bounds
+          )
+        ).toBe(false);
+      }
+    }
+
+    // innerRadiusRatio > 0 expands the donut ring radius proportionally
+    const donut = solveSceneGraph(buildRingScene(0.5), resolver);
+    expect(donut.fields.field_polar!.polarOuterRadius!).toBeGreaterThan(outerR);
+    expect(donut.fields.field_polar!.polarInnerRadius!).toBeCloseTo(
+      donut.fields.field_polar!.polarOuterRadius! * 0.5,
+      2
+    );
+  });
 });

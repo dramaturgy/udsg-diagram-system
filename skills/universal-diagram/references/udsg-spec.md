@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.0.0`)
+# UDSG Scene Graph Specification (`v1.1.0`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -80,7 +80,7 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 }
 ```
 `definition` is a strict `oneOf` discriminated by `"mode"`:
-1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder", "width"?: number, "height"?: number }` *(omit `width`/`height` when sized by a `contain` constraint)*.
+1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder", "width"?: number, "height"?: number }` *(omit `width`/`height` when sized by a `contain` constraint; use `"circle"` for 1:1 numbered step/milestone badges)*.
 2. **Boundary-Driven:** `{ "mode": "boundary_driven", "boundaryPathIds": ["path_a", "path_b"] }` (`minItems: 2`).
 3. **Derived:** `{ "mode": "derived", "sourceOperatorId": "bool_or_interval_id" }` *(must match a `BooleanGeometry.id` whose `outputRegionId === region.id` or an `IntervalConstraint.id` whose `targetRegionId === region.id`)*.
 
@@ -112,6 +112,7 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
   "zIndex": 11,
   "semanticRole": "glyph.label.node",
   "fieldId": "field_root",
+  "rotation": -90,
   "content": {
     "contentType": "text",
     "text": "API Gateway",
@@ -119,7 +120,8 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
   }
 }
 ```
-`content` is a strict `oneOf` discriminated by `"contentType"` (never `"kind"`):
+- `rotation` *(optional)*: `number` — clockwise rotation in degrees (e.g., `-90` for vertical swimlane/matrix row headers; Pass 1 automatically reserves the rotated AABB).
+- `content` is a strict `oneOf` discriminated by `"contentType"` (never `"kind"`):
 1. **Text:** `{ "contentType": "text", "text": string, "maxWidth"?: number, "align"?: "left" | "center" | "right" }`
 2. **Vector Icon:** `{ "contentType": "vector_icon", "iconKey": string, "aspectRatio"?: number }`
 3. **Raster Image:** `{ "contentType": "raster_image", "uri": string (valid URI), "aspectRatio": number }`

@@ -22,7 +22,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `packages/mcp-server/` — MCP tool definitions (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/cli/` — Shell CLI (`udsg compile`, `udsg patch`, `udsg render`, `udsg validate`).
 - `packages/opencode-plugin/` — Self-contained distributable `opencode-plugin-udsg` package bundling the MCP server, CLI, OFL fonts, and `universal-diagram` skill.
-- `skills/universal-diagram/` — Detailed reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`).
+- `skills/universal-diagram/` — Detailed reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-recipes.md`, `udsg-spec.md`).
 
 ---
 
@@ -31,9 +31,9 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 ### A. Creating a New Diagram
 1. **Choose the Abstraction Level:**
    - **Built-In Macros** (`flowchart` — including topological DAGs, subgraph `groups`, and track `lanes` swimlanes — and `sequence` UML diagrams): Emit a high-level **Macro JSON** payload. The compiler will expand it into atomic UDSG primitives automatically.
-   - **Domain & Custom / Hybrid Visuals** (e.g., Venn `BooleanGeometry` overlaps, hierarchical statecharts, Sankey ribbons, polar radar charts, or hybrid diagrams): Emit raw **UDSG JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`).
+   - **Domain & Custom / Hybrid Visuals** (e.g., Venn `BooleanGeometry` overlaps, hierarchical statecharts, Sankey ribbons, polar rings/mindmaps, track matrices, cartesian pyramids, or nested containers): Emit raw **UDSG JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`)—consult `skills/universal-diagram/references/udsg-recipes.md` for compact templates. Use `shape: "circle"` for numbered step/milestone badges, and never add diagram title headers or footers unless explicitly requested.
 2. **Compile, Solve & Render:**
-   - **If MCP tools are available:** Call `create_diagram` with your Macro or UDSG payload and target output path.
+   - **If MCP tools are available:** Call `create_diagram` directly with your Macro or UDSG payload and target output path (use MCP tools `inspect_tokens`, `create_diagram`, `switch_theme`, and at most 2 `patch_diagram` calls—do not run ad-hoc `bash`/`node` scripts to construct or edit JSON).
    - **If using CLI / Shell:**
      
      ```bash
@@ -71,7 +71,7 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 | Field     | Coordinate space (`cartesian`, `polar`, `track`, `topological`)   | `parentRegionId`, `mode`, `direction`, `tracks[]`, `collisionPolicy` |
 | Region    | Closed 2D surface (`parametric`, `boundary_driven`, `derived`)    | `fieldId`, `definition`, `clipChildren`                              |
 | Path      | Zero-thickness 1D curve (`linear`, `orthogonal`, `bezier`, `arc`) | `fieldId`, `curveType`, `start.targetIds[]`, `end.targetIds[]`       |
-| Glyph     | Atomic visual mark (`text`, `vector_icon`, `raster_image`)        | `fieldId`, `content`                                                 |
+| Glyph     | Atomic visual mark (`text`, `vector_icon`, `raster_image`)        | `fieldId`, `content`, `rotation`                                     |
 
 ### The 2 Relational Operators
 
@@ -87,7 +87,7 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 ### Canonical `semanticRole` Keys
 
 - Canvas / Fields: `canvas.root`
-- Regions / Containers: `entity.primary`, `entity.secondary`, `entity.accent`, `entity.status.success`, `entity.status.warning`, `entity.status.danger`, `zone.boundary`, `zone.overlap.venn_a`, `zone.overlap.venn_b`, `zone.overlap.intersection`
+- Regions / Containers: `entity.primary`, `entity.secondary`, `entity.accent`, `entity.status.success`, `entity.status.warning`, `entity.status.danger`, `zone.boundary`, `zone.lane`, `zone.overlap.venn_a`, `zone.overlap.venn_b`, `zone.overlap.intersection`
 - Paths / Connectors: `connector.sync`, `connector.async`, `connector.lifeline`
 - Glyphs: `glyph.label.node`, `glyph.label.edge`, `glyph.icon.default`
 
@@ -97,6 +97,7 @@ When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between 
 
 - **Milestone Tracking (`PLAN.md`):** Consult `PLAN.md` before starting engine work and update milestone statuses (`PLANNED` $\rightarrow$ `DONE`) as milestones are completed.
 - **Strict Schema Sync:** Any change to `packages/schema/udsg.types.ts` MUST be mirrored in `packages/schema/udsg.schema.json` and verified with `npm run test:schema`.
+- **Skill & Plugin Asset Sync:** Any edit under `skills/universal-diagram/` or `packages/*` MUST be followed by `npm run build` before running `npm test` so `packages/opencode-plugin/` (`dist/` and `skills/universal-diagram/`) stays byte-identical to canonical sources, and any JSON blocks in `udsg-recipes.md` continue passing `skill-recipes.test.ts`.
 - **Solver Determinism:** The 4-pass solver in `packages/solver/` must remain pure and deterministic—given the same `.udsg.json` and `TokenDictionary`, it must produce byte-identical SVG output across runs.
 - **No Domain Leakage in Core:** Never add diagram-specific hacks (e.g., `if (entity.id.includes("uml"))`) inside `packages/solver/` or `packages/renderer/`. Domain-specific abstractions belong exclusively in `packages/compiler/macros/`.
 - **Verification Commands:**

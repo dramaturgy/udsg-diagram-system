@@ -1,4 +1,4 @@
-# UDSG Design Tokens, Semantic Roles & Icon Registry
+# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.1.0`)
 
 Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignTokenResolver` (`@udsg/tokens`). Never hardcode raw hex colors or pixel sizes unless the user explicitly asks to restyle a specific item via `tokenOverrides`.
 
@@ -21,7 +21,8 @@ Sub-roles inherit unset properties from their namespace root (`entity.*` $\right
 
 ### Canvas & Zones
 - `canvas.root` — Root `Field` background fill and outer canvas padding (`padding: {primitives.space.xl}`).
-- `zone.boundary` — Swimlanes, VPC/subnet groups, and composite state containers (muted fill, dashed border, generous `space.lg` padding).
+- `zone.boundary` — VPC/subnet groups and composite state containers (muted fill, dashed border, rounded `radius.lg`, generous `space.lg` padding).
+- `zone.lane` — Zero-gap flush swimlane & matrix bands inheriting from `zone.boundary` with sharp corners (`cornerRadius: {primitives.radius.none}`), solid stroke (`strokeDash: []`), and hairline border (`strokeWidth: {primitives.border.width.hairline}`).
 - `zone.overlap.venn_a` — Primary translucent set region (`fillOpacity: 0.12`).
 - `zone.overlap.venn_b` — Secondary translucent set region (`fillOpacity: 0.12`).
 - `zone.overlap.intersection` — Highlighted `BooleanGeometry` overlap surface (`fillOpacity: 0.25`, bold label weight).

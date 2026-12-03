@@ -26,6 +26,7 @@ const CANONICAL_ROLES = [
   "entity.status.warning",
   "entity.status.danger",
   "zone.boundary",
+  "zone.lane",
   "zone.overlap.venn_a",
   "zone.overlap.venn_b",
   "zone.overlap.intersection",
@@ -93,7 +94,7 @@ describe("Built-In Theme Catalog (@udsg/tokens)", () => {
     );
   });
 
-  it("resolves all 17 canonical semanticRoles and spacing tokens across all 4 themes without warnings", () => {
+  it("resolves all 18 canonical semanticRoles (including zone.lane) and spacing tokens across all 4 themes without warnings", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     for (const themeId of listAvailableThemes()) {
@@ -162,5 +163,19 @@ describe("Built-In Theme Catalog (@udsg/tokens)", () => {
     ).toBeGreaterThan(
       byId["blueprint-light"].resolveSemanticRole("entity.primary").cornerRadius
     );
+
+    // zone.lane inherits from zone.boundary with sharp corners (0), solid stroke, and hairline border across all 4 themes
+    for (const themeId of listAvailableThemes()) {
+      const boundary = byId[themeId].resolveSemanticRole("zone.boundary");
+      const lane = byId[themeId].resolveSemanticRole("zone.lane");
+      expect(lane.cornerRadius).toBe(0);
+      expect(lane.strokeDash).toEqual([]);
+      expect(lane.strokeWidth).toBe(
+        byId[themeId].resolveNumericToken("border.width.hairline", -1)
+      );
+      expect(lane.fill).toBe(boundary.fill);
+      expect(lane.stroke).toBe(boundary.stroke);
+      expect(lane.textColor).toBe(boundary.textColor);
+    }
   });
 });

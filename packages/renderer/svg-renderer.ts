@@ -210,6 +210,10 @@ function renderClipPathDef(region: SolvedRegion): string | null {
       const rxAttr = rx > 0 ? ` rx="${fmt(rx)}" ry="${fmt(rx)}"` : "";
       return `<clipPath id="${escapeXml(clipId)}"><rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${rxAttr}/></clipPath>`;
     }
+    if (def.shape === "circle") {
+      const r = Math.min(w, h) / 2;
+      return `<clipPath id="${escapeXml(clipId)}"><circle cx="${fmt(x + w / 2)}" cy="${fmt(y + h / 2)}" r="${fmt(r)}"/></clipPath>`;
+    }
     if (def.shape === "ellipse") {
       return `<clipPath id="${escapeXml(clipId)}"><ellipse cx="${fmt(x + w / 2)}" cy="${fmt(y + h / 2)}" rx="${fmt(w / 2)}" ry="${fmt(h / 2)}"/></clipPath>`;
     }
@@ -279,6 +283,12 @@ function renderRegionElement(region: SolvedRegion): string | null {
         const rx = Math.min(Math.max(0, style.cornerRadius), w / 2, h / 2);
         const rxAttr = rx > 0 ? ` rx="${fmt(rx)}" ry="${fmt(rx)}"` : "";
         return `<rect id="${idAttr}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${rxAttr} ${styleAttrs}/>`;
+      }
+
+      case "circle": {
+        if (w <= 0 || h <= 0) return null;
+        const r = Math.min(w, h) / 2;
+        return `<circle id="${idAttr}" cx="${fmt(x + w / 2)}" cy="${fmt(y + h / 2)}" r="${fmt(r)}" ${styleAttrs}/>`;
       }
 
       case "ellipse": {
@@ -370,8 +380,21 @@ function renderPathElement(
 
 function renderGlyphElement(glyph: SolvedGlyph): string | null {
   const payload = glyph.entity.content;
-  const { x, y, width: w, height: h } = glyph.bounds;
+  const { x: boxX, y: boxY, width: boxW, height: boxH } = glyph.bounds;
   const style = glyph.style;
+
+  const rawRotation = glyph.entity.rotation ?? 0;
+  const isRotated =
+    Number.isFinite(rawRotation) && Math.abs(rawRotation % 360) > 1e-6;
+  const cx = boxX + boxW / 2;
+  const cy = boxY + boxH / 2;
+  const w = isRotated ? (glyph.unrotatedWidth ?? boxW) : boxW;
+  const h = isRotated ? (glyph.unrotatedHeight ?? boxH) : boxH;
+  const x = isRotated ? cx - w / 2 : boxX;
+  const y = isRotated ? cy - h / 2 : boxY;
+  const rotateAttr = isRotated
+    ? ` transform="rotate(${fmt(rawRotation)} ${fmt(cx)} ${fmt(cy)})"`
+    : "";
 
   if (payload.contentType === "text") {
     if ((w <= 0 && h <= 0) || payload.text.length === 0) {
@@ -422,10 +445,10 @@ function renderGlyphElement(glyph: SolvedGlyph): string | null {
 
       const pillRect = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" rx="${fmt(pillRx)}" ry="${fmt(pillRx)}" ${pillFillAttr}${pillStrokeAttr}/>`;
       const textEl = `<text font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;
-      return `<g id="${escapeXml(glyph.id)}" data-glyph="edge-label">${pillRect}${textEl}</g>`;
+      return `<g id="${escapeXml(glyph.id)}" data-glyph="edge-label"${rotateAttr}>${pillRect}${textEl}</g>`;
     }
 
-    return `<text id="${escapeXml(glyph.id)}" font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;
+    return `<text id="${escapeXml(glyph.id)}"${rotateAttr} font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;
   }
 
   if (payload.contentType === "vector_icon") {
@@ -440,12 +463,13 @@ function renderGlyphElement(glyph: SolvedGlyph): string | null {
       stroke: style.stroke,
       fill: style.fill,
       strokeWidth: style.strokeWidth > 0 ? style.strokeWidth : 1.75,
+      ...(isRotated ? { rotation: { deg: rawRotation, cx, cy } } : {}),
     });
   }
 
   // raster_image
   if (w <= 0 || h <= 0) return null;
-  return `<image id="${escapeXml(glyph.id)}" href="${escapeXml(payload.uri)}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" preserveAspectRatio="xMidYMid meet"/>`;
+  return `<image id="${escapeXml(glyph.id)}" href="${escapeXml(payload.uri)}" x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${rotateAttr} preserveAspectRatio="xMidYMid meet"/>`;
 }
 
 // ============================================================================

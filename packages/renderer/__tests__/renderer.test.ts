@@ -627,4 +627,213 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
       );
     }
   });
+
+  it("measures rotated Glyph AABBs in Pass 1 and emits SVG rotate(<deg> <cx> <cy>) around unrotated layout boxes", () => {
+    const rotatedScene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_unrot: {
+            id: "reg_unrot",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle" },
+            clipChildren: false,
+          },
+          reg_rot90: {
+            id: "reg_rot90",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle" },
+            clipChildren: false,
+          },
+          reg_media: {
+            id: "reg_media",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle" },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          path_link: {
+            id: "path_link",
+            kind: "path",
+            zIndex: 4,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_unrot"] },
+            end: { targetIds: ["reg_rot90"] },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {
+          g_unrot: {
+            id: "g_unrot",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            rotation: 0,
+            content: { contentType: "text", text: "Swimlane Header", align: "center" },
+          },
+          g_rot90: {
+            id: "g_rot90",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            rotation: -90,
+            content: { contentType: "text", text: "Swimlane Header", align: "center" },
+          },
+          g_edge_rot: {
+            id: "g_edge_rot",
+            kind: "glyph",
+            zIndex: 6,
+            semanticRole: "glyph.label.edge",
+            fieldId: "field_root",
+            rotation: -45,
+            content: { contentType: "text", text: "45deg", align: "center" },
+          },
+          g_icon_rot: {
+            id: "g_icon_rot",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.icon.default",
+            fieldId: "field_root",
+            rotation: 90,
+            content: { contentType: "vector_icon", iconKey: "zap", aspectRatio: 2 },
+          },
+          g_img_rot: {
+            id: "g_img_rot",
+            kind: "glyph",
+            zIndex: 5,
+            semanticRole: "glyph.icon.default",
+            fieldId: "field_root",
+            rotation: -90,
+            content: {
+              contentType: "raster_image",
+              uri: "https://example.com/banner.png",
+              aspectRatio: 2,
+            },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "c_unrot",
+            type: "contain",
+            parentRegionId: "reg_unrot",
+            childIds: ["g_unrot"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.sm",
+          },
+          {
+            id: "c_rot90",
+            type: "contain",
+            parentRegionId: "reg_rot90",
+            childIds: ["g_rot90"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.sm",
+          },
+          {
+            id: "c_media",
+            type: "contain",
+            parentRegionId: "reg_media",
+            childIds: ["g_icon_rot", "g_img_rot"],
+            layout: "stack_h",
+            align: "center",
+            paddingToken: "space.sm",
+            gapToken: "space.sm",
+          },
+          {
+            id: "c_dist",
+            type: "distribute",
+            entityIds: ["reg_unrot", "reg_rot90", "reg_media"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.xl",
+          },
+          {
+            id: "c_anc_edge",
+            type: "anchor",
+            entityId: "g_edge_rot",
+            targetId: "path_link",
+            position: 0.5,
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(rotatedScene);
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    const solved = solveSceneGraph(rotatedScene, resolver);
+
+    // 1. -90deg rotation swaps AABB width/height while preserving unrotatedWidth & unrotatedHeight
+    const unrot = solved.glyphs.g_unrot!;
+    const rot90 = solved.glyphs.g_rot90!;
+    expect(rot90.bounds.width).toBeCloseTo(unrot.bounds.height, 2);
+    expect(rot90.bounds.height).toBeCloseTo(unrot.bounds.width, 2);
+    expect(rot90.unrotatedWidth).toBeCloseTo(unrot.bounds.width, 2);
+    expect(rot90.unrotatedHeight).toBeCloseTo(unrot.bounds.height, 2);
+
+    // ContainConstraint parent reg_rot90 is tall and slim compared to reg_unrot
+    expect(solved.regions.reg_rot90!.bounds.height).toBeGreaterThan(
+      solved.regions.reg_rot90!.bounds.width
+    );
+
+    // 2. SVG emission omits transform on rotation: 0 and emits rotate(<deg> <cx> <cy>) on rotated glyphs
+    const svg = renderSvg(solved);
+    expect(svg).toMatch(/<text id="glyph_does_not_exist"|id="g_unrot"/);
+    const unrotTag = svg.match(/<text id="g_unrot"[^>]*>/)?.[0] ?? "";
+    expect(unrotTag).not.toContain("transform=");
+
+    const cx90 = rot90.bounds.x + rot90.bounds.width / 2;
+    const cy90 = rot90.bounds.y + rot90.bounds.height / 2;
+    expect(svg).toContain(
+      `<text id="g_rot90" transform="rotate(-90 ${Math.round(cx90 * 100) / 100} ${Math.round(cy90 * 100) / 100})"`
+    );
+    expect(svg).toMatch(
+      /<g id="g_edge_rot" data-glyph="edge-label" transform="rotate\(-45 /
+    );
+    expect(svg).toMatch(
+      /<g id="g_icon_rot" data-icon-key="zap" transform="rotate\(90 [^)]+\) translate\(/
+    );
+
+    // Raster image uses unrotated 2:1 aspect box (width > height) before -90deg rotation, preventing double-rotation distortion
+    const imgMatch = svg.match(
+      /<image id="g_img_rot"[^>]*width="([^"]+)" height="([^"]+)" transform="rotate\(-90 /
+    );
+    expect(imgMatch).not.toBeNull();
+    expect(Number(imgMatch![1])).toBeCloseTo(Number(imgMatch![2]) * 2, 1);
+
+    // Rasterizes cleanly through @resvg/resvg-js
+    const pngBytes = renderPng(svg);
+    expect(readPngHeaderDimensions(pngBytes).width).toBeGreaterThan(0);
+  });
 });

@@ -1,0 +1,434 @@
+# UDSG Atomic Layout Recipes (`v1.1.0` — Non-Macro Snippets)
+
+Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
+
+---
+
+## 1. Raw `polar` Rings & Radial Mindmaps
+
+### 1A. Circular Process Ring (`polar` + `angular` Distribute + `shape: "circle"` Step Badges)
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_polar",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_polar": {
+        "id": "field_polar",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "polar",
+        "polarConfig": { "startAngleDeg": -90, "endAngleDeg": 270, "innerRadiusRatio": 0 },
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_s1": {
+        "id": "reg_s1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" }
+      },
+      "reg_b1": {
+        "id": "reg_b1",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "circle" }
+      },
+      "reg_s2": {
+        "id": "reg_s2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" }
+      },
+      "reg_b2": {
+        "id": "reg_b2",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "circle" }
+      },
+      "reg_s3": {
+        "id": "reg_s3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" }
+      },
+      "reg_b3": {
+        "id": "reg_b3",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_polar",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "circle" }
+      }
+    },
+    "paths": {
+      "path_1_2": {
+        "id": "path_1_2",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "arc",
+        "start": { "targetIds": ["reg_s1"] },
+        "end": { "targetIds": ["reg_s2"] },
+        "startMarker": "none",
+        "endMarker": "arrow_filled"
+      },
+      "path_2_3": {
+        "id": "path_2_3",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "arc",
+        "start": { "targetIds": ["reg_s2"] },
+        "end": { "targetIds": ["reg_s3"] },
+        "startMarker": "none",
+        "endMarker": "arrow_filled"
+      },
+      "path_3_1": {
+        "id": "path_3_1",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.async",
+        "fieldId": "field_polar",
+        "curveType": "arc",
+        "start": { "targetIds": ["reg_s3"] },
+        "end": { "targetIds": ["reg_s1"] },
+        "startMarker": "none",
+        "endMarker": "arrow_open"
+      }
+    },
+    "glyphs": {
+      "g_num1": { "id": "g_num1", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "1", "align": "center" } },
+      "g_lbl1": { "id": "g_lbl1", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "Plan", "align": "center" } },
+      "g_num2": { "id": "g_num2", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "2", "align": "center" } },
+      "g_lbl2": { "id": "g_lbl2", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "Build", "align": "center" } },
+      "g_num3": { "id": "g_num3", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "3", "align": "center" } },
+      "g_lbl3": { "id": "g_lbl3", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_polar", "content": { "contentType": "text", "text": "Verify", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_b1", "type": "contain", "parentRegionId": "reg_b1", "childIds": ["g_num1"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "c_s1", "type": "contain", "parentRegionId": "reg_s1", "childIds": ["reg_b1", "g_lbl1"], "layout": "stack_h", "align": "center", "paddingToken": "space.sm", "gapToken": "space.xs" },
+      { "id": "c_b2", "type": "contain", "parentRegionId": "reg_b2", "childIds": ["g_num2"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "c_s2", "type": "contain", "parentRegionId": "reg_s2", "childIds": ["reg_b2", "g_lbl2"], "layout": "stack_h", "align": "center", "paddingToken": "space.sm", "gapToken": "space.xs" },
+      { "id": "c_b3", "type": "contain", "parentRegionId": "reg_b3", "childIds": ["g_num3"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "c_s3", "type": "contain", "parentRegionId": "reg_s3", "childIds": ["reg_b3", "g_lbl3"], "layout": "stack_h", "align": "center", "paddingToken": "space.sm", "gapToken": "space.xs" },
+      { "id": "c_ring", "type": "distribute", "entityIds": ["reg_s1", "reg_s2", "reg_s3"], "axis": "angular", "monotonic": true, "gapToken": "space.lg" }
+    ]
+  }
+}
+```
+
+### 1B. Hub-and-Spoke Radial Mindmap (`polar` + `radial` & `angular` Tracks)
+
+Pin the central hub to a zero-radius inner track (`size: 0`, `alignInTrack: "start"`) and spoke topics to an outer radial track:
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_mindmap",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_mindmap": {
+        "id": "field_mindmap",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "polar",
+        "polarConfig": { "startAngleDeg": -90, "endAngleDeg": 270, "innerRadiusRatio": 0 },
+        "tracks": [
+          { "id": "rad_hub", "index": 0, "axis": "radial", "size": 0 },
+          { "id": "rad_spokes", "index": 1, "axis": "radial", "size": 140 },
+          { "id": "ang_0", "index": 0, "axis": "angular", "size": "auto" },
+          { "id": "ang_1", "index": 1, "axis": "angular", "size": "auto" },
+          { "id": "ang_2", "index": 2, "axis": "angular", "size": "auto" }
+        ],
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_hub": { "id": "reg_hub", "kind": "region", "zIndex": 10, "semanticRole": "entity.accent", "fieldId": "field_mindmap", "clipChildren": false, "definition": { "mode": "parametric", "shape": "ellipse" } },
+      "reg_sp0": { "id": "reg_sp0", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_mindmap", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_sp1": { "id": "reg_sp1", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_mindmap", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_sp2": { "id": "reg_sp2", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_mindmap", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } }
+    },
+    "paths": {
+      "p_sp0": { "id": "p_sp0", "kind": "path", "zIndex": 4, "semanticRole": "connector.sync", "fieldId": "field_mindmap", "curveType": "bezier", "start": { "targetIds": ["reg_hub"] }, "end": { "targetIds": ["reg_sp0"] }, "startMarker": "none", "endMarker": "arrow_filled" },
+      "p_sp1": { "id": "p_sp1", "kind": "path", "zIndex": 4, "semanticRole": "connector.sync", "fieldId": "field_mindmap", "curveType": "bezier", "start": { "targetIds": ["reg_hub"] }, "end": { "targetIds": ["reg_sp1"] }, "startMarker": "none", "endMarker": "arrow_filled" },
+      "p_sp2": { "id": "p_sp2", "kind": "path", "zIndex": 4, "semanticRole": "connector.sync", "fieldId": "field_mindmap", "curveType": "bezier", "start": { "targetIds": ["reg_hub"] }, "end": { "targetIds": ["reg_sp2"] }, "startMarker": "none", "endMarker": "arrow_filled" }
+    },
+    "glyphs": {
+      "g_hub": { "id": "g_hub", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_mindmap", "content": { "contentType": "text", "text": "Core Platform", "align": "center" } },
+      "g_sp0": { "id": "g_sp0", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_mindmap", "content": { "contentType": "text", "text": "Identity", "align": "center" } },
+      "g_sp1": { "id": "g_sp1", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_mindmap", "content": { "contentType": "text", "text": "Billing", "align": "center" } },
+      "g_sp2": { "id": "g_sp2", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_mindmap", "content": { "contentType": "text", "text": "Observability", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_hub", "type": "contain", "parentRegionId": "reg_hub", "childIds": ["g_hub"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_sp0", "type": "contain", "parentRegionId": "reg_sp0", "childIds": ["g_sp0"], "layout": "stack_v", "align": "center", "paddingToken": "space.sm" },
+      { "id": "c_sp1", "type": "contain", "parentRegionId": "reg_sp1", "childIds": ["g_sp1"], "layout": "stack_v", "align": "center", "paddingToken": "space.sm" },
+      { "id": "c_sp2", "type": "contain", "parentRegionId": "reg_sp2", "childIds": ["g_sp2"], "layout": "stack_v", "align": "center", "paddingToken": "space.sm" },
+      { "id": "t_hub_r", "type": "track", "entityId": "reg_hub", "fieldId": "field_mindmap", "trackId": "rad_hub", "alignInTrack": "start" },
+      { "id": "t_hub_a", "type": "track", "entityId": "reg_hub", "fieldId": "field_mindmap", "trackId": "ang_0", "alignInTrack": "start" },
+      { "id": "t_sp0_r", "type": "track", "entityId": "reg_sp0", "fieldId": "field_mindmap", "trackId": "rad_spokes", "alignInTrack": "end" },
+      { "id": "t_sp0_a", "type": "track", "entityId": "reg_sp0", "fieldId": "field_mindmap", "trackId": "ang_0", "alignInTrack": "start" },
+      { "id": "t_sp1_r", "type": "track", "entityId": "reg_sp1", "fieldId": "field_mindmap", "trackId": "rad_spokes", "alignInTrack": "end" },
+      { "id": "t_sp1_a", "type": "track", "entityId": "reg_sp1", "fieldId": "field_mindmap", "trackId": "ang_1", "alignInTrack": "start" },
+      { "id": "t_sp2_r", "type": "track", "entityId": "reg_sp2", "fieldId": "field_mindmap", "trackId": "rad_spokes", "alignInTrack": "end" },
+      { "id": "t_sp2_a", "type": "track", "entityId": "reg_sp2", "fieldId": "field_mindmap", "trackId": "ang_2", "alignInTrack": "start" }
+    ]
+  }
+}
+```
+
+---
+
+## 2. Flush `track` Swimlanes & 2D Matrices
+
+Pin row/column bands with `semanticRole: "zone.lane"` and `alignInTrack: "stretch"` (which stacks adjacent bands flush with zero gap), attach rotated vertical row headers (`rotation: -90`), and place items at `(x, y)` track intersections:
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_matrix",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_matrix": {
+        "id": "field_matrix",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "tracks": [
+          { "id": "col_low", "index": 0, "axis": "x", "size": "auto" },
+          { "id": "col_high", "index": 1, "axis": "x", "size": "auto" },
+          { "id": "row_high", "index": 0, "axis": "y", "size": "auto" },
+          { "id": "row_low", "index": 1, "axis": "y", "size": "auto" }
+        ],
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_band_top": {
+        "id": "reg_band_top",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_matrix",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" }
+      },
+      "reg_band_bot": {
+        "id": "reg_band_bot",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_matrix",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" }
+      },
+      "reg_q1": { "id": "reg_q1", "kind": "region", "zIndex": 10, "semanticRole": "entity.status.success", "fieldId": "field_matrix", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_q2": { "id": "reg_q2", "kind": "region", "zIndex": 10, "semanticRole": "entity.accent", "fieldId": "field_matrix", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_q3": { "id": "reg_q3", "kind": "region", "zIndex": 10, "semanticRole": "entity.secondary", "fieldId": "field_matrix", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_q4": { "id": "reg_q4", "kind": "region", "zIndex": 10, "semanticRole": "entity.status.warning", "fieldId": "field_matrix", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } }
+    },
+    "paths": {},
+    "glyphs": {
+      "g_row_hi": { "id": "g_row_hi", "kind": "glyph", "zIndex": 3, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "rotation": -90, "content": { "contentType": "text", "text": "High Impact", "align": "center" } },
+      "g_row_lo": { "id": "g_row_lo", "kind": "glyph", "zIndex": 3, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "rotation": -90, "content": { "contentType": "text", "text": "Low Impact", "align": "center" } },
+      "g_q1": { "id": "g_q1", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "content": { "contentType": "text", "text": "Quick Wins", "align": "center" } },
+      "g_q2": { "id": "g_q2", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "content": { "contentType": "text", "text": "Strategic Bets", "align": "center" } },
+      "g_q3": { "id": "g_q3", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "content": { "contentType": "text", "text": "Fill-Ins", "align": "center" } },
+      "g_q4": { "id": "g_q4", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_matrix", "content": { "contentType": "text", "text": "Defer", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "t_band_top", "type": "track", "entityId": "reg_band_top", "fieldId": "field_matrix", "trackId": "row_high", "alignInTrack": "stretch" },
+      { "id": "t_band_bot", "type": "track", "entityId": "reg_band_bot", "fieldId": "field_matrix", "trackId": "row_low", "alignInTrack": "stretch" },
+      { "id": "a_row_hi", "type": "anchor", "entityId": "g_row_hi", "targetId": "reg_band_top", "position": "left" },
+      { "id": "a_row_lo", "type": "anchor", "entityId": "g_row_lo", "targetId": "reg_band_bot", "position": "left" },
+      { "id": "c_q1", "type": "contain", "parentRegionId": "reg_q1", "childIds": ["g_q1"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_q2", "type": "contain", "parentRegionId": "reg_q2", "childIds": ["g_q2"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_q3", "type": "contain", "parentRegionId": "reg_q3", "childIds": ["g_q3"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_q4", "type": "contain", "parentRegionId": "reg_q4", "childIds": ["g_q4"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "t_q1_x", "type": "track", "entityId": "reg_q1", "fieldId": "field_matrix", "trackId": "col_low", "alignInTrack": "center" },
+      { "id": "t_q1_y", "type": "track", "entityId": "reg_q1", "fieldId": "field_matrix", "trackId": "row_high", "alignInTrack": "center" },
+      { "id": "t_q2_x", "type": "track", "entityId": "reg_q2", "fieldId": "field_matrix", "trackId": "col_high", "alignInTrack": "center" },
+      { "id": "t_q2_y", "type": "track", "entityId": "reg_q2", "fieldId": "field_matrix", "trackId": "row_high", "alignInTrack": "center" },
+      { "id": "t_q3_x", "type": "track", "entityId": "reg_q3", "fieldId": "field_matrix", "trackId": "col_low", "alignInTrack": "center" },
+      { "id": "t_q3_y", "type": "track", "entityId": "reg_q3", "fieldId": "field_matrix", "trackId": "row_low", "alignInTrack": "center" },
+      { "id": "t_q4_x", "type": "track", "entityId": "reg_q4", "fieldId": "field_matrix", "trackId": "col_high", "alignInTrack": "center" },
+      { "id": "t_q4_y", "type": "track", "entityId": "reg_q4", "fieldId": "field_matrix", "trackId": "row_low", "alignInTrack": "center" }
+    ]
+  }
+}
+```
+
+---
+
+## 3. `cartesian` Pyramids & Layered Tiers
+
+Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) inside an invisible `stack_v` (`align: "center"`) frame so every tier aligns symmetrically with zero coordinate math:
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_pyramid",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_pyramid": {
+        "id": "field_pyramid",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "cartesian",
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_frame": {
+        "id": "reg_frame",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_pyramid",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle" },
+        "tokenOverrides": { "fill": "none", "stroke": "none" }
+      },
+      "reg_tier_top": {
+        "id": "reg_tier_top",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_pyramid",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle", "width": 160 }
+      },
+      "reg_tier_mid": {
+        "id": "reg_tier_mid",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_pyramid",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle", "width": 260 }
+      },
+      "reg_tier_base": {
+        "id": "reg_tier_base",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_pyramid",
+        "clipChildren": false,
+        "definition": { "mode": "parametric", "shape": "rectangle", "width": 360 }
+      }
+    },
+    "paths": {},
+    "glyphs": {
+      "g_top": { "id": "g_top", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_pyramid", "content": { "contentType": "text", "text": "E2E Smoke Tests", "align": "center" } },
+      "g_mid": { "id": "g_mid", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_pyramid", "content": { "contentType": "text", "text": "Service Integration Tests", "align": "center" } },
+      "g_base": { "id": "g_base", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_pyramid", "content": { "contentType": "text", "text": "Deterministic Unit & Schema Tests", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_top", "type": "contain", "parentRegionId": "reg_tier_top", "childIds": ["g_top"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_mid", "type": "contain", "parentRegionId": "reg_tier_mid", "childIds": ["g_mid"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_base", "type": "contain", "parentRegionId": "reg_tier_base", "childIds": ["g_base"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_pyramid", "type": "contain", "parentRegionId": "reg_frame", "childIds": ["reg_tier_top", "reg_tier_mid", "reg_tier_base"], "layout": "stack_v", "align": "center", "paddingToken": "space.none", "gapToken": "space.sm" }
+    ]
+  }
+}
+```
+
+---
+
+## 4. Nested `contain` Containers (Composite Architecture Cards)
+
+Compose multi-level `ContainConstraint` trees (`stack_v` $\rightarrow$ `stack_h` / `grid`) where outer zones size bottom-up around inner sub-containers and circular milestone badges:
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "cartesian",
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_cluster": { "id": "reg_cluster", "kind": "region", "zIndex": 1, "semanticRole": "zone.boundary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_row": { "id": "reg_row", "kind": "region", "zIndex": 2, "semanticRole": "zone.boundary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" }, "tokenOverrides": { "fill": "none", "stroke": "none" } },
+      "reg_pod_a": { "id": "reg_pod_a", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_pod_b": { "id": "reg_pod_b", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_store": { "id": "reg_store", "kind": "region", "zIndex": 10, "semanticRole": "entity.secondary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "cylinder" } }
+    },
+    "paths": {
+      "p_a_store": { "id": "p_a_store", "kind": "path", "zIndex": 12, "semanticRole": "connector.sync", "fieldId": "field_root", "curveType": "orthogonal", "start": { "targetIds": ["reg_pod_a"], "port": "bottom" }, "end": { "targetIds": ["reg_store"], "port": "top" }, "startMarker": "none", "endMarker": "arrow_filled" },
+      "p_b_store": { "id": "p_b_store", "kind": "path", "zIndex": 12, "semanticRole": "connector.sync", "fieldId": "field_root", "curveType": "orthogonal", "start": { "targetIds": ["reg_pod_b"], "port": "bottom" }, "end": { "targetIds": ["reg_store"], "port": "top" }, "startMarker": "none", "endMarker": "arrow_filled" }
+    },
+    "glyphs": {
+      "g_cluster": { "id": "g_cluster", "kind": "glyph", "zIndex": 3, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "VPC Compute Cell", "align": "left" } },
+      "g_pod_a": { "id": "g_pod_a", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Worker A", "align": "center" } },
+      "g_pod_b": { "id": "g_pod_b", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Worker B", "align": "center" } },
+      "g_store": { "id": "g_store", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Shared State DB", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_pod_a", "type": "contain", "parentRegionId": "reg_pod_a", "childIds": ["g_pod_a"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_pod_b", "type": "contain", "parentRegionId": "reg_pod_b", "childIds": ["g_pod_b"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_row", "type": "contain", "parentRegionId": "reg_row", "childIds": ["reg_pod_a", "reg_pod_b"], "layout": "stack_h", "align": "center", "paddingToken": "space.none", "gapToken": "space.lg" },
+      { "id": "c_store", "type": "contain", "parentRegionId": "reg_store", "childIds": ["g_store"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_cluster", "type": "contain", "parentRegionId": "reg_cluster", "childIds": ["g_cluster", "reg_row", "reg_store"], "layout": "stack_v", "align": "center", "paddingToken": "space.lg", "gapToken": "space.xl" }
+    ]
+  }
+}
+```

@@ -196,6 +196,12 @@
       "lineHeight": "{primitives.font.lineHeight.tight}"
     },
 
+    "zone.lane": {
+      "strokeWidth": "{primitives.border.width.hairline}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "cornerRadius": "{primitives.radius.none}"
+    },
+
     "zone.overlap.venn_a": {
       "fill": "{primitives.color.neutral.700}",
       "fillOpacity": 0.08,

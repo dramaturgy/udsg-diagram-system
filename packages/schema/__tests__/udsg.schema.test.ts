@@ -450,6 +450,35 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(result.valid).toBe(true);
   });
 
+  it("validates optional Glyph.rotation and parametric shape: 'circle' while rejecting invalid rotation types", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.regions.reg_badge = {
+      id: "reg_badge",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.accent",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "circle" },
+    };
+    graph.entities.glyphs.glyph_vertical = {
+      id: "glyph_vertical",
+      kind: "glyph",
+      zIndex: 3,
+      semanticRole: "glyph.label.node",
+      fieldId: "field_root",
+      rotation: -90,
+      content: { contentType: "text", text: "Vertical Lane" },
+    };
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    const invalidRotation = structuredClone(graph) as unknown as {
+      entities: { glyphs: Record<string, Record<string, unknown>> };
+    };
+    invalidRotation.entities.glyphs.glyph_vertical!.rotation = "-90deg";
+    expect(isValidSceneGraph(invalidRotation)).toBe(false);
+  });
+
   describe("rejects payloads that violate udsg.types.ts invariants", () => {
     it("rejects unsupported schema versions and missing root fields", () => {
       const wrongVersion = { ...createMinimalSceneGraph(), version: "2.0.0" };

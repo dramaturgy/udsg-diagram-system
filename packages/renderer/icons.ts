@@ -120,13 +120,28 @@ export function renderVectorIconGroup(params: {
   stroke: string;
   fill: string;
   strokeWidth: number;
+  rotation?: { deg: number; cx: number; cy: number };
 }): string {
-  const { id, iconKey, x, y, width, height, stroke, fill, strokeWidth } = params;
+  const {
+    id,
+    iconKey,
+    x,
+    y,
+    width,
+    height,
+    stroke,
+    fill,
+    strokeWidth,
+    rotation,
+  } = params;
   const sx = width / 24;
   const sy = height / 24;
   const minScale = Math.max(0.1, Math.min(sx, sy));
   const scaledStrokeWidth = Math.max(1, strokeWidth / minScale);
   const body = resolveIconBody(iconKey);
+  const rotatePrefix = rotation
+    ? `rotate(${fmt(rotation.deg)} ${fmt(rotation.cx)} ${fmt(rotation.cy)}) `
+    : "";
 
-  return `<g id="${escapeAttr(id)}" data-icon-key="${escapeAttr(iconKey)}" transform="translate(${fmt(x)} ${fmt(y)}) scale(${fmt(sx)} ${fmt(sy)})" fill="${escapeAttr(fill || "none")}" stroke="${escapeAttr(stroke)}" stroke-width="${fmt(scaledStrokeWidth)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  return `<g id="${escapeAttr(id)}" data-icon-key="${escapeAttr(iconKey)}" transform="${rotatePrefix}translate(${fmt(x)} ${fmt(y)}) scale(${fmt(sx)} ${fmt(sy)})" fill="${escapeAttr(fill || "none")}" stroke="${escapeAttr(stroke)}" stroke-width="${fmt(scaledStrokeWidth)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
 }

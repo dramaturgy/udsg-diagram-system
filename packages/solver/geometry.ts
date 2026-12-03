@@ -82,7 +82,7 @@ export function closeRing(points: PolygonPair[]): PolygonRing {
  * Discretizes a solved parametric `Region` shape into a closed polygon ring.
  */
 export function discretizeParametricShape(
-  shape: "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
+  shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
   bounds: BoundingBox
 ): MultiPolygonGeometry {
   const { x, y, width: w, height: h } = bounds;
@@ -137,6 +137,17 @@ export function discretizeParametricShape(
           ],
         ],
       ];
+    }
+
+    case "circle": {
+      const r = Math.min(w, h) / 2;
+      const ring: PolygonRing = [];
+      for (let i = 0; i < ELLIPSE_SEGMENTS; i++) {
+        const theta = (2 * Math.PI * i) / ELLIPSE_SEGMENTS;
+        ring.push([cx + r * Math.cos(theta), cy + r * Math.sin(theta)]);
+      }
+      ring.push([ring[0]![0], ring[0]![1]]);
+      return [[ring]];
     }
 
     case "ellipse": {

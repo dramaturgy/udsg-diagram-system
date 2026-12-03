@@ -138,7 +138,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "mode": { "const": "parametric" },
-                    "shape": { "enum": ["rectangle", "ellipse", "diamond", "hexagon", "cylinder"] },
+                    "shape": { "enum": ["rectangle", "circle", "ellipse", "diamond", "hexagon", "cylinder"] },
                     "width": { "type": "number", "minimum": 0 },
                     "height": { "type": "number", "minimum": 0 }
                   }
@@ -228,6 +228,7 @@
           "properties": {
             "kind": { "const": "glyph" },
             "fieldId": { "$ref": "#/$defs/EntityID" },
+            "rotation": { "type": "number" },
             "content": {
               "oneOf": [
                 {

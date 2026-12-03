@@ -16,6 +16,8 @@ export interface MeasuredGlyph {
   id: EntityID;
   width: number;
   height: number;
+  unrotatedWidth: number;
+  unrotatedHeight: number;
   lines: string[];
   style: ResolvedVisualStyle;
   isContained: boolean;
@@ -212,7 +214,7 @@ export function wrapTextDeterministically(
 // ============================================================================
 
 export function expandForInscribedShape(
-  shape: "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
+  shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
   contentWidth: number,
   contentHeight: number,
   padding: number
@@ -223,6 +225,11 @@ export function expandForInscribedShape(
   switch (shape) {
     case "rectangle":
       return { width: innerW, height: innerH };
+
+    case "circle": {
+      const diameter = Math.max(innerW, innerH) * Math.SQRT2;
+      return { width: diameter, height: diameter };
+    }
 
     case "ellipse":
       // Circumscribed ellipse around (innerW, innerH) has axes sqrt(2) * inner
@@ -276,6 +283,17 @@ export function computeInscribedInnerBox(
       return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
     }
 
+    case "circle": {
+      const inscribedSide = Math.min(w, h) / Math.SQRT2;
+      const side = Math.max(0, inscribedSide - 2 * padding);
+      return {
+        x: x + (w - side) / 2,
+        y: y + (h - side) / 2,
+        width: side,
+        height: side,
+      };
+    }
+
     case "ellipse": {
       const inscribedW = w / Math.SQRT2;
       const inscribedH = h / Math.SQRT2;
@@ -318,6 +336,29 @@ export function computeInscribedInnerBox(
 // PASS 1 ENTRY POINT
 // ============================================================================
 
+function computeRotatedGlyphAabb(
+  unrotatedWidth: number,
+  unrotatedHeight: number,
+  rotationDeg: number | undefined
+): { width: number; height: number } {
+  const deg =
+    rotationDeg !== undefined && Number.isFinite(rotationDeg)
+      ? rotationDeg % 360
+      : 0;
+  if (Math.abs(deg) <= 1e-6 || (unrotatedWidth === 0 && unrotatedHeight === 0)) {
+    return { width: unrotatedWidth, height: unrotatedHeight };
+  }
+  const rad = (deg * Math.PI) / 180;
+  const rawCos = Math.abs(Math.cos(rad));
+  const rawSin = Math.abs(Math.sin(rad));
+  const absCos = rawCos <= 1e-12 ? 0 : rawCos >= 1 - 1e-12 ? 1 : rawCos;
+  const absSin = rawSin <= 1e-12 ? 0 : rawSin >= 1 - 1e-12 ? 1 : rawSin;
+  return {
+    width: unrotatedWidth * absCos + unrotatedHeight * absSin,
+    height: unrotatedWidth * absSin + unrotatedHeight * absCos,
+  };
+}
+
 function measureGlyph(
   glyph: Glyph,
   style: ResolvedVisualStyle,
@@ -343,13 +384,20 @@ function measureGlyph(
       ? Math.min(Math.max(0, Math.round(style.padding / 2)), 4)
       : 0;
 
-    const width = payload.text.length === 0 ? 0 : maxLineWidth + 2 * padX;
-    const height = payload.text.length === 0 ? 0 : rawHeight + 2 * padY;
+    const unrotatedWidth = payload.text.length === 0 ? 0 : maxLineWidth + 2 * padX;
+    const unrotatedHeight = payload.text.length === 0 ? 0 : rawHeight + 2 * padY;
+    const { width, height } = computeRotatedGlyphAabb(
+      unrotatedWidth,
+      unrotatedHeight,
+      glyph.rotation
+    );
 
     return {
       id: glyph.id,
       width,
       height,
+      unrotatedWidth,
+      unrotatedHeight,
       lines,
       style,
       isContained,
@@ -360,12 +408,19 @@ function measureGlyph(
     const baseSize = style.size > 0 ? style.size : 20;
     const aspect =
       payload.aspectRatio && payload.aspectRatio > 0 ? payload.aspectRatio : 1;
-    const width = aspect >= 1 ? baseSize * aspect : baseSize;
-    const height = aspect >= 1 ? baseSize : baseSize / aspect;
+    const unrotatedWidth = aspect >= 1 ? baseSize * aspect : baseSize;
+    const unrotatedHeight = aspect >= 1 ? baseSize : baseSize / aspect;
+    const { width, height } = computeRotatedGlyphAabb(
+      unrotatedWidth,
+      unrotatedHeight,
+      glyph.rotation
+    );
     return {
       id: glyph.id,
       width,
       height,
+      unrotatedWidth,
+      unrotatedHeight,
       lines: [],
       style,
       isContained,
@@ -375,10 +430,19 @@ function measureGlyph(
   // raster_image
   const baseSize = style.size > 0 ? style.size : 48;
   const aspect = payload.aspectRatio > 0 ? payload.aspectRatio : 1;
+  const unrotatedWidth = baseSize * aspect;
+  const unrotatedHeight = baseSize;
+  const { width, height } = computeRotatedGlyphAabb(
+    unrotatedWidth,
+    unrotatedHeight,
+    glyph.rotation
+  );
   return {
     id: glyph.id,
-    width: baseSize * aspect,
-    height: baseSize,
+    width,
+    height,
+    unrotatedWidth,
+    unrotatedHeight,
     lines: [],
     style,
     isContained,
@@ -541,14 +605,25 @@ export function runPass1Measure(
       width = expanded.width;
       height = expanded.height;
     } else if (region.definition.mode === "parametric") {
-      width =
-        region.definition.width !== undefined
-          ? region.definition.width
-          : Math.max(48, style.padding * 4);
-      height =
-        region.definition.height !== undefined
-          ? region.definition.height
-          : Math.max(32, style.padding * 2.5);
+      if (region.definition.shape === "circle") {
+        const defaultDiameter = Math.max(36, style.padding * 2.5);
+        const explicitDiameter = Math.max(
+          region.definition.width ?? 0,
+          region.definition.height ?? 0
+        );
+        const d = explicitDiameter > 0 ? explicitDiameter : defaultDiameter;
+        width = d;
+        height = d;
+      } else {
+        width =
+          region.definition.width !== undefined
+            ? region.definition.width
+            : Math.max(48, style.padding * 4);
+        height =
+          region.definition.height !== undefined
+            ? region.definition.height
+            : Math.max(32, style.padding * 2.5);
+      }
     }
 
     if (region.definition.mode === "parametric") {
@@ -557,6 +632,11 @@ export function runPass1Measure(
       }
       if (region.definition.height !== undefined) {
         height = Math.max(height, region.definition.height);
+      }
+      if (region.definition.shape === "circle") {
+        const diameter = Math.max(width, height);
+        width = diameter;
+        height = diameter;
       }
     }
 

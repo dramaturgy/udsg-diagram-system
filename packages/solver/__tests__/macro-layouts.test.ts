@@ -224,7 +224,7 @@ describe("4-Pass Solver — Macro Layouts & Core Guardrails", () => {
     const sceneGraph = compileMacro(swimlaneMacro);
     const solved = solveSceneGraph(sceneGraph, createResolver());
 
-    // 1. Swimlanes do not overlap each other
+    // 1. Swimlanes do not overlap each other and stack edge-to-edge with zero gap (zone.lane)
     const laneIds = ["reg_lane_web", "reg_lane_worker", "reg_lane_storage"];
     for (let i = 0; i < laneIds.length; i++) {
       for (let j = i + 1; j < laneIds.length; j++) {
@@ -236,6 +236,23 @@ describe("4-Pass Solver — Macro Layouts & Core Guardrails", () => {
         ).toBe(false);
       }
     }
+    const rootTracks = solved.fields.field_root!.tracks;
+    expect(rootTracks.track_lane_worker!.start).toBe(
+      rootTracks.track_lane_web!.end
+    );
+    expect(rootTracks.track_lane_storage!.start).toBe(
+      rootTracks.track_lane_worker!.end
+    );
+    expect(solved.regions.reg_lane_worker!.bounds.y).toBeCloseTo(
+      solved.regions.reg_lane_web!.bounds.y +
+        solved.regions.reg_lane_web!.bounds.height,
+      5
+    );
+    expect(solved.regions.reg_lane_storage!.bounds.y).toBeCloseTo(
+      solved.regions.reg_lane_worker!.bounds.y +
+        solved.regions.reg_lane_worker!.bounds.height,
+      5
+    );
 
     // 2. Zero overlapping peer node bounding boxes (including parallel `charge`, `reserve`, `audit` in `worker` lane!)
     const nodeRegionIds = swimlaneMacro.nodes.map((n) => `reg_${n.id}`);

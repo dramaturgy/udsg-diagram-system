@@ -143,7 +143,10 @@ describe("Flowchart Macro Compiler", () => {
       { id: "track_lane_payments", index: 2, axis: "y", size: "auto" },
     ]);
 
-    // Nodes are pinned to their respective swimlane tracks
+    // Nodes are pinned to their respective swimlane tracks, and swimlane regions default to zone.lane
+    expect(graph.entities.regions.reg_lane_frontend?.semanticRole).toBe("zone.lane");
+    expect(graph.entities.regions.reg_lane_orders?.semanticRole).toBe("zone.lane");
+    expect(graph.entities.regions.reg_lane_payments?.semanticRole).toBe("zone.lane");
     const nodeTracks = graph.operators.constraints.filter(
       (c) => c.type === "track" && c.id.startsWith("cst_track_node_")
     );

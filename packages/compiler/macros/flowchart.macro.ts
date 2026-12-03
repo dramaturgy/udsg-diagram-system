@@ -18,6 +18,7 @@ import type {
 
 export type FlowchartNodeShape =
   | "rectangle"
+  | "circle"
   | "ellipse"
   | "diamond"
   | "hexagon"
@@ -217,7 +218,7 @@ export function compileFlowchartMacro(
         id: laneRegionId,
         kind: "region",
         zIndex: 1,
-        semanticRole: lane.semanticRole ?? "zone.boundary",
+        semanticRole: lane.semanticRole ?? "zone.lane",
         fieldId: rootFieldId,
         definition: {
           mode: "parametric",

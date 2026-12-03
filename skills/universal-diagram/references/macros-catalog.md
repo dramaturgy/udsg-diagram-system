@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog
+# UDSG Macros & Domain Composition Catalog (`v1.1.0`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -20,7 +20,7 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
       "id": "lane_id",
       "label": "Swimlane Title",
       "size": "auto",
-      "semanticRole": "zone.boundary",
+      "semanticRole": "zone.lane",
       "tokenOverrides": {}
     }
   ],
@@ -64,7 +64,8 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
 
 ### Key Field Rules & Generated Entity IDs
 - **`direction`:** `"TB"` | `"LR"` | `"BT"` | `"RL"` (defaults to `"LR"` when `lanes` are present, `"TB"` otherwise).
-- **`nodes[].shape`:** `"rectangle"` (default) | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"`.
+- **`lanes[].semanticRole`:** Defaults to `"zone.lane"` (stacks adjacent swimlane tracks edge-to-edge with zero gap).
+- **`nodes[].shape`:** `"rectangle"` (default) | `"circle"` *(use for numbered step/milestone badges)* | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"`.
 - **`nodes[].semanticRole`:** Defaults to `"entity.primary"`. Always use `"semanticRole"` (never `"role"`).
 - **`nodes[].laneId`:** Required on every node when `lanes` is non-empty.
 - **`edges[].kind`:** `"sync"` (default $\rightarrow$ `connector.sync` + `arrow_filled`) | `"async"` ($\rightarrow$ `connector.async` + `arrow_open`).
@@ -140,7 +141,7 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 ```
 
 ### Key Field Rules & Generated Entity IDs
-- **`participants[].shape`:** `"rectangle"` (default) | `"ellipse"` | `"cylinder"` | `"hexagon"`.
+- **`participants[].shape`:** `"rectangle"` (default) | `"circle"` | `"ellipse"` | `"cylinder"` | `"hexagon"`.
 - **`messages[].kind`:** `"sync"` (default, solid + `arrow_filled`) | `"async"` (dashed + `arrow_open`) | `"return"` (dashed + `arrow_open`).
 - **Inline vs. Explicit Activations:**
   - Set `"activate": true` on a call message to open an activation bar on `to`, and `"deactivate": true` on a reply message to close the innermost open bar on `from`.
@@ -154,7 +155,7 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 
 ## 3. Atomic Scene Graph Compositions (Non-Macro Domains)
 
-Diagrams outside `"flowchart"` and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-spec.md`) with zero spatial math:
+Diagrams outside `"flowchart"` and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

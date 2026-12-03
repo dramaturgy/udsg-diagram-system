@@ -16,7 +16,7 @@ import type {
 export interface SequenceParticipant {
   id: string;
   label: string;
-  shape?: "rectangle" | "ellipse" | "cylinder" | "hexagon";
+  shape?: "rectangle" | "circle" | "ellipse" | "cylinder" | "hexagon";
   icon?: string;
   semanticRole?: string;
   tokenOverrides?: Record<string, string | number>;

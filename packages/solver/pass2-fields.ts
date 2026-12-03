@@ -14,7 +14,7 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
-import { clamp, type BoundingBox, type Point2D } from "./geometry.js";
+import { clamp, roundCoord, type BoundingBox, type Point2D } from "./geometry.js";
 import {
   computeInscribedInnerBox,
   type Pass1MeasurementState,
@@ -69,6 +69,22 @@ function collectBooleanOutputIds(
   const ids = new Set<EntityID>();
   for (const op of sceneGraph.operators.booleans) {
     ids.add(op.outputRegionId);
+  }
+  return ids;
+}
+
+function collectNonFreeContainedRegionIds(
+  sceneGraph: UniversalDiagramSceneGraph
+): Set<EntityID> {
+  const ids = new Set<EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "contain" && cst.layout !== "free") {
+      for (const cid of cst.childIds) {
+        if (sceneGraph.entities.regions[cid]) {
+          ids.add(cid);
+        }
+      }
+    }
   }
   return ids;
 }
@@ -500,8 +516,11 @@ function solveTopologicalField(
     marginy: fieldPad,
   });
 
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
   for (const region of fieldRegions) {
-    if (intervalTargetIds.has(region.id)) continue;
+    if (intervalTargetIds.has(region.id) || nonFreeContainedRegionIds.has(region.id)) {
+      continue;
+    }
     const measured = pass1.regions.get(region.id)!;
     if (freeGroupIds.has(region.id)) {
       g.setNode(region.id, { label: region.id, width: 0, height: 0 });
@@ -621,7 +640,9 @@ function solveTopologicalField(
   return finalizeLocalFieldBounds(
     field.id,
     fieldPad,
-    fieldRegions.map((r) => r.id),
+    fieldRegions
+      .filter((r) => !nonFreeContainedRegionIds.has(r.id))
+      .map((r) => r.id),
     regionBounds,
     pathAxialCoords,
     fieldPaths.map((p) => p.id),
@@ -735,6 +756,8 @@ function solveTrackField(
     (c): c is AnchorConstraint => c.type === "anchor"
   );
   const pathLabelSize = new Map<EntityID, { width: number; height: number }>();
+  const minStretchAnchorSizeByTrack = new Map<string, number>();
+  const anchorInset = resolver.resolveNumericToken("space.sm", 8);
   let xStartGutter = 0;
   let yStartGutter = 0;
 
@@ -748,11 +771,31 @@ function solveTrackField(
 
     const targetTracks = trackByEntityAxis.get(anc.targetId);
     if (targetTracks) {
-      if (targetTracks.y?.alignInTrack === "stretch" && anc.position === "left") {
-        xStartGutter = Math.max(xStartGutter, mg.width + 32);
+      if (targetTracks.y?.alignInTrack === "stretch") {
+        if (anc.position === "left") {
+          xStartGutter = Math.max(xStartGutter, mg.width + 32);
+        }
+        const yKey = `y::${targetTracks.y.trackId}`;
+        minStretchAnchorSizeByTrack.set(
+          yKey,
+          Math.max(
+            minStretchAnchorSizeByTrack.get(yKey) ?? 0,
+            mg.height + 2 * anchorInset
+          )
+        );
       }
-      if (targetTracks.x?.alignInTrack === "stretch" && anc.position === "top") {
-        yStartGutter = Math.max(yStartGutter, mg.height + 28);
+      if (targetTracks.x?.alignInTrack === "stretch") {
+        if (anc.position === "top") {
+          yStartGutter = Math.max(yStartGutter, mg.height + 28);
+        }
+        const xKey = `x::${targetTracks.x.trackId}`;
+        minStretchAnchorSizeByTrack.set(
+          xKey,
+          Math.max(
+            minStretchAnchorSizeByTrack.get(xKey) ?? 0,
+            mg.width + 2 * anchorInset
+          )
+        );
       }
     }
   }
@@ -860,9 +903,18 @@ function solveTrackField(
     }
 
     // Subcase B: Track-partitioned axis (optionally coupled with monotonic DistributeConstraints)
-    const hasStretchRegions = fieldRegions.some(
+    const stretchRegionsOnAxis = fieldRegions.filter(
       (r) => trackByEntityAxis.get(r.id)?.[axis]?.alignInTrack === "stretch"
     );
+    const hasStretchRegions = stretchRegionsOnAxis.length > 0;
+    const hasFlushStretchLanes = stretchRegionsOnAxis.some((r) => {
+      if (r.semanticRole === "zone.lane") return true;
+      const style = pass1.regions.get(r.id)?.style;
+      return style !== undefined && style.cornerRadius === 0;
+    });
+    const effectiveStartOrigin = hasFlushStretchLanes
+      ? roundCoord(startOrigin)
+      : startOrigin;
     const laneInnerPad = hasStretchRegions
       ? resolver.resolveNumericToken("space.md", 16)
       : 0;
@@ -978,10 +1030,17 @@ function solveTrackField(
               : 0;
       }
 
-      const resolvedSize =
+      const anchorMinSize =
+        minStretchAnchorSizeByTrack.get(`${axis}::${td.id}`) ?? 0;
+      contentSize = Math.max(contentSize, anchorMinSize);
+
+      const rawResolvedSize =
         typeof td.size === "number"
           ? Math.max(td.size, contentSize)
           : contentSize;
+      const resolvedSize = hasFlushStretchLanes
+        ? roundCoord(rawResolvedSize)
+        : rawResolvedSize;
       trackComputedSizes.set(td.id, resolvedSize);
     }
 
@@ -1008,9 +1067,11 @@ function solveTrackField(
       return undefined;
     };
 
-    const defaultTrackGap = hasStretchRegions
-      ? resolver.resolveNumericToken("space.md", 16)
-      : resolver.resolveNumericToken("space.xl", 32);
+    const defaultTrackGap = hasFlushStretchLanes
+      ? 0
+      : hasStretchRegions
+        ? resolver.resolveNumericToken("space.md", 16)
+        : resolver.resolveNumericToken("space.xl", 32);
 
     if (axis === "x") {
       for (const p of fieldPaths) {
@@ -1026,7 +1087,11 @@ function solveTrackField(
             const neededHalf = 40 + (lbl ? lbl.width + 16 : 0);
             const cur = trackComputedSizes.get(td.id) ?? 0;
             if (neededHalf * 2 > cur) {
-              trackComputedSizes.set(td.id, neededHalf * 2);
+              const nextSz = neededHalf * 2;
+              trackComputedSizes.set(
+                td.id,
+                hasFlushStretchLanes ? roundCoord(nextSz) : nextSz
+              );
             }
           }
         } else if (lbl) {
@@ -1055,7 +1120,11 @@ function solveTrackField(
               if (weightSum > 0) {
                 for (const t of autoTracksInSpan) {
                   const cur = trackComputedSizes.get(t.id) ?? 0;
-                  trackComputedSizes.set(t.id, cur + deficit / weightSum);
+                  const nextSz = cur + deficit / weightSum;
+                  trackComputedSizes.set(
+                    t.id,
+                    hasFlushStretchLanes ? roundCoord(nextSz) : nextSz
+                  );
                 }
               }
             }
@@ -1138,11 +1207,12 @@ function solveTrackField(
       [...dagNodes].sort(),
       dagSizes,
       dagEdges,
-      startOrigin
+      effectiveStartOrigin
     );
 
     for (const td of axisTracks) {
-      const start = solvedDag.get(trackNodeKey(td.id)) ?? startOrigin;
+      const start =
+        solvedDag.get(trackNodeKey(td.id)) ?? effectiveStartOrigin;
       const size = trackComputedSizes.get(td.id) ?? 0;
       solvedTracks[td.id] = {
         id: td.id,
@@ -1434,9 +1504,13 @@ function solveCartesianField(
     intervalLockedAxes
   );
 
-  // Deterministically grid-pack any independent unconstrained Regions
+  // Deterministically grid-pack any independent unconstrained Regions (excluding children inside non-free ContainConstraints)
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
   const freeUnconstrained = fieldRegions.filter(
-    (r) => !constrainedIds.has(r.id) && !freeGroupIds.has(r.id)
+    (r) =>
+      !constrainedIds.has(r.id) &&
+      !freeGroupIds.has(r.id) &&
+      !nonFreeContainedRegionIds.has(r.id)
   );
 
   if (freeUnconstrained.length > 0) {
@@ -1486,7 +1560,9 @@ function solveCartesianField(
   return finalizeLocalFieldBounds(
     field.id,
     fieldPad,
-    fieldRegions.map((r) => r.id),
+    fieldRegions
+      .filter((r) => !nonFreeContainedRegionIds.has(r.id))
+      .map((r) => r.id),
     regionBounds,
     pathAxialCoords,
     fieldPaths.map((p) => p.id),
@@ -1511,7 +1587,8 @@ function solvePolarField(
 ): Pass2FieldLayout {
   const fieldStyle = pass1.fieldStyles.get(field.id)!;
   const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
-  const radialGap = resolver.resolveNumericToken("space.xl", 32);
+  const chordGap = resolver.resolveNumericToken("space.lg", 24);
+  const minBoxGap = resolver.resolveNumericToken("space.sm", 8);
 
   const startAngleDeg = field.polarConfig?.startAngleDeg ?? 0;
   const endAngleDeg = field.polarConfig?.endAngleDeg ?? 360;
@@ -1521,10 +1598,31 @@ function solvePolarField(
       ? endAngleDeg - startAngleDeg
       : 360;
   const isFullCircle = Math.abs(Math.abs(sweepDeg) - 360) < 1e-3;
+  const sweepRad = (Math.abs(sweepDeg) * Math.PI) / 180;
 
   const fieldRegions = Object.values(sceneGraph.entities.regions)
     .filter((r) => r.fieldId === field.id && !booleanOutputIds.has(r.id))
     .sort((a, b) => a.id.localeCompare(b.id));
+
+  const freeContainers = sceneGraph.operators.constraints.filter(
+    (c): c is ContainConstraint =>
+      c.type === "contain" &&
+      c.layout === "free" &&
+      sceneGraph.entities.regions[c.parentRegionId]?.fieldId === field.id &&
+      c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
+  );
+  const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  const nonFreeContainedRegionIds = new Set<EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "contain" && cst.layout !== "free") {
+      for (const cid of cst.childIds) {
+        if (sceneGraph.entities.regions[cid]) {
+          nonFreeContainedRegionIds.add(cid);
+        }
+      }
+    }
+  }
 
   const trackDefs = [...(field.tracks ?? [])];
   const angularTracks = trackDefs
@@ -1550,35 +1648,6 @@ function solvePolarField(
     entry[td.axis] = cst;
   }
 
-  let maxEntityDiag = 0;
-  let maxHalfW = 0;
-  let maxHalfH = 0;
-  for (const r of fieldRegions) {
-    const m = pass1.regions.get(r.id)!;
-    const diag = Math.hypot(m.width, m.height);
-    if (diag > maxEntityDiag) maxEntityDiag = diag;
-    if (m.width / 2 > maxHalfW) maxHalfW = m.width / 2;
-    if (m.height / 2 > maxHalfH) maxHalfH = m.height / 2;
-  }
-
-  const count = Math.max(1, angularTracks.length, fieldRegions.length);
-  const sweepRad = (Math.abs(sweepDeg) * Math.PI) / 180;
-  const minCircumferenceRadius =
-    count > 1 ? (count * (maxEntityDiag + radialGap)) / Math.max(0.5, sweepRad) : 80;
-
-  let radialTrackSpan = 0;
-  for (const rt of radialTracks) {
-    radialTrackSpan +=
-      typeof rt.size === "number" ? rt.size : maxEntityDiag + radialGap;
-  }
-
-  const outerRadius = Math.max(
-    100,
-    minCircumferenceRadius,
-    radialTrackSpan / Math.max(0.1, 1 - innerRadiusRatio)
-  );
-  const innerRadius = outerRadius * innerRadiusRatio;
-
   const solvedTracks: Record<string, SolvedTrackBand> = {};
 
   if (angularTracks.length > 0) {
@@ -1597,7 +1666,204 @@ function solvePolarField(
     });
   }
 
+  // Resolve angular DistributeConstraints first so exact chord widths can be measured per angle
+  const angularByEntity = new Map<EntityID, number>();
+  const angularDists = sceneGraph.operators.constraints.filter(
+    (c): c is DistributeConstraint =>
+      c.type === "distribute" &&
+      c.axis === "angular" &&
+      c.entityIds.some((id) => sceneGraph.entities.regions[id]?.fieldId === field.id)
+  );
+
+  for (const dist of angularDists) {
+    const ids = dist.entityIds.filter(
+      (id) =>
+        sceneGraph.entities.regions[id]?.fieldId === field.id &&
+        !nonFreeContainedRegionIds.has(id)
+    );
+    if (ids.length === 0) continue;
+    const denom = isFullCircle ? ids.length : Math.max(1, ids.length - 1);
+    ids.forEach((eid, idx) => {
+      angularByEntity.set(eid, startAngleDeg + (sweepDeg * idx) / denom);
+    });
+  }
+
+  // Top-level polar layout regions (excluding child badges inside non-free ContainConstraints & boundary_driven polygons)
+  const layoutRegions = fieldRegions.filter(
+    (r) =>
+      !freeGroupIds.has(r.id) &&
+      !nonFreeContainedRegionIds.has(r.id) &&
+      r.definition.mode !== "boundary_driven"
+  );
+
+  const angleDegByRegion = new Map<EntityID, number>();
+  layoutRegions.forEach((r, idx) => {
+    const tAssign = trackByEntityAxis.get(r.id);
+    if (tAssign?.angular && solvedTracks[tAssign.angular.trackId]) {
+      const band = solvedTracks[tAssign.angular.trackId]!;
+      const align = tAssign.angular.alignInTrack ?? "center";
+      angleDegByRegion.set(
+        r.id,
+        align === "start"
+          ? band.start
+          : align === "end"
+            ? band.end
+            : band.start + band.size / 2
+      );
+    } else if (angularByEntity.has(r.id)) {
+      angleDegByRegion.set(r.id, angularByEntity.get(r.id)!);
+    } else {
+      const denom = isFullCircle
+        ? Math.max(1, layoutRegions.length)
+        : Math.max(1, layoutRegions.length - 1);
+      angleDegByRegion.set(r.id, startAngleDeg + (sweepDeg * idx) / denom);
+    }
+  });
+
+  let maxHalfW = 0;
+  let maxHalfH = 0;
+  let maxRadialExtent = 0;
+  for (const r of layoutRegions) {
+    const m = pass1.regions.get(r.id)!;
+    if (m.width / 2 > maxHalfW) maxHalfW = m.width / 2;
+    if (m.height / 2 > maxHalfH) maxHalfH = m.height / 2;
+    const theta = ((angleDegByRegion.get(r.id) ?? 0) * Math.PI) / 180;
+    const radExtent =
+      m.width * Math.abs(Math.cos(theta)) + m.height * Math.abs(Math.sin(theta));
+    if (radExtent > maxRadialExtent) maxRadialExtent = radExtent;
+  }
+
+  const isPinnedCenterHub = (regionId: EntityID): boolean => {
+    const radTrackCst = trackByEntityAxis.get(regionId)?.radial;
+    if (!radTrackCst) return false;
+    const td = trackDefById.get(radTrackCst.trackId);
+    const align = radTrackCst.alignInTrack ?? "center";
+    return (
+      td !== undefined &&
+      td.index === 0 &&
+      td.size === 0 &&
+      (align === "start" || align === "center")
+    );
+  };
+
+  const ringSizingMembers = layoutRegions.filter((r) => {
+    const m = pass1.regions.get(r.id)!;
+    return (m.width > 0 || m.height > 0) && !isPinnedCenterHub(r.id);
+  });
+
+  const chordById = new Map<EntityID, number>();
+  let totalChordCircumference = 0;
+  for (const r of ringSizingMembers) {
+    const m = pass1.regions.get(r.id)!;
+    const theta = ((angleDegByRegion.get(r.id) ?? 0) * Math.PI) / 180;
+    const chord =
+      m.width * Math.abs(Math.sin(theta)) + m.height * Math.abs(Math.cos(theta));
+    chordById.set(r.id, chord);
+    totalChordCircumference += chord + chordGap;
+  }
+
+  const circumferenceRadius =
+    ringSizingMembers.length > 1
+      ? totalChordCircumference / Math.max(0.5, sweepRad)
+      : 0;
+
+  // Pairwise chord & AABB non-overlap lower bound across members sharing a ring
+  let pairwiseMinRadius = 0;
+  const membersByBand = new Map<string, Region[]>();
+  for (const r of ringSizingMembers) {
+    const bandKey = trackByEntityAxis.get(r.id)?.radial?.trackId ?? "__single_ring__";
+    const list = membersByBand.get(bandKey) ?? [];
+    list.push(r);
+    membersByBand.set(bandKey, list);
+  }
+
+  for (const group of membersByBand.values()) {
+    if (group.length < 2) continue;
+
+    // 1. Adjacent angular chord clearance
+    const sortedByAngle = [...group]
+      .map((r) => {
+        const rawDeg = angleDegByRegion.get(r.id) ?? 0;
+        const normDeg = ((rawDeg % 360) + 360) % 360;
+        return { region: r, normDeg, rad: (rawDeg * Math.PI) / 180 };
+      })
+      .sort((a, b) => a.normDeg - b.normDeg || a.region.id.localeCompare(b.region.id));
+
+    const pairCount =
+      isFullCircle && sortedByAngle.length >= 3
+        ? sortedByAngle.length
+        : sortedByAngle.length - 1;
+    for (let i = 0; i < pairCount; i++) {
+      const a = sortedByAngle[i]!;
+      const b = sortedByAngle[(i + 1) % sortedByAngle.length]!;
+      let deltaDeg = b.normDeg - a.normDeg;
+      if (deltaDeg <= 0) deltaDeg += 360;
+      const clampedDeltaRad = Math.min(Math.PI, (deltaDeg * Math.PI) / 180);
+      if (clampedDeltaRad > 1e-3) {
+        const chordA = chordById.get(a.region.id) ?? 0;
+        const chordB = chordById.get(b.region.id) ?? 0;
+        const needed =
+          ((chordA + chordB) / 2 + chordGap) /
+          (2 * Math.sin(clampedDeltaRad / 2));
+        if (needed > pairwiseMinRadius) {
+          pairwiseMinRadius = needed;
+        }
+      }
+    }
+
+    // 2. Pairwise AABB clearance so non-square boxes never graze across horizontal/vertical chords
+    for (let i = 0; i < group.length; i++) {
+      const mI = pass1.regions.get(group[i]!.id)!;
+      const tI = ((angleDegByRegion.get(group[i]!.id) ?? 0) * Math.PI) / 180;
+      for (let j = i + 1; j < group.length; j++) {
+        const mJ = pass1.regions.get(group[j]!.id)!;
+        const tJ = ((angleDegByRegion.get(group[j]!.id) ?? 0) * Math.PI) / 180;
+        const dCos = Math.abs(Math.cos(tJ) - Math.cos(tI));
+        const dSin = Math.abs(Math.sin(tJ) - Math.sin(tI));
+        if (dCos <= 1e-4 && dSin <= 1e-4) continue;
+        const rxNeed =
+          dCos > 1e-4
+            ? (mI.width / 2 + mJ.width / 2 + minBoxGap) / dCos
+            : Number.POSITIVE_INFINITY;
+        const ryNeed =
+          dSin > 1e-4
+            ? (mI.height / 2 + mJ.height / 2 + minBoxGap) / dSin
+            : Number.POSITIVE_INFINITY;
+        const boxNeed = Math.min(rxNeed, ryNeed);
+        if (Number.isFinite(boxNeed) && boxNeed > pairwiseMinRadius) {
+          pairwiseMinRadius = boxNeed;
+        }
+      }
+    }
+  }
+
+  const baseRingRadius =
+    ringSizingMembers.length > 1
+      ? Math.max(24, circumferenceRadius, pairwiseMinRadius)
+      : innerRadiusRatio > 0
+        ? 48
+        : 0;
+
+  let innerRadius: number;
+  let finalOuterRadius: number;
+  let singleRingRadius: number;
+
   if (radialTracks.length > 0) {
+    let radialTrackSpan = 0;
+    for (const rt of radialTracks) {
+      radialTrackSpan +=
+        typeof rt.size === "number"
+          ? rt.size
+          : Math.max(32, maxRadialExtent) + chordGap;
+    }
+
+    const outerRadius = Math.max(
+      48,
+      baseRingRadius,
+      radialTrackSpan / Math.max(0.1, 1 - innerRadiusRatio)
+    );
+    innerRadius = outerRadius * innerRadiusRatio;
+
     const availableRadial = Math.max(40, outerRadius - innerRadius);
     let fixedSum = 0;
     let autoCount = 0;
@@ -1621,62 +1887,46 @@ function solvePolarField(
       };
       cursorR += sz;
     }
-  }
 
-  const finalOuterRadius = Math.max(
-    outerRadius,
-    ...Object.values(solvedTracks)
-      .filter((t) => t.axis === "radial")
-      .map((t) => t.end)
-  );
+    finalOuterRadius = Math.max(
+      outerRadius,
+      ...Object.values(solvedTracks)
+        .filter((t) => t.axis === "radial")
+        .map((t) => t.end)
+    );
+    singleRingRadius = (innerRadius + finalOuterRadius) / 2;
+  } else {
+    singleRingRadius =
+      innerRadiusRatio > 0
+        ? baseRingRadius / Math.max(0.2, 1 - innerRadiusRatio)
+        : baseRingRadius;
+    finalOuterRadius = singleRingRadius;
+    innerRadius = singleRingRadius * innerRadiusRatio;
+  }
 
   const originX = fieldPad + finalOuterRadius + maxHalfW;
   const originY = fieldPad + finalOuterRadius + maxHalfH;
   const polarOrigin: Point2D = { x: originX, y: originY };
 
-  // Angular DistributeConstraints
-  const angularByEntity = new Map<EntityID, number>();
-  const angularDists = sceneGraph.operators.constraints.filter(
-    (c): c is DistributeConstraint =>
-      c.type === "distribute" &&
-      c.axis === "angular" &&
-      c.entityIds.some((id) => sceneGraph.entities.regions[id]?.fieldId === field.id)
-  );
-
-  for (const dist of angularDists) {
-    const ids = dist.entityIds.filter(
-      (id) => sceneGraph.entities.regions[id]?.fieldId === field.id
-    );
-    if (ids.length === 0) continue;
-    const denom = isFullCircle ? ids.length : Math.max(1, ids.length - 1);
-    ids.forEach((eid, idx) => {
-      angularByEntity.set(eid, startAngleDeg + (sweepDeg * idx) / denom);
-    });
-  }
-
   // Place Regions in polar space
-  fieldRegions.forEach((r, idx) => {
+  for (const r of fieldRegions) {
     const m = pass1.regions.get(r.id)!;
-    const tAssign = trackByEntityAxis.get(r.id);
-
-    let angleDeg: number;
-    if (tAssign?.angular && solvedTracks[tAssign.angular.trackId]) {
-      const band = solvedTracks[tAssign.angular.trackId]!;
-      const align = tAssign.angular.alignInTrack ?? "center";
-      angleDeg =
-        align === "start"
-          ? band.start
-          : align === "end"
-            ? band.end
-            : band.start + band.size / 2;
-    } else if (angularByEntity.has(r.id)) {
-      angleDeg = angularByEntity.get(r.id)!;
-    } else {
-      const denom = isFullCircle
-        ? Math.max(1, fieldRegions.length)
-        : Math.max(1, fieldRegions.length - 1);
-      angleDeg = startAngleDeg + (sweepDeg * idx) / denom;
+    if (
+      freeGroupIds.has(r.id) ||
+      nonFreeContainedRegionIds.has(r.id) ||
+      r.definition.mode === "boundary_driven"
+    ) {
+      regionBounds.set(r.id, {
+        x: originX - m.width / 2,
+        y: originY - m.height / 2,
+        width: m.width,
+        height: m.height,
+      });
+      continue;
     }
+
+    const tAssign = trackByEntityAxis.get(r.id);
+    const angleDeg = angleDegByRegion.get(r.id) ?? startAngleDeg;
 
     let radius: number;
     if (tAssign?.radial && solvedTracks[tAssign.radial.trackId]) {
@@ -1689,7 +1939,7 @@ function solvePolarField(
             ? band.end
             : band.start + band.size / 2;
     } else {
-      radius = (innerRadius + finalOuterRadius) / 2;
+      radius = singleRingRadius;
     }
 
     const rad = (angleDeg * Math.PI) / 180;
@@ -1702,7 +1952,7 @@ function solvePolarField(
       width: m.width,
       height: m.height,
     });
-  });
+  }
 
   const offsets = sceneGraph.operators.constraints.filter(
     (c): c is OffsetConstraint =>
@@ -1718,6 +1968,8 @@ function solvePolarField(
     pathAxialCoords,
     intervalLockedAxes
   );
+
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 
   const diameterW = 2 * (finalOuterRadius + maxHalfW + fieldPad);
   const diameterH = 2 * (finalOuterRadius + maxHalfH + fieldPad);
@@ -2036,7 +2288,14 @@ function positionContainedChildren(
     }
   };
 
-  for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
+  const sortedRegionIds = Object.keys(sceneGraph.entities.regions).sort();
+  for (const regionId of sortedRegionIds) {
+    if (!nonFreeContainedRegionIds.has(regionId)) {
+      placeForParent(regionId);
+    }
+  }
+  for (const regionId of sortedRegionIds) {
     placeForParent(regionId);
   }
 }

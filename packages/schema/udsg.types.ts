@@ -81,7 +81,7 @@ export interface Field extends BaseEntity {
 export type RegionDefinition =
   | {
       mode: "parametric";
-      shape: "rectangle" | "ellipse" | "diamond" | "hexagon" | "cylinder";
+      shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder";
       /** Optional explicit dimensions; usually omitted and driven by Constraints */
       width?: number;
       height?: number;
@@ -158,6 +158,8 @@ export interface Glyph extends BaseEntity {
   kind: "glyph";
   fieldId: EntityID;
   content: GlyphPayload;
+  /** Optional clockwise rotation in degrees (e.g., -90 for vertical swimlane headers) */
+  rotation?: number;
 }
 
 // ============================================================================

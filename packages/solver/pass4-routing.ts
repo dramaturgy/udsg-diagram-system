@@ -6,6 +6,7 @@ import type {
   PathEndpoint,
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
+import type { DesignTokenResolver } from "@udsg/tokens";
 import {
   boxesOverlap,
   buildPolylineSvgPath,
@@ -294,14 +295,18 @@ function resolveEndpointPointAndPort(
   oppositeHint: Point2D,
   axial: { x?: number; y?: number } | undefined,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
-  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  overridePort?: CardinalPort,
+  slotT?: number
 ): { point: Point2D; port: CardinalPort } {
   const reg = pass3Regions.get(resolvedTargetId);
   if (reg) {
     const b = reg.bounds;
     let port: CardinalPort;
 
-    if (endpoint.port && endpoint.port !== "auto") {
+    if (overridePort) {
+      port = overridePort;
+    } else if (endpoint.port && endpoint.port !== "auto") {
       port = endpoint.port;
     } else if (axial?.y !== undefined) {
       // Guardrail #3: Horizontal axial path attaches to left/right side face
@@ -328,12 +333,14 @@ function resolveEndpointPointAndPort(
       return { point: { ...reg.centroid }, port: "center" };
     }
 
+    const effectiveT = endpoint.t ?? slotT;
+
     if (port === "left" || port === "right") {
       // Guardrail #3: Preserve Pass-2 solved Y instead of snapping to height / 2
       const y =
-        axial?.y !== undefined && endpoint.t === undefined
+        axial?.y !== undefined && effectiveT === undefined
           ? clamp(axial.y, b.y, b.y + b.height)
-          : b.y + b.height * (endpoint.t ?? 0.5);
+          : b.y + b.height * (effectiveT ?? 0.5);
       const fallbackX = port === "left" ? b.x : b.x + b.width;
       const x = intersectPolygonHorizontal(reg.polygons, y, port, fallbackX);
       return { point: { x, y }, port };
@@ -341,9 +348,9 @@ function resolveEndpointPointAndPort(
 
     // top | bottom
     const x =
-      axial?.x !== undefined && endpoint.t === undefined
+      axial?.x !== undefined && effectiveT === undefined
         ? clamp(axial.x, b.x, b.x + b.width)
-        : b.x + b.width * (endpoint.t ?? 0.5);
+        : b.x + b.width * (effectiveT ?? 0.5);
     const fallbackY = port === "top" ? b.y : b.y + b.height;
     const y = intersectPolygonVertical(reg.polygons, x, port, fallbackY);
     return { point: { x, y }, port };
@@ -387,9 +394,215 @@ function resolveEndpointPointAndPort(
   return { point: { x: axial?.x ?? 0, y: axial?.y ?? 0 }, port: "center" };
 }
 
-// ============================================================================
-// OBSTACLE COLLECTION & DETERMINISTIC H/V CHANNEL A* ROUTING
-// ============================================================================
+interface FaceSlotAssignment {
+  port: Exclude<CardinalPort, "center">;
+  t: number;
+}
+
+interface FaceSlotCandidate {
+  key: string;
+  pathId: EntityID;
+  role: "start" | "end";
+  port: Exclude<CardinalPort, "center">;
+  oppositeCrossCoord: number;
+}
+
+function getPreliminaryTargetHintPoint(
+  targetId: EntityID,
+  axial: { x?: number; y?: number } | undefined,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  emptyPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  depth = 0
+): Point2D {
+  if (pass3Regions.has(targetId) || depth > 3) {
+    return getTargetHintPoint(targetId, axial, pass3Regions, emptyPaths);
+  }
+  const refPath = sceneGraph.entities.paths[targetId];
+  if (refPath) {
+    const sId = resolveEndpointTargetId(
+      refPath.start,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+    const eId = resolveEndpointTargetId(
+      refPath.end,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+    const sPt = getPreliminaryTargetHintPoint(
+      sId,
+      undefined,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths,
+      depth + 1
+    );
+    const ePt = getPreliminaryTargetHintPoint(
+      eId,
+      undefined,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths,
+      depth + 1
+    );
+    const minX = Math.min(sPt.x, ePt.x);
+    const maxX = Math.max(sPt.x, ePt.x);
+    const minY = Math.min(sPt.y, ePt.y);
+    const maxY = Math.max(sPt.y, ePt.y);
+    return {
+      x: axial?.x !== undefined ? clamp(axial.x, minX, maxX) : (sPt.x + ePt.x) / 2,
+      y: axial?.y !== undefined ? clamp(axial.y, minY, maxY) : (sPt.y + ePt.y) / 2,
+    };
+  }
+  return { x: axial?.x ?? 0, y: axial?.y ?? 0 };
+}
+
+/**
+ * Pre-groups eligible Path endpoints sharing a `(regionId, port)` cardinal face
+ * (`top`, `bottom`, `left`, `right`) and distributes N >= 2 slots evenly across `[0.2, 0.8]`
+ * sorted by the opposite endpoint's cross-axis coordinate.
+ *
+ * Guardrail: Endpoints with an explicit `endpoint.t` or a Pass-2 `pathAxialCoords`
+ * lock on the face's cross-axis are left untouched.
+ */
+function computeMultiPortFaceSlots(
+  orderedPaths: readonly Path[],
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass2: Pass2State,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
+): Map<string, FaceSlotAssignment> {
+  const emptyPaths = new Map<EntityID, RoutedPathResult>();
+  const candidatesByFace = new Map<string, FaceSlotCandidate[]>();
+  const assignments = new Map<string, FaceSlotAssignment>();
+
+  for (const path of orderedPaths) {
+    const startTargetId = resolveEndpointTargetId(
+      path.start,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+    const endTargetId = resolveEndpointTargetId(
+      path.end,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+
+    if (path.curveType === "orthogonal" && startTargetId === endTargetId) {
+      continue;
+    }
+
+    const axial = pass2.pathAxialCoords.get(path.id);
+    const startHint = getPreliminaryTargetHintPoint(
+      startTargetId,
+      axial,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+    const endHint = getPreliminaryTargetHintPoint(
+      endTargetId,
+      axial,
+      sceneGraph,
+      pass3Regions,
+      emptyPaths
+    );
+
+    const startInitial = resolveEndpointPointAndPort(
+      path.start,
+      startTargetId,
+      endHint,
+      axial,
+      pass3Regions,
+      emptyPaths
+    );
+    const endInitial = resolveEndpointPointAndPort(
+      path.end,
+      endTargetId,
+      startInitial.point,
+      axial,
+      pass3Regions,
+      emptyPaths
+    );
+
+    if (
+      pass3Regions.has(startTargetId) &&
+      startInitial.port !== "center" &&
+      path.start.t === undefined
+    ) {
+      const isHorizontalFace =
+        startInitial.port === "left" || startInitial.port === "right";
+      const hasAxialCrossLock = isHorizontalFace
+        ? axial?.y !== undefined
+        : axial?.x !== undefined;
+      if (!hasAxialCrossLock) {
+        const faceKey = `${startTargetId}::${startInitial.port}`;
+        const list = candidatesByFace.get(faceKey) ?? [];
+        list.push({
+          key: `${path.id}:start`,
+          pathId: path.id,
+          role: "start",
+          port: startInitial.port,
+          oppositeCrossCoord: isHorizontalFace
+            ? endInitial.point.y
+            : endInitial.point.x,
+        });
+        candidatesByFace.set(faceKey, list);
+      }
+    }
+
+    if (
+      pass3Regions.has(endTargetId) &&
+      endInitial.port !== "center" &&
+      path.end.t === undefined
+    ) {
+      const isHorizontalFace =
+        endInitial.port === "left" || endInitial.port === "right";
+      const hasAxialCrossLock = isHorizontalFace
+        ? axial?.y !== undefined
+        : axial?.x !== undefined;
+      if (!hasAxialCrossLock) {
+        const faceKey = `${endTargetId}::${endInitial.port}`;
+        const list = candidatesByFace.get(faceKey) ?? [];
+        list.push({
+          key: `${path.id}:end`,
+          pathId: path.id,
+          role: "end",
+          port: endInitial.port,
+          oppositeCrossCoord: isHorizontalFace
+            ? startInitial.point.y
+            : startInitial.point.x,
+        });
+        candidatesByFace.set(faceKey, list);
+      }
+    }
+  }
+
+  for (const group of candidatesByFace.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => {
+      const diff = a.oppositeCrossCoord - b.oppositeCrossCoord;
+      if (Math.abs(diff) > 1e-6) return diff;
+      const idCmp = a.pathId.localeCompare(b.pathId);
+      if (idCmp !== 0) return idCmp;
+      return a.role === b.role ? 0 : a.role === "start" ? -1 : 1;
+    });
+
+    const count = group.length;
+    group.forEach((cand, index) => {
+      assignments.set(cand.key, {
+        port: cand.port,
+        t: 0.2 + (0.6 * index) / (count - 1),
+      });
+    });
+  }
+
+  return assignments;
+}
 
 function collectEntityFieldLineage(
   entityId: EntityID,
@@ -973,22 +1186,179 @@ function routeOrthogonalPath(
     height: obs.height + 2 * clearance,
   }));
 
-  // 3. Direct straight orthogonal line when collinear & unobstructed
-  const horizontallyAligned =
-    Math.abs(startPt.y - endPt.y) <= 0.05 &&
-    ((startPort === "right" && endPort === "left" && startPt.x <= endPt.x) ||
-      (startPort === "left" && endPort === "right" && startPt.x >= endPt.x));
-  const verticallyAligned =
-    Math.abs(startPt.x - endPt.x) <= 0.05 &&
-    ((startPort === "bottom" && endPort === "top" && startPt.y <= endPt.y) ||
-      (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y));
+  // 3. Collinear <= 4px fast-path for opposing cardinal ports when unobstructed
+  const isOpposingHorizontal =
+    (startPort === "right" && endPort === "left" && startPt.x <= endPt.x) ||
+    (startPort === "left" && endPort === "right" && startPt.x >= endPt.x);
+  const isOpposingVertical =
+    (startPort === "bottom" && endPort === "top" && startPt.y <= endPt.y) ||
+    (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y);
 
-  if (horizontallyAligned || verticallyAligned) {
-    const clear = !inflatedObstacles.some((obs) =>
-      segmentIntersectsBoxInterior(startPt, endPt, obs)
-    );
-    if (clear) {
-      return [startPt, endPt];
+  if (isOpposingHorizontal && Math.abs(startPt.y - endPt.y) <= 4) {
+    let alignedStart = startPt;
+    let alignedEnd = endPt;
+    let validSnap = true;
+
+    if (Math.abs(startPt.y - endPt.y) > 1e-4) {
+      const startReg = pass3Regions.get(startTargetId);
+      const endReg = pass3Regions.get(endTargetId);
+      const sInset = startReg ? Math.min(2, startReg.bounds.height * 0.2) : 0;
+      const eInset = endReg ? Math.min(2, endReg.bounds.height * 0.2) : 0;
+      const sLo = startReg ? startReg.bounds.y + sInset : startPt.y;
+      const sHi = startReg
+        ? startReg.bounds.y + startReg.bounds.height - sInset
+        : startPt.y;
+      const eLo = endReg ? endReg.bounds.y + eInset : endPt.y;
+      const eHi = endReg
+        ? endReg.bounds.y + endReg.bounds.height - eInset
+        : endPt.y;
+
+      let overlapLo = Math.max(sLo, eLo);
+      let overlapHi = Math.min(sHi, eHi);
+      if (overlapLo > overlapHi) {
+        const rawSLo = startReg ? startReg.bounds.y : startPt.y;
+        const rawSHi = startReg
+          ? startReg.bounds.y + startReg.bounds.height
+          : startPt.y;
+        const rawELo = endReg ? endReg.bounds.y : endPt.y;
+        const rawEHi = endReg
+          ? endReg.bounds.y + endReg.bounds.height
+          : endPt.y;
+        overlapLo = Math.max(rawSLo, rawELo);
+        overlapHi = Math.min(rawSHi, rawEHi);
+      }
+
+      if (overlapLo <= overlapHi + 1e-4) {
+        const preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
+        const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
+        const startSide = startPort as "left" | "right";
+        const endSide = endPort as "left" | "right";
+        const alignedStartX = startReg
+          ? intersectPolygonHorizontal(
+              startReg.polygons,
+              sharedY,
+              startSide,
+              startSide === "left"
+                ? startReg.bounds.x
+                : startReg.bounds.x + startReg.bounds.width
+            )
+          : startPt.x;
+        const alignedEndX = endReg
+          ? intersectPolygonHorizontal(
+              endReg.polygons,
+              sharedY,
+              endSide,
+              endSide === "left"
+                ? endReg.bounds.x
+                : endReg.bounds.x + endReg.bounds.width
+            )
+          : endPt.x;
+
+        validSnap =
+          (startPort === "right" &&
+            endPort === "left" &&
+            alignedStartX <= alignedEndX) ||
+          (startPort === "left" &&
+            endPort === "right" &&
+            alignedStartX >= alignedEndX);
+        alignedStart = { x: alignedStartX, y: sharedY };
+        alignedEnd = { x: alignedEndX, y: sharedY };
+      } else {
+        validSnap = false;
+      }
+    }
+
+    if (validSnap) {
+      const clear = !inflatedObstacles.some((obs) =>
+        segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+      );
+      if (clear) {
+        return [alignedStart, alignedEnd];
+      }
+    }
+  }
+
+  if (isOpposingVertical && Math.abs(startPt.x - endPt.x) <= 4) {
+    let alignedStart = startPt;
+    let alignedEnd = endPt;
+    let validSnap = true;
+
+    if (Math.abs(startPt.x - endPt.x) > 1e-4) {
+      const startReg = pass3Regions.get(startTargetId);
+      const endReg = pass3Regions.get(endTargetId);
+      const sInset = startReg ? Math.min(2, startReg.bounds.width * 0.2) : 0;
+      const eInset = endReg ? Math.min(2, endReg.bounds.width * 0.2) : 0;
+      const sLo = startReg ? startReg.bounds.x + sInset : startPt.x;
+      const sHi = startReg
+        ? startReg.bounds.x + startReg.bounds.width - sInset
+        : startPt.x;
+      const eLo = endReg ? endReg.bounds.x + eInset : endPt.x;
+      const eHi = endReg
+        ? endReg.bounds.x + endReg.bounds.width - eInset
+        : endPt.x;
+
+      let overlapLo = Math.max(sLo, eLo);
+      let overlapHi = Math.min(sHi, eHi);
+      if (overlapLo > overlapHi) {
+        const rawSLo = startReg ? startReg.bounds.x : startPt.x;
+        const rawSHi = startReg
+          ? startReg.bounds.x + startReg.bounds.width
+          : startPt.x;
+        const rawELo = endReg ? endReg.bounds.x : endPt.x;
+        const rawEHi = endReg
+          ? endReg.bounds.x + endReg.bounds.width
+          : endPt.x;
+        overlapLo = Math.max(rawSLo, rawELo);
+        overlapHi = Math.min(rawSHi, rawEHi);
+      }
+
+      if (overlapLo <= overlapHi + 1e-4) {
+        const preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
+        const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
+        const startSide = startPort as "top" | "bottom";
+        const endSide = endPort as "top" | "bottom";
+        const alignedStartY = startReg
+          ? intersectPolygonVertical(
+              startReg.polygons,
+              sharedX,
+              startSide,
+              startSide === "top"
+                ? startReg.bounds.y
+                : startReg.bounds.y + startReg.bounds.height
+            )
+          : startPt.y;
+        const alignedEndY = endReg
+          ? intersectPolygonVertical(
+              endReg.polygons,
+              sharedX,
+              endSide,
+              endSide === "top"
+                ? endReg.bounds.y
+                : endReg.bounds.y + endReg.bounds.height
+            )
+          : endPt.y;
+
+        validSnap =
+          (startPort === "bottom" &&
+            endPort === "top" &&
+            alignedStartY <= alignedEndY) ||
+          (startPort === "top" &&
+            endPort === "bottom" &&
+            alignedStartY >= alignedEndY);
+        alignedStart = { x: sharedX, y: alignedStartY };
+        alignedEnd = { x: sharedX, y: alignedEndY };
+      } else {
+        validSnap = false;
+      }
+    }
+
+    if (validSnap) {
+      const clear = !inflatedObstacles.some((obs) =>
+        segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+      );
+      if (clear) {
+        return [alignedStart, alignedEnd];
+      }
     }
   }
 
@@ -1063,12 +1433,13 @@ function resolveAllAnchorConstraints(
   pass1: Pass1MeasurementState,
   pass3: Pass3State,
   routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
-  stretchRegionIds: ReadonlySet<EntityID>,
+  resolver: DesignTokenResolver,
   glyphBounds: Map<EntityID, BoundingBox>
 ): void {
   const anchors = sceneGraph.operators.constraints.filter(
     (c): c is AnchorConstraint => c.type === "anchor"
   );
+  const inset = resolver.resolveNumericToken("space.sm", 8);
 
   const anchoredGlyphIds: EntityID[] = [];
 
@@ -1084,28 +1455,29 @@ function resolveAllAnchorConstraints(
     const targetReg = pass3.regions.get(anc.targetId);
     if (targetReg) {
       const b = targetReg.bounds;
-      const isStretchZone = stretchRegionIds.has(anc.targetId);
+      const insetX = Math.min(inset, Math.max(0, (b.width - w) / 2));
+      const insetY = Math.min(inset, Math.max(0, (b.height - h) / 2));
       let x = targetReg.centroid.x - w / 2;
       let y = targetReg.centroid.y - h / 2;
 
       if (typeof anc.position === "number") {
         const pt = positionAtPolygonFraction(targetReg.polygons, b, anc.position);
-        x = pt.x - w / 2;
-        y = pt.y - h / 2;
+        x = clamp(pt.x - w / 2, b.x + insetX, b.x + b.width - w - insetX);
+        y = clamp(pt.y - h / 2, b.y + insetY, b.y + b.height - h - insetY);
       } else if (anc.position === "center") {
         x = targetReg.centroid.x - w / 2;
         y = targetReg.centroid.y - h / 2;
       } else if (anc.position === "top") {
         x = b.x + (b.width - w) / 2;
-        y = isStretchZone ? b.y + 10 : b.y - h - 6;
+        y = b.y + insetY;
       } else if (anc.position === "bottom") {
         x = b.x + (b.width - w) / 2;
-        y = isStretchZone ? b.y + b.height - h - 10 : b.y + b.height + 6;
+        y = b.y + b.height - h - insetY;
       } else if (anc.position === "left") {
-        x = isStretchZone ? b.x + 12 : b.x - w - 6;
+        x = b.x + insetX;
         y = b.y + (b.height - h) / 2;
       } else if (anc.position === "right") {
-        x = isStretchZone ? b.x + b.width - w - 12 : b.x + b.width + 6;
+        x = b.x + b.width - w - insetX;
         y = b.y + (b.height - h) / 2;
       }
 
@@ -1200,7 +1572,8 @@ export function runPass4Routing(
   sceneGraph: UniversalDiagramSceneGraph,
   pass1: Pass1MeasurementState,
   pass2: Pass2State,
-  pass3: Pass3State
+  pass3: Pass3State,
+  resolver: DesignTokenResolver
 ): Pass4State {
   const routedPaths = new Map<EntityID, RoutedPathResult>();
   const glyphBounds = new Map<EntityID, BoundingBox>();
@@ -1239,6 +1612,12 @@ export function runPass4Routing(
   );
   const pathIdSet = new Set(allPaths.map((p) => p.id));
   const orderedPaths = sortPathsTopologically(allPaths, pathIdSet);
+  const faceSlotAssignments = computeMultiPortFaceSlots(
+    orderedPaths,
+    sceneGraph,
+    pass2,
+    pass3.regions
+  );
 
   // 1. Route Paths in topological wave order
   for (const path of orderedPaths) {
@@ -1269,13 +1648,18 @@ export function runPass4Routing(
       routedPaths
     );
 
+    const startSlot = faceSlotAssignments.get(`${path.id}:start`);
+    const endSlot = faceSlotAssignments.get(`${path.id}:end`);
+
     const startAttach = resolveEndpointPointAndPort(
       path.start,
       startTargetId,
       endHint,
       axial,
       pass3.regions,
-      routedPaths
+      routedPaths,
+      startSlot?.port,
+      startSlot?.t
     );
     const endAttach = resolveEndpointPointAndPort(
       path.end,
@@ -1283,7 +1667,9 @@ export function runPass4Routing(
       startAttach.point,
       axial,
       pass3.regions,
-      routedPaths
+      routedPaths,
+      endSlot?.port,
+      endSlot?.t
     );
 
     const startPt = startAttach.point;
@@ -1461,7 +1847,7 @@ export function runPass4Routing(
     pass1,
     pass3,
     routedPaths,
-    stretchRegionIds,
+    resolver,
     glyphBounds
   );
 

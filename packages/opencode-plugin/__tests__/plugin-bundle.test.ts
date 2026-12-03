@@ -114,6 +114,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
   it("validates package.json, root GitHub exports, standalone bundles, and copied fonts/skills assets", () => {
     const pluginPkg = JSON.parse(readFileSync(PLUGIN_PACKAGE_JSON, "utf8")) as {
       name: string;
+      version: string;
       type: string;
       exports: Record<string, string>;
       bin: Record<string, string>;
@@ -123,6 +124,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
     };
 
     expect(pluginPkg.name).toBe("opencode-plugin-udsg");
+    expect(pluginPkg.version).toBe("1.1.0");
     expect(pluginPkg.type).toBe("module");
     expect(pluginPkg.exports).toEqual({ ".": "./dist/index.js" });
     expect(pluginPkg.bin).toEqual({ udsg: "./dist/cli.js" });
@@ -176,6 +178,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
       "SKILL.md",
       "references/macros-catalog.md",
       "references/semantic-roles.md",
+      "references/udsg-recipes.md",
       "references/udsg-spec.md",
       "scripts/validate-and-render.sh",
     ]) {
@@ -489,7 +492,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
       cwd: projectWorkdir,
       encoding: "utf8",
     }).trim();
-    expect(cliVersion).toBe("1.0.0");
+    expect(cliVersion).toBe("1.1.0");
 
     const scriptPath = resolve(
       installedPluginDir,

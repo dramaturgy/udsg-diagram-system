@@ -80,6 +80,8 @@ export interface SolvedGlyph {
   id: EntityID;
   entity: Glyph;
   bounds: BoundingBox;
+  unrotatedWidth?: number;
+  unrotatedHeight?: number;
   lines: string[];
   style: ResolvedVisualStyle;
   isPathAnchored?: boolean;
@@ -151,7 +153,7 @@ export function solveSceneGraph(
   const pass3 = runPass3Booleans(sceneGraph, pass2);
 
   // Pass 4: Obstacle-aware routing & AnchorConstraint placement
-  const pass4 = runPass4Routing(sceneGraph, pass1, pass2, pass3);
+  const pass4 = runPass4Routing(sceneGraph, pass1, pass2, pass3, resolver);
 
   // Compute global content envelope (including routed detour channels & anchored edge labels)
   const rootStyle = pass1.fieldStyles.get(sceneGraph.rootFieldId)!;
@@ -365,6 +367,9 @@ export function solveSceneGraph(
     const gb = pass4.glyphBounds.get(glyphId)!;
     const clipRegionIds = resolveClipRegionIds(glyphId, entity.fieldId);
     const isPathAnchored = !mg.isContained && pathAnchoredGlyphIds.has(glyphId);
+    const rawRotation = entity.rotation ?? 0;
+    const isRotated =
+      Number.isFinite(rawRotation) && Math.abs(rawRotation % 360) > 1e-6;
 
     glyphs[glyphId] = {
       id: glyphId,
@@ -375,6 +380,8 @@ export function solveSceneGraph(
         width: gb.width,
         height: gb.height,
       }),
+      unrotatedWidth: roundCoord(isRotated ? mg.unrotatedWidth : gb.width),
+      unrotatedHeight: roundCoord(isRotated ? mg.unrotatedHeight : gb.height),
       lines: [...mg.lines],
       style: mg.style,
       ...(isPathAnchored ? { isPathAnchored: true } : {}),
