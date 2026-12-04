@@ -1460,25 +1460,68 @@ function resolveAllAnchorConstraints(
       let x = targetReg.centroid.x - w / 2;
       let y = targetReg.centroid.y - h / 2;
 
-      if (typeof anc.position === "number") {
-        const pt = positionAtPolygonFraction(targetReg.polygons, b, anc.position);
+      const pos = anc.position;
+      const headerBandHeight =
+        pass1.regions.get(anc.targetId)?.headerBandHeight ?? 0;
+      const isTopHeader =
+        pos === "top" || pos === "top-left" || pos === "top-right";
+
+      if (typeof pos === "number") {
+        const pt = positionAtPolygonFraction(targetReg.polygons, b, pos);
         x = clamp(pt.x - w / 2, b.x + insetX, b.x + b.width - w - insetX);
         y = clamp(pt.y - h / 2, b.y + insetY, b.y + b.height - h - insetY);
-      } else if (anc.position === "center") {
+      } else if (pos === "center") {
         x = targetReg.centroid.x - w / 2;
         y = targetReg.centroid.y - h / 2;
-      } else if (anc.position === "top") {
+      } else if (headerBandHeight > 0 && isTopHeader) {
+        // Container title: place cleanly inside the reserved top header band so it
+        // never straddles the top border stroke or collides with child Regions.
+        const measured = pass1.regions.get(anc.targetId)!;
+        const contain = pass1.containByParent.get(anc.targetId);
+        const pad = contain
+          ? resolver.resolveNumericToken(
+              contain.paddingToken,
+              measured.style.padding
+            )
+          : measured.style.padding;
+        const bandTop = b.y + inset;
+        const bandBottom = b.y + Math.max(inset, pad) + headerBandHeight - h;
+        y = clamp(
+          b.y + Math.max(inset, pad),
+          bandTop,
+          Math.max(bandTop, bandBottom)
+        );
+        if (pos === "top-left") {
+          x = b.x + Math.max(insetX, pad);
+        } else if (pos === "top-right") {
+          x = b.x + b.width - w - Math.max(insetX, pad);
+        } else {
+          x = b.x + (b.width - w) / 2;
+        }
+      } else if (pos === "top") {
         x = b.x + (b.width - w) / 2;
         y = b.y + insetY;
-      } else if (anc.position === "bottom") {
+      } else if (pos === "bottom") {
         x = b.x + (b.width - w) / 2;
         y = b.y + b.height - h - insetY;
-      } else if (anc.position === "left") {
+      } else if (pos === "left") {
         x = b.x + insetX;
         y = b.y + (b.height - h) / 2;
-      } else if (anc.position === "right") {
+      } else if (pos === "right") {
         x = b.x + b.width - w - insetX;
         y = b.y + (b.height - h) / 2;
+      } else if (pos === "top-left") {
+        x = b.x + insetX;
+        y = b.y + insetY;
+      } else if (pos === "top-right") {
+        x = b.x + b.width - w - insetX;
+        y = b.y + insetY;
+      } else if (pos === "bottom-left") {
+        x = b.x + insetX;
+        y = b.y + b.height - h - insetY;
+      } else if (pos === "bottom-right") {
+        x = b.x + b.width - w - insetX;
+        y = b.y + b.height - h - insetY;
       }
 
       glyphBounds.set(anc.entityId, {

@@ -407,9 +407,12 @@ function wrapFreeGroupContainers(
 
     if (!hasMemberRegion) continue;
 
-    const topExtra = headerHeight > 0 ? headerHeight + gap : 0;
+    const anchoredHeaderBand = parentMeasured.headerBandHeight ?? 0;
+    const anchoredHeaderMinW = parentMeasured.headerMinWidth ?? 0;
+    const topExtra =
+      (headerHeight > 0 ? headerHeight + gap : 0) + anchoredHeaderBand;
     const memberSpanW = maxX - minX;
-    const contentW = Math.max(memberSpanW, headerWidth);
+    const contentW = Math.max(memberSpanW, headerWidth, anchoredHeaderMinW);
     const centerX = (minX + maxX) / 2;
     parentBox.x = centerX - contentW / 2 - pad;
     parentBox.y = minY - pad - topExtra;
@@ -494,6 +497,10 @@ function solveTopologicalField(
         regionChildren.push(cid);
       }
     }
+    // Reserve the anchored title header band for container zones
+    hdr += pass1.regions.get(fc.parentRegionId)?.headerBandHeight ?? 0;
+    const anchoredMinW = pass1.regions.get(fc.parentRegionId)?.headerMinWidth ?? 0;
+    if (anchoredMinW > hdrWidth) hdrWidth = anchoredMinW;
     if (hdr > extraGroupHeader) extraGroupHeader = hdr;
     if (hdrWidth > 0 && regionChildren.length > 0) {
       const perChildMin = hdrWidth / regionChildren.length;
@@ -2195,7 +2202,18 @@ function positionContainedChildren(
     }
 
     const hasEmbeddedField = (childFieldsByRegion.get(parentId)?.length ?? 0) > 0;
-    const inner = computeInscribedInnerBox(parentRegion, parentBox, pad);
+    const rawInner = computeInscribedInnerBox(parentRegion, parentBox, pad);
+    // Reserve the container top header band (anchored titles) before placing children
+    const headerBand = pass1.regions.get(parentId)?.headerBandHeight ?? 0;
+    const inner =
+      headerBand > 0
+        ? {
+            x: rawInner.x,
+            y: rawInner.y + headerBand,
+            width: rawInner.width,
+            height: Math.max(0, rawInner.height - headerBand),
+          }
+        : rawInner;
 
     const getItemSize = (cid: EntityID): { width: number; height: number } => {
       const mg = pass1.glyphs.get(cid);
@@ -2417,6 +2435,8 @@ export function runPass2Fields(
         if (mg) headerOffset += mg.height + gap;
       }
     }
+    // Add the reserved anchored-title header band (if any)
+    headerOffset += pm?.headerBandHeight ?? 0;
     return { pad, headerOffset };
   };
 

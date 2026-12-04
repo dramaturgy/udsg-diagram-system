@@ -106,6 +106,48 @@ describe("Flowchart Macro Compiler", () => {
     expect(compileDiagramInput(graph)).toEqual(graph);
   });
 
+  it("compiles trapezoid nodes forwarding topWidthRatio onto Region.definition", () => {
+    const macro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "TB",
+      nodes: [
+        { id: "pyramid", label: "Tier 1", shape: "trapezoid", topWidthRatio: 0.4 },
+        { id: "funnel", label: "Tier 2", shape: "trapezoid", topWidthRatio: 1.8 },
+        { id: "apex", label: "Apex", shape: "trapezoid", topWidthRatio: 0 },
+        { id: "default_r", label: "Tier 3", shape: "trapezoid" },
+      ],
+      edges: [
+        { from: "pyramid", to: "funnel" },
+        { from: "funnel", to: "apex" },
+        { from: "apex", to: "default_r" },
+      ],
+    };
+
+    const graph = compileMacro(macro);
+    expect(validateSceneGraph(graph).valid).toBe(true);
+
+    expect(graph.entities.regions.reg_pyramid?.definition).toEqual({
+      mode: "parametric",
+      shape: "trapezoid",
+      topWidthRatio: 0.4,
+    });
+    expect(graph.entities.regions.reg_funnel?.definition).toEqual({
+      mode: "parametric",
+      shape: "trapezoid",
+      topWidthRatio: 1.8,
+    });
+    expect(graph.entities.regions.reg_apex?.definition).toEqual({
+      mode: "parametric",
+      shape: "trapezoid",
+      topWidthRatio: 0,
+    });
+    // Omitted topWidthRatio is not forwarded (renderer/solver fall back to 0.6)
+    expect(graph.entities.regions.reg_default_r?.definition).toEqual({
+      mode: "parametric",
+      shape: "trapezoid",
+    });
+  });
+
   it("compiles swimlane flowcharts into track Fields with cross-axis TrackConstraints and cycle-safe DistributeConstraints", () => {
     const swimlaneMacro: FlowchartMacroInput = {
       macro: "flowchart",

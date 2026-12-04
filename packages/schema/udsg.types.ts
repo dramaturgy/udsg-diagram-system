@@ -81,10 +81,23 @@ export interface Field extends BaseEntity {
 export type RegionDefinition =
   | {
       mode: "parametric";
-      shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder";
+      shape:
+        | "rectangle"
+        | "circle"
+        | "ellipse"
+        | "diamond"
+        | "hexagon"
+        | "cylinder"
+        | "trapezoid";
       /** Optional explicit dimensions; usually omitted and driven by Constraints */
       width?: number;
       height?: number;
+      /**
+       * Trapezoid top-edge width as a fraction of `bounds.width` (default 0.6).
+       * `0 <= r <= 1` produces an upright pyramid/frustum (r=0 → triangle apex);
+       * `r > 1` produces an inverted funnel where the top edge is r× the bottom edge.
+       */
+      topWidthRatio?: number;
     }
   | {
       mode: "boundary_driven";
@@ -219,7 +232,17 @@ export interface AnchorConstraint {
   /** Target Region or Path it attaches to */
   targetId: EntityID;
   /** Normalized position (0.0 to 1.0 along Path, or preset anchor on Region) */
-  position: number | "center" | "top" | "bottom" | "left" | "right";
+  position:
+    | number
+    | "center"
+    | "top"
+    | "bottom"
+    | "left"
+    | "right"
+    | "top-left"
+    | "top-right"
+    | "bottom-left"
+    | "bottom-right";
   offset?: { dx: number; dy: number };
 }
 

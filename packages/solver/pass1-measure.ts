@@ -29,6 +29,10 @@ export interface MeasuredRegion {
   height: number;
   style: ResolvedVisualStyle;
   containConstraint?: ContainConstraint;
+  /** Reserved top header band for anchored container titles (0 when none) */
+  headerBandHeight?: number;
+  /** Minimum container width required to fit the anchored header title */
+  headerMinWidth?: number;
 }
 
 export interface Pass1MeasurementState {
@@ -213,11 +217,39 @@ export function wrapTextDeterministically(
 // INSCRIBED PARAMETRIC SHAPE GEOMETRY
 // ============================================================================
 
+/**
+ * Normalizes a trapezoid `topWidthRatio` into inscribed-fit terms:
+ * - `k` is the narrow-to-wide edge ratio in `[0, 1]` (orientation agnostic).
+ * - `kW` floors `k` at `0.4` so the outer width never blows up.
+ * - `fStar` is the fractional distance from the narrow edge at which the interior
+ *   width reaches `kW * outerWidth` (0 for standard frustums).
+ */
+function trapezoidRatios(topWidthRatio?: number): {
+  k: number;
+  kW: number;
+  fStar: number;
+} {
+  const r = topWidthRatio !== undefined ? topWidthRatio : 0.6;
+  const raw = r <= 1 ? r : 1 / r;
+  const k = Math.min(1, Math.max(0, Number.isFinite(raw) ? raw : 1));
+  const kW = Math.max(k, 0.4);
+  const fStar = k >= 0.4 - 1e-9 ? 0 : (kW - k) / (1 - k);
+  return { k, kW, fStar };
+}
+
 export function expandForInscribedShape(
-  shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
+  shape:
+    | "rectangle"
+    | "circle"
+    | "ellipse"
+    | "diamond"
+    | "hexagon"
+    | "cylinder"
+    | "trapezoid",
   contentWidth: number,
   contentHeight: number,
-  padding: number
+  padding: number,
+  topWidthRatio?: number
 ): { width: number; height: number } {
   const innerW = contentWidth + 2 * padding;
   const innerH = contentHeight + 2 * padding;
@@ -258,6 +290,16 @@ export function expandForInscribedShape(
         width: innerW,
         height: innerH + 2.6 * capRy,
       };
+    }
+
+    case "trapezoid": {
+      const { kW, fStar } = trapezoidRatios(topWidthRatio);
+      const width = innerW / Math.max(kW, 1e-6);
+      // Standard frustums keep compact tier height; sharp frustums / apexes grow
+      // vertically so the centered content band clears both sloped walls.
+      const height =
+        fStar <= 1e-9 ? innerH : innerH / Math.max(1e-3, 1 - 2 * fStar);
+      return { width, height };
     }
   }
 }
@@ -328,6 +370,17 @@ export function computeInscribedInnerBox(
         width: iw,
         height: ih,
       };
+    }
+
+    case "trapezoid": {
+      const { kW, fStar } = trapezoidRatios(
+        region.definition.mode === "parametric"
+          ? region.definition.topWidthRatio
+          : undefined
+      );
+      const iw = Math.max(0, kW * w - 2 * padding);
+      const ih = Math.max(0, h * (1 - 2 * fStar) - 2 * padding);
+      return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
     }
   }
 }
@@ -499,6 +552,31 @@ export function runPass1Measure(
     glyphs.set(glyphId, measureGlyph(glyph, style, isContained, hasPillPadding));
   }
 
+  // Detect container `Region`s that reserve a top header band for an anchored title
+  // `Glyph` (ContainConstraint with >= 1 child Region + a `top`/`top-left`/`top-right` anchor).
+  const headerAnchorsByRegion = new Map<EntityID, EntityID[]>();
+  for (const constraint of sceneGraph.operators.constraints) {
+    if (constraint.type !== "anchor") continue;
+    if (
+      constraint.position !== "top" &&
+      constraint.position !== "top-left" &&
+      constraint.position !== "top-right"
+    ) {
+      continue;
+    }
+    const contain = containByParent.get(constraint.targetId);
+    if (!contain) continue;
+    if (
+      !contain.childIds.some((cid) => Boolean(sceneGraph.entities.regions[cid]))
+    ) {
+      continue;
+    }
+    if (!glyphs.has(constraint.entityId)) continue;
+    const list = headerAnchorsByRegion.get(constraint.targetId) ?? [];
+    list.push(constraint.entityId);
+    headerAnchorsByRegion.set(constraint.targetId, list);
+  }
+
   const visiting = new Set<EntityID>();
 
   const getChildDimensions = (
@@ -539,6 +617,8 @@ export function runPass1Measure(
 
     let width = 0;
     let height = 0;
+    let headerBandHeight = 0;
+    let headerMinWidth = 0;
 
     if (contain && contain.childIds.length > 0) {
       const padding = resolver.resolveNumericToken(
@@ -596,11 +676,35 @@ export function runPass1Measure(
         region.definition.mode === "parametric"
           ? region.definition.shape
           : "rectangle";
+
+      const headerGlyphIds = headerAnchorsByRegion.get(region.id);
+      if (headerGlyphIds && headerGlyphIds.length > 0) {
+        const spaceSm = resolver.resolveNumericToken("space.sm", 8);
+        let maxGlyphH = 0;
+        let maxGlyphW = 0;
+        for (const gid of headerGlyphIds) {
+          const mg = glyphs.get(gid);
+          if (!mg) continue;
+          if (mg.height > maxGlyphH) maxGlyphH = mg.height;
+          if (mg.width > maxGlyphW) maxGlyphW = mg.width;
+        }
+        headerBandHeight =
+          maxGlyphH + spaceSm + Math.max(0, spaceSm - padding);
+        // Reserve enough horizontal room for the title inset symmetrically on both
+        // sides by `max(space.sm, padding)` so top-left/top-right titles never overflow.
+        headerMinWidth = maxGlyphW + 2 * Math.max(spaceSm, padding);
+        contentHeight += headerBandHeight;
+        if (headerMinWidth > contentWidth) contentWidth = headerMinWidth;
+      }
+
       const expanded = expandForInscribedShape(
         shape,
         contentWidth,
         contentHeight,
-        padding
+        padding,
+        region.definition.mode === "parametric"
+          ? region.definition.topWidthRatio
+          : undefined
       );
       width = expanded.width;
       height = expanded.height;
@@ -648,6 +752,8 @@ export function runPass1Measure(
       height,
       style,
       ...(contain ? { containConstraint: contain } : {}),
+      ...(headerBandHeight > 0 ? { headerBandHeight } : {}),
+      ...(headerMinWidth > 0 ? { headerMinWidth } : {}),
     };
     regions.set(region.id, measured);
     return measured;

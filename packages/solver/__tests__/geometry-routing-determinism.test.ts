@@ -1647,4 +1647,693 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
       2
     );
   });
+
+  it("discretizes parametric trapezoids (upright, apex, inverted funnel) and projects ports onto sloped edges", () => {
+    const resolver = createResolver();
+    const buildScene = (topWidthRatio: number): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_left: {
+            id: "reg_left",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 100, height: 100 },
+          },
+          reg_trap: {
+            id: "reg_trap",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: true,
+            definition: {
+              mode: "parametric",
+              shape: "trapezoid",
+              topWidthRatio,
+              width: 220,
+              height: 140,
+            },
+          },
+        },
+        paths: {
+          path_l2t: {
+            id: "path_l2t",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_left"], port: "right" },
+            end: { targetIds: ["reg_trap"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_left", "reg_trap"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.lg",
+          },
+        ],
+      },
+    });
+
+    const upright = solveSceneGraph(buildScene(0.5), resolver);
+    const trap = upright.regions.reg_trap!;
+    const ring = trap.polygons[0]![0]!;
+    expect(ring.length - 1).toBe(4); // 4 unique corners + closing duplicate
+
+    const topY = trap.bounds.y;
+    const botY = trap.bounds.y + trap.bounds.height;
+    const topXs = ring.filter((p) => Math.abs(p[1] - topY) < 0.01).map((p) => p[0]);
+    const botXs = ring.filter((p) => Math.abs(p[1] - botY) < 0.01).map((p) => p[0]);
+    const topW = Math.max(...topXs) - Math.min(...topXs);
+    const botW = Math.max(...botXs) - Math.min(...botXs);
+    expect(topW).toBeLessThan(botW);
+    expect(topW).toBeCloseTo(botW * 0.5, 1);
+
+    // Left port projects onto the sloped left edge (inset from the bounding box)
+    const pts = upright.paths.path_l2t!.points;
+    const attach = pts[pts.length - 1]!;
+    expect(attach.x).toBeGreaterThan(trap.bounds.x + 1);
+    expect(attach.x).toBeLessThan(trap.bounds.x + trap.bounds.width / 2);
+
+    // r = 0 → 3-vertex triangle apex
+    const apex = solveSceneGraph(buildScene(0), resolver);
+    expect(apex.regions.reg_trap!.polygons[0]![0]!.length - 1).toBe(3);
+
+    // r > 1 → inverted funnel (narrow bottom, wide top)
+    const funnel = solveSceneGraph(buildScene(2), resolver);
+    const fRing = funnel.regions.reg_trap!.polygons[0]![0]!;
+    const fTopY = funnel.regions.reg_trap!.bounds.y;
+    const fBotY = fTopY + funnel.regions.reg_trap!.bounds.height;
+    const fTopW =
+      Math.max(...fRing.filter((p) => Math.abs(p[1] - fTopY) < 0.01).map((p) => p[0])) -
+      Math.min(...fRing.filter((p) => Math.abs(p[1] - fTopY) < 0.01).map((p) => p[0]));
+    const fBotW =
+      Math.max(...fRing.filter((p) => Math.abs(p[1] - fBotY) < 0.01).map((p) => p[0])) -
+      Math.min(...fRing.filter((p) => Math.abs(p[1] - fBotY) < 0.01).map((p) => p[0]));
+    expect(fTopW).toBeGreaterThan(fBotW);
+  });
+
+  it("keeps contained labels inside sloped trapezoid walls for standard, sharp, and apex ratios (Pass-1 inscribed bounds)", () => {
+    const resolver = createResolver();
+    const buildLabelScene = (topWidthRatio: number): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_trap: {
+            id: "reg_trap",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "trapezoid", topWidthRatio },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_label: {
+            id: "glyph_label",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Trapezoid Tier Label", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_trap",
+            type: "contain",
+            parentRegionId: "reg_trap",
+            childIds: ["glyph_label"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+            gapToken: "space.sm",
+          },
+        ],
+      },
+    });
+
+    for (const ratio of [0.6, 0.35, 0]) {
+      const solved = solveSceneGraph(buildLabelScene(ratio), resolver);
+      const trap = solved.regions.reg_trap!;
+      expect(trap.bounds.width).toBeGreaterThan(0);
+      expect(trap.bounds.height).toBeGreaterThan(0);
+
+      const label = solved.glyphs.glyph_label!;
+      const corners: Point2D[] = [
+        { x: label.bounds.x, y: label.bounds.y },
+        { x: label.bounds.x + label.bounds.width, y: label.bounds.y },
+        { x: label.bounds.x, y: label.bounds.y + label.bounds.height },
+        {
+          x: label.bounds.x + label.bounds.width,
+          y: label.bounds.y + label.bounds.height,
+        },
+      ];
+      for (const c of corners) {
+        expect(pointInMultiPolygon(c, trap.polygons)).toBe(true);
+      }
+    }
+  });
+
+  it("reserves a top header band for anchored container titles and pushes children clear", () => {
+    const resolver = createResolver();
+    const buildHeaderScene = (
+      position: "top" | "top-left" | "top-right"
+    ): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_container: {
+            id: "reg_container",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "zone.boundary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle" },
+          },
+          reg_c1: {
+            id: "reg_c1",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle" },
+          },
+          reg_c2: {
+            id: "reg_c2",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle" },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_container_title: {
+            id: "glyph_container_title",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Container Header", align: "left" },
+          },
+          glyph_c1: {
+            id: "glyph_c1",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Child One" },
+          },
+          glyph_c2: {
+            id: "glyph_c2",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Child Two" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_container",
+            type: "contain",
+            parentRegionId: "reg_container",
+            childIds: ["reg_c1", "reg_c2"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+            gapToken: "space.sm",
+          },
+          {
+            id: "cst_contain_c1",
+            type: "contain",
+            parentRegionId: "reg_c1",
+            childIds: ["glyph_c1"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+          {
+            id: "cst_contain_c2",
+            type: "contain",
+            parentRegionId: "reg_c2",
+            childIds: ["glyph_c2"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+          {
+            id: "cst_anchor_title",
+            type: "anchor",
+            entityId: "glyph_container_title",
+            targetId: "reg_container",
+            position,
+          },
+        ],
+      },
+    });
+
+    for (const position of ["top", "top-left", "top-right"] as const) {
+      const scene = buildHeaderScene(position);
+      assertValidSceneGraph(scene);
+      const solved = solveSceneGraph(scene, resolver);
+
+      const container = solved.regions.reg_container!;
+      const title = solved.glyphs.glyph_container_title!;
+      const c1 = solved.regions.reg_c1!;
+      const spaceSm = resolver.resolveNumericToken("space.sm", 8);
+      const pad = resolver.resolveNumericToken("space.md", 16);
+
+      // Title sits cleanly inside the container top (never straddles the border) ...
+      expect(title.bounds.y).toBeGreaterThanOrEqual(container.bounds.y - 0.01);
+      expect(title.bounds.y + title.bounds.height).toBeLessThanOrEqual(
+        container.bounds.y + container.bounds.height + 0.01
+      );
+      // ... and respects the `space.sm` top clearance floor
+      expect(title.bounds.y).toBeGreaterThanOrEqual(
+        container.bounds.y + spaceSm - 0.01
+      );
+
+      // Children start on/after the reserved header band (strictly no overlap)
+      expect(c1.bounds.y).toBeGreaterThanOrEqual(
+        title.bounds.y + title.bounds.height
+      );
+      expect(boxesOverlap(title.bounds, c1.bounds)).toBe(false);
+
+      // Reserved width prevents horizontal overflow with symmetric max(space.sm, pad) insets
+      const inset = Math.max(spaceSm, pad);
+      expect(container.bounds.width).toBeGreaterThanOrEqual(
+        title.bounds.width + 2 * inset - 0.01
+      );
+      expect(title.bounds.x).toBeGreaterThanOrEqual(container.bounds.x + inset - 0.01);
+      expect(title.bounds.x + title.bounds.width).toBeLessThanOrEqual(
+        container.bounds.x + container.bounds.width - inset + 0.01
+      );
+
+      // Horizontal alignment per corner preset (padding = space.md = 16 > space.sm = 8)
+      if (position === "top-left") {
+        expect(title.bounds.x).toBeCloseTo(container.bounds.x + 16, 0);
+      } else if (position === "top-right") {
+        expect(
+          title.bounds.x + title.bounds.width
+        ).toBeCloseTo(container.bounds.x + container.bounds.width - 16, 0);
+      } else {
+        expect(title.bounds.x + title.bounds.width / 2).toBeCloseTo(
+          container.bounds.x + container.bounds.width / 2,
+          0
+        );
+      }
+    }
+  });
+
+  it("does not reserve a header band for leaf Regions whose ContainConstraint holds only Glyphs", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_leaf: {
+            id: "reg_leaf",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle" },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_title: {
+            id: "glyph_title",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Leaf Title" },
+          },
+          glyph_body: {
+            id: "glyph_body",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "x" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_leaf",
+            type: "contain",
+            parentRegionId: "reg_leaf",
+            childIds: ["glyph_body"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+          {
+            id: "cst_anchor_title",
+            type: "anchor",
+            entityId: "glyph_title",
+            targetId: "reg_leaf",
+            position: "top",
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(scene);
+    const resolver = createResolver();
+    const spaceSm = resolver.resolveNumericToken("space.sm", 8);
+    const pad = resolver.resolveNumericToken("space.md", 16);
+    const solved = solveSceneGraph(scene, resolver);
+    const leaf = solved.regions.reg_leaf!;
+    const title = solved.glyphs.glyph_title!;
+
+    // Leaf (glyph-only) region: plain `top` anchor uses the space.sm inset, NOT a header band
+    expect(title.bounds.y).toBeCloseTo(leaf.bounds.y + spaceSm, 1);
+    expect(title.bounds.y).toBeLessThan(leaf.bounds.y + pad - 0.5);
+  });
+
+  it("insets non-container corner anchors (top-left/top-right/bottom-left/bottom-right) inward by space.sm on both axes", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_panel: {
+            id: "reg_panel",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 300, height: 200 },
+          },
+        },
+        paths: {},
+        glyphs: {
+          g_tl: {
+            id: "g_tl",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "TL" },
+          },
+          g_tr: {
+            id: "g_tr",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "TR" },
+          },
+          g_bl: {
+            id: "g_bl",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "BL" },
+          },
+          g_br: {
+            id: "g_br",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "BR" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          { id: "a_tl", type: "anchor", entityId: "g_tl", targetId: "reg_panel", position: "top-left" },
+          { id: "a_tr", type: "anchor", entityId: "g_tr", targetId: "reg_panel", position: "top-right" },
+          { id: "a_bl", type: "anchor", entityId: "g_bl", targetId: "reg_panel", position: "bottom-left" },
+          { id: "a_br", type: "anchor", entityId: "g_br", targetId: "reg_panel", position: "bottom-right" },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(scene);
+    const resolver = createResolver();
+    const spaceSm = resolver.resolveNumericToken("space.sm", 8);
+    const solved = solveSceneGraph(scene, resolver);
+    const b = solved.regions.reg_panel!.bounds;
+
+    const tl = solved.glyphs.g_tl!.bounds;
+    const tr = solved.glyphs.g_tr!.bounds;
+    const bl = solved.glyphs.g_bl!.bounds;
+    const br = solved.glyphs.g_br!.bounds;
+
+    expect(tl.x).toBeCloseTo(b.x + spaceSm, 1);
+    expect(tl.y).toBeCloseTo(b.y + spaceSm, 1);
+    expect(tr.x + tr.width).toBeCloseTo(b.x + b.width - spaceSm, 1);
+    expect(tr.y).toBeCloseTo(b.y + spaceSm, 1);
+    expect(bl.x).toBeCloseTo(b.x + spaceSm, 1);
+    expect(bl.y + bl.height).toBeCloseTo(b.y + b.height - spaceSm, 1);
+    expect(br.x + br.width).toBeCloseTo(b.x + b.width - spaceSm, 1);
+    expect(br.y + br.height).toBeCloseTo(b.y + b.height - spaceSm, 1);
+  });
+
+  it("produces finite trapezoid geometry for frustum/apex/funnel ratios and projects BOTH left and right connectors onto sloped walls", () => {
+    const resolver = createResolver();
+    const buildScene = (topWidthRatio: number): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_left: {
+            id: "reg_left",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 100, height: 120 },
+          },
+          reg_trap: {
+            id: "reg_trap",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: {
+              mode: "parametric",
+              shape: "trapezoid",
+              topWidthRatio,
+              width: 220,
+              height: 160,
+            },
+          },
+          reg_right: {
+            id: "reg_right",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 100, height: 120 },
+          },
+        },
+        paths: {
+          path_l2t: {
+            id: "path_l2t",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_left"], port: "right" },
+            end: { targetIds: ["reg_trap"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+          path_t2r: {
+            id: "path_t2r",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_trap"], port: "right" },
+            end: { targetIds: ["reg_right"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_left", "reg_trap", "reg_right"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.lg",
+          },
+        ],
+      },
+    });
+
+    for (const ratio of [0.6, 0, 1.8]) {
+      assertValidSceneGraph(buildScene(ratio));
+      const solved = solveSceneGraph(buildScene(ratio), resolver);
+      const trap = solved.regions.reg_trap!;
+      const b = trap.bounds;
+
+      // All coordinates/vertices are finite (no NaN / Infinity division-by-zero)
+      for (const v of [b.x, b.y, b.width, b.height]) {
+        expect(Number.isFinite(v)).toBe(true);
+      }
+      const ring = trap.polygons[0]![0]!;
+      for (const [px, py] of ring) {
+        expect(Number.isFinite(px)).toBe(true);
+        expect(Number.isFinite(py)).toBe(true);
+      }
+
+      const isFunnel = ratio > 1;
+      const topY = b.y;
+      const botY = b.y + b.height;
+      const widthAt = (yy: number): number => {
+        const xs = ring
+          .filter((p) => Math.abs(p[1] - yy) < 0.01)
+          .map((p) => p[0]);
+        return Math.max(...xs) - Math.min(...xs);
+      };
+      if (ratio === 0) {
+        // Triangle apex: 3 unique vertices, top edge collapsed to a single point
+        expect(ring.length - 1).toBe(3);
+        expect(widthAt(topY)).toBeCloseTo(0, 1);
+      } else if (isFunnel) {
+        expect(widthAt(topY)).toBeGreaterThan(widthAt(botY));
+      } else {
+        expect(widthAt(topY)).toBeLessThan(widthAt(botY));
+      }
+
+      // Left connector endpoint attaches to the sloped left wall (not the AABB edge)
+      const leftPts = solved.paths.path_l2t!.points;
+      const leftAttach = leftPts[leftPts.length - 1]!;
+      expect(leftAttach.x).toBeGreaterThan(b.x + 1);
+      expect(leftAttach.x).toBeLessThan(b.x + b.width / 2);
+
+      // Right connector start attaches to the sloped right wall (not the AABB edge)
+      const rightAttach = solved.paths.path_t2r!.points[0]!;
+      expect(rightAttach.x).toBeLessThan(b.x + b.width - 1);
+      expect(rightAttach.x).toBeGreaterThan(b.x + b.width / 2);
+    }
+  });
 });

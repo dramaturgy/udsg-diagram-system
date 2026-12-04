@@ -836,4 +836,99 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
     const pngBytes = renderPng(svg);
     expect(readPngHeaderDimensions(pngBytes).width).toBeGreaterThan(0);
   });
+
+  it("renders parametric trapezoid Regions as <polygon> with matching <clipPath> masks (frustum, triangle apex, funnel)", () => {
+    const buildTrapScene = (topWidthRatio: number): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_trap: {
+            id: "reg_trap",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: true,
+            definition: {
+              mode: "parametric",
+              shape: "trapezoid",
+              topWidthRatio,
+            },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_trap_label: {
+            id: "glyph_trap_label",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Tier", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_trap",
+            type: "contain",
+            parentRegionId: "reg_trap",
+            childIds: ["glyph_trap_label"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+            gapToken: "space.sm",
+          },
+        ],
+      },
+    });
+
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+
+    for (const ratio of [0.45, 0, 1.8]) {
+      const scene = buildTrapScene(ratio);
+      assertValidSceneGraph(scene);
+      const solved = solveSceneGraph(scene, resolver);
+      const svg = renderSvg(solved);
+
+      // Region surface is a <polygon> with rounded joins
+      expect(svg).toMatch(
+        /<polygon id="reg_trap" points="[^"]+"[^>]*stroke-linejoin="round"/
+      );
+      // Matching clipPath mask for clipChildren: true
+      expect(svg).toContain('<clipPath id="clip_reg_trap"><polygon points="');
+      // Contained label is clipped to the trapezoid
+      expect(svg).toMatch(
+        /<g clip-path="url\(#clip_reg_trap\)"><text id="glyph_trap_label"/
+      );
+      // No NaN/Infinity coordinates emitted
+      expect(svg).not.toMatch(/NaN|Infinity/);
+
+      // Triangle apex (r = 0) emits exactly 3 polygon vertices; frustum/funnel emit 4
+      const clipPoints =
+        svg
+          .match(/<clipPath id="clip_reg_trap"><polygon points="([^"]+)"/)?.[1]
+          ?.trim()
+          .split(/\s+/) ?? [];
+      expect(clipPoints.length).toBe(ratio === 0 ? 3 : 4);
+
+      // Deterministic output
+      expect(renderSvg(solved)).toBe(svg);
+    }
+  });
 });

@@ -479,6 +479,117 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(invalidRotation)).toBe(false);
   });
 
+  it("accepts corner AnchorConstraint positions and trapezoid topWidthRatio while rejecting invalid variants", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.regions.reg_tier = {
+      id: "reg_tier",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "trapezoid", topWidthRatio: 0.35 },
+    };
+    graph.entities.glyphs.glyph_title = {
+      id: "glyph_title",
+      kind: "glyph",
+      zIndex: 3,
+      semanticRole: "glyph.label.node",
+      fieldId: "field_root",
+      content: { contentType: "text", text: "Tier" },
+    };
+    graph.operators.constraints.push(
+      {
+        id: "cst_anchor_top_left",
+        type: "anchor",
+        entityId: "glyph_title",
+        targetId: "reg_tier",
+        position: "top-left",
+      },
+      {
+        id: "cst_anchor_top_right",
+        type: "anchor",
+        entityId: "glyph_title",
+        targetId: "reg_tier",
+        position: "top-right",
+      },
+      {
+        id: "cst_anchor_bottom_left",
+        type: "anchor",
+        entityId: "glyph_title",
+        targetId: "reg_tier",
+        position: "bottom-left",
+      },
+      {
+        id: "cst_anchor_bottom_right",
+        type: "anchor",
+        entityId: "glyph_title",
+        targetId: "reg_tier",
+        position: "bottom-right",
+      }
+    );
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // Explicit `topWidthRatio: 0` (triangle apex) and omitted ratio are both valid
+    const apexRatio = createMinimalSceneGraph();
+    apexRatio.entities.regions.reg_tier = {
+      id: "reg_tier",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "trapezoid", topWidthRatio: 0 },
+    };
+    expect(isValidSceneGraph(apexRatio)).toBe(true);
+
+    const omittedRatio = createMinimalSceneGraph();
+    omittedRatio.entities.regions.reg_tier = {
+      id: "reg_tier",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "trapezoid" },
+    };
+    expect(isValidSceneGraph(omittedRatio)).toBe(true);
+
+    // Invalid trapezoid ratio type
+    const badRatio = structuredClone(graph) as unknown as {
+      entities: {
+        regions: Record<string, { definition: Record<string, unknown> }>;
+      };
+    };
+    badRatio.entities.regions.reg_tier!.definition.topWidthRatio = "wide";
+    expect(isValidSceneGraph(badRatio)).toBe(false);
+
+    // Negative trapezoid ratio violates minimum: 0
+    const negativeRatio = structuredClone(graph) as unknown as {
+      entities: {
+        regions: Record<string, { definition: Record<string, unknown> }>;
+      };
+    };
+    negativeRatio.entities.regions.reg_tier!.definition.topWidthRatio = -0.2;
+    expect(isValidSceneGraph(negativeRatio)).toBe(false);
+
+    // Unknown parametric shape
+    const badShape = structuredClone(graph) as unknown as {
+      entities: {
+        regions: Record<string, { definition: Record<string, unknown> }>;
+      };
+    };
+    badShape.entities.regions.reg_tier!.definition.shape = "pentagon";
+    expect(isValidSceneGraph(badShape)).toBe(false);
+
+    // Invalid corner anchor position
+    const badAnchor = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badAnchor.operators.constraints[0]!.position = "top-middle";
+    expect(isValidSceneGraph(badAnchor)).toBe(false);
+  });
+
   describe("rejects payloads that violate udsg.types.ts invariants", () => {
     it("rejects unsupported schema versions and missing root fields", () => {
       const wrongVersion = { ...createMinimalSceneGraph(), version: "2.0.0" };

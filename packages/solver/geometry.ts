@@ -82,8 +82,16 @@ export function closeRing(points: PolygonPair[]): PolygonRing {
  * Discretizes a solved parametric `Region` shape into a closed polygon ring.
  */
 export function discretizeParametricShape(
-  shape: "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder",
-  bounds: BoundingBox
+  shape:
+    | "rectangle"
+    | "circle"
+    | "ellipse"
+    | "diamond"
+    | "hexagon"
+    | "cylinder"
+    | "trapezoid",
+  bounds: BoundingBox,
+  options?: { topWidthRatio?: number }
 ): MultiPolygonGeometry {
   const { x, y, width: w, height: h } = bounds;
   if (w <= 0 || h <= 0) {
@@ -137,6 +145,31 @@ export function discretizeParametricShape(
           ],
         ],
       ];
+    }
+
+    case "trapezoid": {
+      const r = options?.topWidthRatio ?? 0.6;
+      // `k <= 1` is the narrow-to-wide edge ratio; widths stay centered on `x`/`w`.
+      const topW = r <= 1 ? w * r : w;
+      const botW = r <= 1 ? w : w / r;
+      const topLeftX = x + (w - topW) / 2;
+      const topRightX = x + (w + topW) / 2;
+      const botLeftX = x + (w - botW) / 2;
+      const botRightX = x + (w + botW) / 2;
+
+      const ring: PolygonRing = [];
+      // Degenerate `r === 0` collapses the top edge into a single apex vertex.
+      if (topW > 1e-6) {
+        ring.push([topLeftX, y], [topRightX, y]);
+      } else {
+        ring.push([cx, y]);
+      }
+      ring.push([botRightX, y + h]);
+      if (botW > 1e-6) {
+        ring.push([botLeftX, y + h]);
+      }
+      ring.push([ring[0]![0], ring[0]![1]]);
+      return [[ring]];
     }
 
     case "circle": {

@@ -188,7 +188,11 @@ export function runPass3Booleans(
     let polygons: MultiPolygonGeometry = [];
 
     if (region.definition.mode === "parametric") {
-      polygons = discretizeParametricShape(region.definition.shape, box);
+      polygons = discretizeParametricShape(region.definition.shape, box, {
+        ...(region.definition.topWidthRatio !== undefined
+          ? { topWidthRatio: region.definition.topWidthRatio }
+          : {}),
+      });
     } else if (region.definition.mode === "derived") {
       // IntervalConstraint-derived Region (e.g. activation bar or Gantt span)
       polygons = discretizeParametricShape("rectangle", box);

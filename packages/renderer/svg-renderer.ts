@@ -97,6 +97,20 @@ function sanitizeIdFragment(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
 
+/** Serializes a closed polygon ring into SVG `<polygon points="...">` pairs. */
+function ringToPolygonPoints(ring: ReadonlyArray<readonly [number, number]>): string {
+  const points = ring.map(([px, py]) => `${fmt(px)},${fmt(py)}`);
+  if (
+    points.length > 1 &&
+    ring.length > 1 &&
+    Math.abs(ring[0]![0] - ring[ring.length - 1]![0]) <= 1e-4 &&
+    Math.abs(ring[0]![1] - ring[ring.length - 1]![1]) <= 1e-4
+  ) {
+    points.pop();
+  }
+  return points.join(" ");
+}
+
 // ============================================================================
 // DIRECTIONAL MARKER <defs> BUILDER
 // ============================================================================
@@ -221,6 +235,11 @@ function renderClipPathDef(region: SolvedRegion): string | null {
       const { bodyPath } = buildCylinderSilhouettePath(x, y, w, h);
       return `<clipPath id="${escapeXml(clipId)}"><path d="${bodyPath}"/></clipPath>`;
     }
+    if (def.shape === "trapezoid") {
+      const ring = region.polygons[0]?.[0];
+      if (!ring || ring.length < 3) return null;
+      return `<clipPath id="${escapeXml(clipId)}"><polygon points="${ringToPolygonPoints(ring)}"/></clipPath>`;
+    }
   }
 
   if (def.mode === "derived" && !region.derivedFromBoolean && w > 0 && h > 0) {
@@ -315,6 +334,12 @@ function renderRegionElement(region: SolvedRegion): string | null {
         const d = multiPolygonToSvgPath(region.polygons);
         if (!d) return null;
         return `<path id="${idAttr}" d="${d}" fill-rule="evenodd" ${styleAttrs} stroke-linejoin="round"/>`;
+      }
+
+      case "trapezoid": {
+        const ring = region.polygons[0]?.[0];
+        if (!ring || ring.length < 3) return null;
+        return `<polygon id="${idAttr}" points="${ringToPolygonPoints(ring)}" ${styleAttrs} stroke-linejoin="round"/>`;
       }
     }
   }
