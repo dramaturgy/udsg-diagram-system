@@ -1,4 +1,4 @@
-# UDSG Atomic Layout Recipes (`v1.1.0` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.1.1` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
@@ -300,9 +300,9 @@ Pin row/column bands with `semanticRole: "zone.lane"` and `alignInTrack: "stretc
 
 ---
 
-## 3. `cartesian` Pyramids & Layered Tiers
+## 3. `cartesian` Pyramids & Sloped `trapezoid` Tiers
 
-Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) inside an invisible `stack_v` (`align: "center"`) frame so every tier aligns symmetrically with zero coordinate math:
+Stack progressive `"trapezoid"` tiers inside an invisible `stack_v` (`align: "center"`) frame. Each tier uses `topWidthRatio` so its sloped sides line up with the tier above (narrow top → wide bottom), yielding a continuous pyramid with zero coordinate math:
 
 ```json
 {
@@ -339,7 +339,7 @@ Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) i
         "semanticRole": "entity.accent",
         "fieldId": "field_pyramid",
         "clipChildren": false,
-        "definition": { "mode": "parametric", "shape": "rectangle", "width": 160 }
+        "definition": { "mode": "parametric", "shape": "trapezoid", "topWidthRatio": 0.5, "width": 180 }
       },
       "reg_tier_mid": {
         "id": "reg_tier_mid",
@@ -348,7 +348,7 @@ Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) i
         "semanticRole": "entity.primary",
         "fieldId": "field_pyramid",
         "clipChildren": false,
-        "definition": { "mode": "parametric", "shape": "rectangle", "width": 260 }
+        "definition": { "mode": "parametric", "shape": "trapezoid", "topWidthRatio": 0.64, "width": 280 }
       },
       "reg_tier_base": {
         "id": "reg_tier_base",
@@ -357,7 +357,7 @@ Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) i
         "semanticRole": "entity.secondary",
         "fieldId": "field_pyramid",
         "clipChildren": false,
-        "definition": { "mode": "parametric", "shape": "rectangle", "width": 360 }
+        "definition": { "mode": "parametric", "shape": "trapezoid", "topWidthRatio": 0.74, "width": 380 }
       }
     },
     "paths": {},
@@ -383,7 +383,9 @@ Center progressive tier widths (`160` $\rightarrow$ `260` $\rightarrow$ `360`) i
 
 ## 4. Nested `contain` Containers (Composite Architecture Cards)
 
-Compose multi-level `ContainConstraint` trees (`stack_v` $\rightarrow$ `stack_h` / `grid`) where outer zones size bottom-up around inner sub-containers and circular milestone badges:
+Compose multi-level `ContainConstraint` trees (`stack_v` $\rightarrow$ `stack_h` / `grid`) where outer zones size bottom-up around inner sub-containers and circular milestone badges.
+
+> **Container header clearance:** To give a container a title that never overlaps its children, anchor the title `Glyph` to the container `Region` with `position: "top"` / `"top-left"` / `"top-right"`. Pass 1 reserves a top header band (title height + `space.sm`) and pushes child regions below it. The example below instead keeps its title inside the `stack_v` flow for brevity:
 
 ```json
 {

@@ -245,11 +245,11 @@ This document tracks completed engineering milestones and the active implementat
 
 ---
 
-## Milestone-9 — `v1.1.1` Routing, Layout & Shape Polish Pass | status: IN PROGRESS
+## Milestone-9 — `v1.1.1` Routing, Layout & Shape Polish Pass | status: DONE
 
 ### Implementation Plan (`packages/schema/`, `packages/compiler/`, `packages/solver/`, `packages/renderer/`, `skills/universal-diagram/`, and `packages/opencode-plugin/`)
 
-#### 1. Diamond Vertex Ports, Explicit `port` Locks & `<= 16px` Straight-Line Snap (`packages/solver/pass4-routing.ts`)
+#### 1. Diamond Vertex Ports, Explicit `port` Locks & `<= 16px` Straight-Line Snap (`packages/solver/pass4-routing.ts`) | status: DONE
 - **(a) Strict Explicit Cardinal `port` Locks (`"top"`, `"bottom"`, `"left"`, `"right"`):**
   - Introduce `isExplicitCardinalPort(port)` (`"top" | "bottom" | "left" | "right"`) in `packages/solver/pass4-routing.ts`.
   - In `resolveEndpointPointAndPort`, evaluate explicit `endpoint.port` (`"top"`, `"bottom"`, `"left"`, `"right"`, `"center"`) **before** `overridePort`, `axial?.x`/`axial?.y`, or aspect-ratio (`normX`/`normY`) auto-port selection so explicit cardinal faces are never overridden.
@@ -262,7 +262,7 @@ This document tracks completed engineering milestones and the active implementat
   - Widen the opposing-port collinear snap check (`right` $\leftrightarrow$ `left` and `bottom` $\leftrightarrow$ `top`) in `routeOrthogonalPath` from `<= 4` to `<= 16` (`COLLINEAR_SNAP_THRESHOLD_PX = 16`) so near-aligned parent-to-child drops render as crisp 2-point straight segments instead of tiny Z-jogs.
   - **Guardrail (Preserve Sharp Diamond Tips During Collinear Snap):** When exactly one endpoint in an opposing `<= 16px` pair is a `diamond` (without explicit `t`) and the opposite `Region` has a flat opposing face (`rectangle`, `cylinder`, `trapezoid`, or `hexagon` `top`/`bottom`) whose span covers the diamond vertex coordinate, prefer the diamond's vertex coordinate (`startPt` or `endPt`) over `(startPt + endPt) / 2` so drops from decision diamonds stay pinned to the sharp tip while preserving midpoint re-projection when two pointed shapes meet (such as `hexagon` `right` $\leftrightarrow$ `diamond` `left`).
 
-#### 2. Tight Polar Bounds & Outward-Bowing Arcs (`packages/solver/pass2-fields.ts`, `packages/solver/pass4-routing.ts`)
+#### 2. Tight Polar Bounds & Outward-Bowing Arcs (`packages/solver/pass2-fields.ts`, `packages/solver/pass4-routing.ts`) | status: DONE
 - **(a) Tight `polar` Field Bounding Box (`packages/solver/pass2-fields.ts`):**
   - After placing `fieldRegions`, evaluating `evaluateFieldOffsets`, and wrapping `freeContainers` in `solvePolarField`, compute tight `[minX, maxX]` and `[minY, maxY]` across placed top-level regions in `field.id` (excluding `nonFreeContainedRegionIds` and Pass-2 placeholder `boundary_driven` regions).
   - Normalize local coordinates by shifting placed regions in `field.id`, `polarOrigin`, `pathAxialCoords`, and `glyphBounds` by `(shiftX = fieldPad - minX, shiftY = fieldPad - minY)`, and set `bounds = { x: 0, y: 0, width: (maxX - minX) + 2 * fieldPad, height: (maxY - minY) + 2 * fieldPad }` (falling back to `2 * fieldPad + 64` $\times$ `2 * fieldPad + 48` when empty), eliminating excess top/bottom/side canvas whitespace on odd-count rings and partial-sweep arcs while preserving exact polar angles and radii around `polarOrigin`.
@@ -296,7 +296,7 @@ This document tracks completed engineering milestones and the active implementat
 - **SVG `<polygon>` & `<clipPath>` Rendering (`packages/renderer/svg-renderer.ts`):**
   - Handle `case "trapezoid"` in `renderRegionElement` by emitting `<polygon id="..." points="x1,y1 x2,y2 ..." ... stroke-linejoin="round"/>` from the rounded outer polygon vertices, and in `renderClipPathDef` by emitting `<clipPath id="clip_..."><polygon points="..."/></clipPath>`.
 
-#### 5. Skill Docs, Tests, `v1.1.1` Version Bump & Standalone Re-bundle (`skills/universal-diagram/`, `packages/opencode-plugin/`)
+#### 5. Skill Docs, Tests, `v1.1.1` Version Bump & Standalone Re-bundle (`skills/universal-diagram/`, `packages/opencode-plugin/`) | status: DONE
 - **Skill Documentation Updates (`skills/universal-diagram/`):**
   - Update `SKILL.md` and `references/semantic-roles.md` (`v1.1.1`) to clarify explicitly that **`entity.primary`** renders a **neutral surface card** (clean white/slate surface with neutral border for standard nodes, services, steps, and participants) whereas **`entity.accent`** applies the **theme's highlight color** (accent fill, border, and text for focal nodes, entry points, and decision gates).
   - Document `"trapezoid"` (`topWidthRatio?: number`, default `0.6` for upright pyramids and `> 1` for inverted funnels) and `"top"` / `"top-left"` / `"top-right"` container `AnchorConstraint` header clearance across `SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, and `references/udsg-recipes.md` (updating Recipe 3 to demonstrate sloped `"trapezoid"` pyramid tiers with continuous sides).

@@ -1978,12 +1978,73 @@ function solvePolarField(
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 
-  const diameterW = 2 * (finalOuterRadius + maxHalfW + fieldPad);
-  const diameterH = 2 * (finalOuterRadius + maxHalfH + fieldPad);
+  // §2a: normalize local coordinates tightly around placed member Regions + fieldPad,
+  // eliminating excess top/bottom/side whitespace on odd-count rings and partial sweeps.
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  let hasMember = false;
+  for (const r of fieldRegions) {
+    if (nonFreeContainedRegionIds.has(r.id)) continue;
+    if (r.definition.mode === "boundary_driven") continue;
+    const b = regionBounds.get(r.id);
+    if (!b) continue;
+    hasMember = true;
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.width > maxX) maxX = b.x + b.width;
+    if (b.y + b.height > maxY) maxY = b.y + b.height;
+  }
+
+  if (!hasMember) {
+    return {
+      id: field.id,
+      bounds: { x: 0, y: 0, width: 2 * fieldPad + 64, height: 2 * fieldPad + 48 },
+      tracks: solvedTracks,
+      polarOrigin,
+      polarOuterRadius: finalOuterRadius,
+      polarInnerRadius: innerRadius,
+    };
+  }
+
+  const shiftX = fieldPad - minX;
+  const shiftY = fieldPad - minY;
+
+  for (const r of fieldRegions) {
+    const b = regionBounds.get(r.id);
+    if (b) {
+      b.x += shiftX;
+      b.y += shiftY;
+    }
+  }
+  for (const p of Object.values(sceneGraph.entities.paths)) {
+    if (p.fieldId !== field.id) continue;
+    const pc = pathAxialCoords.get(p.id);
+    if (pc) {
+      if (pc.x !== undefined) pc.x += shiftX;
+      if (pc.y !== undefined) pc.y += shiftY;
+    }
+  }
+  for (const g of Object.values(sceneGraph.entities.glyphs)) {
+    if (g.fieldId !== field.id) continue;
+    const gb = glyphBounds.get(g.id);
+    if (gb) {
+      gb.x += shiftX;
+      gb.y += shiftY;
+    }
+  }
+  polarOrigin.x += shiftX;
+  polarOrigin.y += shiftY;
 
   return {
     id: field.id,
-    bounds: { x: 0, y: 0, width: diameterW, height: diameterH },
+    bounds: {
+      x: 0,
+      y: 0,
+      width: maxX - minX + 2 * fieldPad,
+      height: maxY - minY + 2 * fieldPad,
+    },
     tracks: solvedTracks,
     polarOrigin,
     polarOuterRadius: finalOuterRadius,

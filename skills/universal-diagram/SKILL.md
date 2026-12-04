@@ -17,6 +17,7 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
    - Use **only** the UDSG MCP tools: `inspect_tokens` (if checking custom theme tokens), `create_diagram` (once to generate), `switch_theme` (for theme swaps), and **at most 2 `patch_diagram` calls** for post-render refinements.
 5. **No Unsolicited Titles or Footers:** **NEVER** generate diagram title headers, subtitles, captions, or legend footers unless the user explicitly asks for them in the prompt.
 6. **Circular Step & Milestone Badges:** Always use `shape: 'circle'` (`"shape": "circle"`) for numbered step or milestone badges (e.g., `"1"`, `"2"`, `"3"`) so badges render with a clean 1:1 circular aspect ratio instead of stretched pills or rectangles.
+7. **Prefer `port` Over `waypoints`:** On the initial `create_diagram` call, steer connectors declaratively with `start.port` / `end.port` (`"top"` | `"bottom"` | `"left"` | `"right"` | `"center"` | `"auto"`)—the solver selects deterministic, obstacle-aware cardinal ports. Reserve `waypoints` for targeted `patch_diagram` overrides **only after** node positions have settled and you must pin an exact elbow. Never hand-author pixel routes.
 
 ---
 
@@ -30,9 +31,11 @@ Determine which operation the user is asking for and follow the corresponding pa
    - **Non-Macro / Custom Layout** (e.g., raw `polar` rings/mindmaps, flush `track` swimlanes/matrices, `cartesian` pyramids/layered layouts, nested `contain` containers, Venn `BooleanGeometry` overlaps, Sankey ribbons, or hierarchical statecharts): Consult `references/udsg-recipes.md` first for compact, copy-ready JSON templates, and `references/udsg-spec.md` for exact primitive/operator field rules.
 2. **Assign Shapes & Semantic Roles:**
    - Map every node, container, connector, and label to a role in `references/semantic-roles.md`.
+   - Use `entity.primary` for **neutral surface cards** (clean white/slate surface, neutral border) and `entity.accent` when a node should take on the **theme's highlight color** (entry points, decision gates, focal steps).
    - Use `shape: 'circle'` for numbered step/milestone badges; omit diagram title headers and footers unless explicitly requested.
 3. **Compile, Solve & Render:**
    - Call `create_diagram` directly with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }` (do not write temporary files or invoke `bash`/`node` scripts).
+   - Steer connector attachment with `start.port` / `end.port` on each `Path`; leave `waypoints` for later `patch_diagram` refinements once node positions are settled.
 
 ### Path B: Modify or Revise an Existing Diagram
 When the user asks to add/remove elements, change connections, or highlight specific nodes:
@@ -69,13 +72,15 @@ When the user asks for dark mode, print-friendly monochrome, or a whiteboard ske
 Load `references/semantic-roles.md` for full token definitions and `references/udsg-recipes.md` for non-macro JSON snippets. Use these canonical defaults:
 
 - **Regions & Nodes:**
-  - `entity.primary` — Standard service, step, state, or participant
+  - `entity.primary` — **Neutral surface card** (clean white/slate surface with a neutral border) for standard services, steps, states, and participant headers
   - `entity.secondary` — Supporting metadata, passive store, or sub-component
-  - `entity.accent` — Entry point, decision gate, or primary focus node
+  - `entity.accent` — **Theme highlight color** (accent fill, border, and text) for focal nodes, entry points, and decision gates
   - `entity.status.success` | `entity.status.warning` | `entity.status.danger` — State/health indicators
   - `zone.boundary` — Subgraph clusters, composite state containers, network/VPC boundaries
   - `zone.lane` — Zero-gap flush swimlane & matrix bands (sharp corners, solid hairline border)
   - `zone.overlap.venn_a` | `zone.overlap.venn_b` | `zone.overlap.intersection` — Set overlaps
+  - **Sloped Pyramid / Funnel Tiers:** Use `"shape": "trapezoid"` with an optional `"topWidthRatio"` (`0 <= r <= 1` → upright frustum with a narrower top, `r = 0` → triangle apex; `r > 1` → inverted funnel). Omit it to get the default `0.6`.
+  - **Container Titles:** Anchor a container's title `Glyph` with `position: "top"` / `"top-left"` / `"top-right"` — the solver reserves a top header band so the title never straddles the border or overlaps child regions.
   - **Numbered Step / Milestone Badges:** Always set `shape: 'circle'` (`"definition": { "mode": "parametric", "shape": "circle" }` in raw UDSG or `"shape": "circle"` on macro nodes).
 
 - **Paths & Connectors:**

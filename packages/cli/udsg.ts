@@ -25,7 +25,7 @@ import { renderPng, renderSvg } from "@udsg/renderer";
 // 1. CLI TYPES & CONSTANTS
 // ============================================================================
 
-export const CLI_VERSION = "1.1.0";
+export const CLI_VERSION = "1.1.1";
 
 export type RenderFormat = "svg" | "png";
 

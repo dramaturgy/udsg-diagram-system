@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.1.0`)
+# UDSG Scene Graph Specification (`v1.1.1`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -80,7 +80,8 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 }
 ```
 `definition` is a strict `oneOf` discriminated by `"mode"`:
-1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder", "width"?: number, "height"?: number }` *(omit `width`/`height` when sized by a `contain` constraint; use `"circle"` for 1:1 numbered step/milestone badges)*.
+1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder" | "trapezoid", "width"?: number, "height"?: number, "topWidthRatio"?: number }` *(omit `width`/`height` when sized by a `contain` constraint; use `"circle"` for 1:1 numbered step/milestone badges; `"topWidthRatio"` applies only to `"trapezoid"`)*.
+   - **`"trapezoid"` + `topWidthRatio`:** Sloped pyramid/funnel tiers. `topWidthRatio` (default `0.6`) is the top-edge width as a fraction of `bounds.width`: `0 <= r <= 1` yields an upright frustum with a narrower top (`r = 0` collapses the top edge to a single triangle apex), while `r > 1` yields an inverted funnel whose top edge is `r×` the bottom edge. Pass-1 measurement reserves extra width (and narrow-end clearance for sharp frustums/apexes) so labels stay strictly inside both sloped walls.
 2. **Boundary-Driven:** `{ "mode": "boundary_driven", "boundaryPathIds": ["path_a", "path_b"] }` (`minItems: 2`).
 3. **Derived:** `{ "mode": "derived", "sourceOperatorId": "bool_or_interval_id" }` *(must match a `BooleanGeometry.id` whose `outputRegionId === region.id` or an `IntervalConstraint.id` whose `targetRegionId === region.id`)*.
 
@@ -101,8 +102,9 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 ```
 - `curveType`: `"linear"` | `"orthogonal"` | `"bezier"` | `"arc"`
 - `start` / `end`: `{ "targetIds": EntityID[], "t"?: number (0..1), "port"?: "auto" | "top" | "bottom" | "left" | "right" | "center" }`
+  - **Prefer `port` over `waypoints`:** `port` is the declarative way to steer a connector—the solver locks the requested cardinal face (or `"center"`) and routes obstacle-aware around siblings. Set `port` on the initial `create_diagram`; reserve `waypoints` for targeted `patch_diagram` overrides once node positions have settled.
 - `startMarker` / `endMarker`: `"none"` | `"arrow_open"` | `"arrow_filled"` | `"diamond"` | `"circle"` | `"bar"`
-- `waypoints` *(optional)*: `Array<{ "x": number, "y": number }>`
+- `waypoints` *(optional)*: `Array<{ "x": number, "y": number }>` — intermediate routing hints; use sparingly and only for settled layouts.
 
 ### D. `Glyph` (`entities.glyphs[id]`)
 ```json
@@ -172,7 +174,7 @@ Strict `oneOf` discriminated by `"type"`:
    }
    ```
 
-3. **`anchor`** — Attaches a `Glyph` (or badge `Region`) to a `Path` (`0.0`–`1.0`) or `Region` (`"center"` | `"top"` | `"bottom"` | `"left"` | `"right"`):
+3. **`anchor`** — Attaches a `Glyph` (or badge `Region`) to a `Path` (`0.0`–`1.0`) or `Region` (`"center"` | `"top"` | `"bottom"` | `"left"` | `"right"` | `"top-left"` | `"top-right"` | `"bottom-left"` | `"bottom-right"`):
    ```json
    {
      "id": "cst_anchor_label",
@@ -183,6 +185,7 @@ Strict `oneOf` discriminated by `"type"`:
      "offset": { "dx": 0, "dy": -6 }
    }
    ```
+   - **Container header clearance:** When a container `Region` has a `ContainConstraint` with child `Region`s **and** an anchored title at `position: "top"` / `"top-left"` / `"top-right"`, Pass 1 reserves a top **header band** (`title height + space.sm`) and Pass 2 pushes child regions below it. Pass 4 then places the title inside that band, so container titles never straddle the top border or collide with children. Corner positions (`"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`) inset inward by `space.sm` on both axes for non-container regions.
 
 4. **`interval`** — Derives a `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`:
    ```json

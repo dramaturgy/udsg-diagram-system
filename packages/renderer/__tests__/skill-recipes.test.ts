@@ -7,13 +7,17 @@ import {
 } from "@udsg/schema";
 import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
 import { assertReferentialIntegrity, compileMacro } from "@udsg/compiler";
-import { solveSceneGraph } from "@udsg/solver";
+import { pointInMultiPolygon, solveSceneGraph } from "@udsg/solver";
 import { renderSvg } from "@udsg/renderer";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 const SKILL_DIR = resolve(REPO_ROOT, "skills/universal-diagram");
 const SKILL_MD_PATH = resolve(SKILL_DIR, "SKILL.md");
 const RECIPES_MD_PATH = resolve(SKILL_DIR, "references/udsg-recipes.md");
+const SEMANTIC_ROLES_MD_PATH = resolve(
+  SKILL_DIR,
+  "references/semantic-roles.md"
+);
 
 function extractJsonBlocks(markdown: string): unknown[] {
   const blocks: unknown[] = [];
@@ -30,6 +34,12 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
     const blocks = extractJsonBlocks(recipesMd);
     expect(blocks.length).toBeGreaterThanOrEqual(4);
+
+    // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
+    expect(recipesMd).toContain("trapezoid");
+    expect(recipesMd).toContain("topWidthRatio");
+    // Recipe 4 documents container header clearance
+    expect(recipesMd).toMatch(/Container header clearance/i);
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -73,6 +83,46 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
           expect(svg).toContain('<text id="g_row_hi" transform="rotate(-90 ');
           expect(svg).toContain('<text id="g_row_lo" transform="rotate(-90 ');
         }
+
+        // Verify sloped trapezoid pyramid recipe renders 4-corner tiers with narrower tops and enclosed labels
+        if (graph.rootFieldId === "field_pyramid") {
+          const tiers: ReadonlyArray<[string, string]> = [
+            ["reg_tier_top", "g_top"],
+            ["reg_tier_mid", "g_mid"],
+            ["reg_tier_base", "g_base"],
+          ];
+          for (const [tierId, glyphId] of tiers) {
+            const tier = solved.regions[tierId]!;
+            const ring = tier.polygons[0]![0]!;
+            expect(ring.length - 1).toBe(4); // 4 unique trapezoid corners
+
+            const topY = Math.min(...ring.map((p) => p[1]));
+            const botY = Math.max(...ring.map((p) => p[1]));
+            const widthAt = (yy: number): number => {
+              const xs = ring
+                .filter((p) => Math.abs(p[1] - yy) < 0.01)
+                .map((p) => p[0]);
+              return Math.max(...xs) - Math.min(...xs);
+            };
+            expect(widthAt(topY)).toBeLessThan(widthAt(botY));
+
+            expect(svg).toContain(`<polygon id="${tierId}"`);
+
+            const label = solved.glyphs[glyphId]!;
+            const labelCorners = [
+              { x: label.bounds.x, y: label.bounds.y },
+              { x: label.bounds.x + label.bounds.width, y: label.bounds.y },
+              { x: label.bounds.x, y: label.bounds.y + label.bounds.height },
+              {
+                x: label.bounds.x + label.bounds.width,
+                y: label.bounds.y + label.bounds.height,
+              },
+            ];
+            for (const corner of labelCorners) {
+              expect(pointInMultiPolygon(corner, tier.polygons)).toBe(true);
+            }
+          }
+        }
       }
       expect(warnSpy).not.toHaveBeenCalled();
     } finally {
@@ -99,6 +149,50 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
 
     // (d) Instructs using shape: 'circle' for numbered step/milestone badges
     expect(skillMd).toContain("shape: 'circle'");
+
+    // (e) Clarifies neutral `entity.primary` surface cards vs. `entity.accent` theme highlight
+    expect(skillMd).toMatch(/entity\.primary[^\n]*neutral surface card/i);
+    expect(skillMd).toMatch(/entity\.accent[^\n]*theme highlight color/i);
+
+    // (f) Prefers `port` on initial create_diagram, reserving `waypoints` for patch_diagram overrides
+    expect(skillMd).toContain("Prefer `port` Over `waypoints`");
+    expect(skillMd).toContain("start.port");
+    expect(skillMd).toMatch(/`waypoints` for targeted `patch_diagram`/i);
+
+    // (g) Documents trapezoid tiers and container header clearance
+    expect(skillMd).toContain("trapezoid");
+    expect(skillMd).toContain("topWidthRatio");
+    expect(skillMd).toMatch(/top header band/i);
+    expect(skillMd).toContain("top-left");
+  });
+
+  it("documents neutral `entity.primary` vs. highlight `entity.accent` in references/semantic-roles.md", () => {
+    const rolesMd = readFileSync(SEMANTIC_ROLES_MD_PATH, "utf8");
+    expect(rolesMd).toMatch(/entity\.primary[^\n]*neutral surface card/i);
+    expect(rolesMd).toMatch(/entity\.accent[^\n]*theme highlight color/i);
+    expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
+  });
+
+  it("documents trapezoid tiers and container header clearance across the spec and macro catalog", () => {
+    const specMd = readFileSync(
+      resolve(SKILL_DIR, "references/udsg-spec.md"),
+      "utf8"
+    );
+    const catalogMd = readFileSync(
+      resolve(SKILL_DIR, "references/macros-catalog.md"),
+      "utf8"
+    );
+
+    for (const doc of [specMd, catalogMd]) {
+      expect(doc).toContain("trapezoid");
+      expect(doc).toContain("topWidthRatio");
+    }
+    // AnchorConstraint header clearance + corner positions
+    expect(specMd).toMatch(/header band/i);
+    expect(specMd).toContain("top-left");
+    // Prefer port over waypoints guidance
+    expect(specMd).toMatch(/Prefer `port` over `waypoints`/i);
+    expect(catalogMd).toMatch(/fromPort.*toPort/);
   });
 
   it("compiles, solves, and renders shape: 'circle' badges with strict 1:1 circular aspect ratio", () => {

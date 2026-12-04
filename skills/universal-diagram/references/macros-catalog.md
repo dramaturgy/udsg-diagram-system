@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.1.0`)
+# UDSG Macros & Domain Composition Catalog (`v1.1.1`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -65,10 +65,13 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
 ### Key Field Rules & Generated Entity IDs
 - **`direction`:** `"TB"` | `"LR"` | `"BT"` | `"RL"` (defaults to `"LR"` when `lanes` are present, `"TB"` otherwise).
 - **`lanes[].semanticRole`:** Defaults to `"zone.lane"` (stacks adjacent swimlane tracks edge-to-edge with zero gap).
-- **`nodes[].shape`:** `"rectangle"` (default) | `"circle"` *(use for numbered step/milestone badges)* | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"`.
-- **`nodes[].semanticRole`:** Defaults to `"entity.primary"`. Always use `"semanticRole"` (never `"role"`).
+- **`nodes[].shape`:** `"rectangle"` (default) | `"circle"` *(use for numbered step/milestone badges)* | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"` | `"trapezoid"` *(sloped pyramid/funnel tiers; pair with optional `topWidthRatio`, default `0.6`, `> 1` for inverted funnels)*.
+- **`nodes[].topWidthRatio`** *(optional, `"trapezoid"` only)*: `number` — top-edge width as a fraction of the node width (`0 <= r <= 1` → upright frustum, `r = 0` → triangle apex; `r > 1` → inverted funnel). Forwarded onto `Region.definition.topWidthRatio`.
+- **`nodes[].semanticRole`:** Defaults to `"entity.primary"`. Use `entity.primary` for neutral surface cards and `entity.accent` to apply the theme's highlight color to focal nodes. Always use `"semanticRole"` (never `"role"`).
 - **`nodes[].laneId`:** Required on every node when `lanes` is non-empty.
 - **`edges[].kind`:** `"sync"` (default $\rightarrow$ `connector.sync` + `arrow_filled`) | `"async"` ($\rightarrow$ `connector.async` + `arrow_open`).
+- **`edges[].fromPort` / `toPort`:** `"auto"` (default) | `"top"` | `"bottom"` | `"left"` | `"right"` | `"center"`. Prefer these cardinal port hints on the initial `create_diagram` call—the solver locks the requested face and routes obstacle-aware around siblings. Reserve raw `waypoints` for targeted `patch_diagram` refinements once positions have settled.
+- **`groups[].label`:** Rendered as a container title in the group's reserved top-left header band, so group labels never overlap member nodes.
 - **Deterministic Sidecar IDs (for later JSON Patches):**
   - Root field: `field_root`
   - Node region / label / icon: `reg_<nodeId>`, `glyph_<nodeId>`, `glyph_icon_<nodeId>`

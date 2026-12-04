@@ -1,4 +1,4 @@
-# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.1.0`)
+# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.1.1`)
 
 Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignTokenResolver` (`@udsg/tokens`). Never hardcode raw hex colors or pixel sizes unless the user explicitly asks to restyle a specific item via `tokenOverrides`.
 
@@ -28,12 +28,14 @@ Sub-roles inherit unset properties from their namespace root (`entity.*` $\right
 - `zone.overlap.intersection` — Highlighted `BooleanGeometry` overlap surface (`fillOpacity: 0.25`, bold label weight).
 
 ### Entities (Nodes, Participants, States, Stores)
-- `entity.primary` — Standard service, process step, participant header, or active state.
-- `entity.secondary` — Supporting component, passive store, queue, or outer UML activation bar.
-- `entity.accent` — Entry point, decision diamond, highlighted step, or nested self-call activation bar.
+- `entity.primary` — **Neutral surface card:** a clean white/slate surface with a neutral border and standard text. Use for ordinary services, process steps, participant headers, and active states. Prefer this as the default node role.
+- `entity.secondary` — Supporting component, passive store, queue, or outer UML activation bar (muted surface).
+- `entity.accent` — **Theme highlight color:** applies the active theme's accent fill, border, and text to make a node focal. Use for entry points, decision diamonds, highlighted steps, and nested self-call activation bars.
 - `entity.status.success` — Healthy/approved/completed state (emerald palette).
 - `entity.status.warning` — Degraded/retry/pending/queue alert state (amber palette).
 - `entity.status.danger` — Error/rejected/critical/circuit-open state (rose palette).
+
+> **Choosing between `entity.primary` and `entity.accent`:** `entity.primary` is deliberately neutral (no color emphasis), while `entity.accent` pulls the theme's highlight color. Reach for `entity.accent` only to draw the eye to one or two focal nodes; keep the rest `entity.primary` so the highlight stays meaningful across all 4 themes.
 
 ### Connectors (`Path`s)
 - `connector.sync` — Synchronous request, primary control flow, or solid state transition.

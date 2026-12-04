@@ -66,6 +66,52 @@ export interface Pass4State {
 
 type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
 
+/**
+ * Obstacle-free opposing-port collinear snap threshold (Milestone-9 §1c):
+ * near-aligned parent→child drops within this distance render as crisp 2-point
+ * straight segments instead of tiny Z-jogs.
+ */
+const COLLINEAR_SNAP_THRESHOLD_PX = 16;
+
+/** Whether a `Region` is a parametric rhombus whose cardinal faces are sharp tips. */
+function isDiamondRegion(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID
+): boolean {
+  const reg = sceneGraph.entities.regions[regionId];
+  return reg?.definition.mode === "parametric" && reg.definition.shape === "diamond";
+}
+
+function parametricShape(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID
+): string | undefined {
+  const reg = sceneGraph.entities.regions[regionId];
+  return reg?.definition.mode === "parametric" ? reg.definition.shape : undefined;
+}
+
+/**
+ * Whether a `Region` presents a flat (non-pointed) face on the given side.
+ * Used by the §1c guardrail so diamond tips survive collinear snapping when the
+ * opposing side is flat, while two pointed shapes still meet at their midpoint.
+ */
+function hasFlatFace(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID,
+  side: "left" | "right" | "top" | "bottom"
+): boolean {
+  switch (parametricShape(sceneGraph, regionId)) {
+    case "rectangle":
+    case "cylinder":
+      return true;
+    case "trapezoid":
+    case "hexagon":
+      return side === "top" || side === "bottom";
+    default:
+      return false;
+  }
+}
+
 export function formatCurveSvgPath(
   points: readonly Point2D[],
   curveGeometry: PathCurveGeometry
@@ -167,18 +213,50 @@ function getTargetHintPoint(
   targetId: EntityID,
   axial: { x?: number; y?: number } | undefined,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
-  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  explicitPort?: CardinalPort
 ): Point2D {
   const reg = pass3Regions.get(targetId);
   if (reg) {
+    const b = reg.bounds;
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+
+    // §1a: honor an explicitly locked cardinal face so an `auto` opposite endpoint
+    // aims at the actual locked face rather than the region centroid.
+    if (explicitPort && explicitPort !== "center") {
+      switch (explicitPort) {
+        case "top":
+          return {
+            x: axial?.x !== undefined ? clamp(axial.x, b.x, b.x + b.width) : cx,
+            y: b.y,
+          };
+        case "bottom":
+          return {
+            x: axial?.x !== undefined ? clamp(axial.x, b.x, b.x + b.width) : cx,
+            y: b.y + b.height,
+          };
+        case "left":
+          return {
+            x: b.x,
+            y: axial?.y !== undefined ? clamp(axial.y, b.y, b.y + b.height) : cy,
+          };
+        case "right":
+          return {
+            x: b.x + b.width,
+            y: axial?.y !== undefined ? clamp(axial.y, b.y, b.y + b.height) : cy,
+          };
+      }
+    }
+
     return {
       x:
         axial?.x !== undefined
-          ? clamp(axial.x, reg.bounds.x, reg.bounds.x + reg.bounds.width)
+          ? clamp(axial.x, b.x, b.x + b.width)
           : reg.centroid.x,
       y:
         axial?.y !== undefined
-          ? clamp(axial.y, reg.bounds.y, reg.bounds.y + reg.bounds.height)
+          ? clamp(axial.y, b.y, b.y + b.height)
           : reg.centroid.y,
     };
   }
@@ -304,10 +382,12 @@ function resolveEndpointPointAndPort(
     const b = reg.bounds;
     let port: CardinalPort;
 
-    if (overridePort) {
-      port = overridePort;
-    } else if (endpoint.port && endpoint.port !== "auto") {
+    if (endpoint.port && endpoint.port !== "auto") {
+      // §1a: an explicit cardinal port locks the face before any slot override,
+      // Pass-2 axial lock, or aspect-ratio auto-selection.
       port = endpoint.port;
+    } else if (overridePort) {
+      port = overridePort;
     } else if (axial?.y !== undefined) {
       // Guardrail #3: Horizontal axial path attaches to left/right side face
       if (oppositeHint.x < reg.centroid.x - 1e-3) port = "left";
@@ -413,10 +493,11 @@ function getPreliminaryTargetHintPoint(
   sceneGraph: UniversalDiagramSceneGraph,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
   emptyPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  explicitPort?: CardinalPort,
   depth = 0
 ): Point2D {
   if (pass3Regions.has(targetId) || depth > 3) {
-    return getTargetHintPoint(targetId, axial, pass3Regions, emptyPaths);
+    return getTargetHintPoint(targetId, axial, pass3Regions, emptyPaths, explicitPort);
   }
   const refPath = sceneGraph.entities.paths[targetId];
   if (refPath) {
@@ -438,6 +519,7 @@ function getPreliminaryTargetHintPoint(
       sceneGraph,
       pass3Regions,
       emptyPaths,
+      undefined,
       depth + 1
     );
     const ePt = getPreliminaryTargetHintPoint(
@@ -446,6 +528,7 @@ function getPreliminaryTargetHintPoint(
       sceneGraph,
       pass3Regions,
       emptyPaths,
+      undefined,
       depth + 1
     );
     const minX = Math.min(sPt.x, ePt.x);
@@ -502,14 +585,16 @@ function computeMultiPortFaceSlots(
       axial,
       sceneGraph,
       pass3Regions,
-      emptyPaths
+      emptyPaths,
+      path.start.port === "auto" ? undefined : path.start.port
     );
     const endHint = getPreliminaryTargetHintPoint(
       endTargetId,
       axial,
       sceneGraph,
       pass3Regions,
-      emptyPaths
+      emptyPaths,
+      path.end.port === "auto" ? undefined : path.end.port
     );
 
     const startInitial = resolveEndpointPointAndPort(
@@ -532,7 +617,8 @@ function computeMultiPortFaceSlots(
     if (
       pass3Regions.has(startTargetId) &&
       startInitial.port !== "center" &&
-      path.start.t === undefined
+      path.start.t === undefined &&
+      !isDiamondRegion(sceneGraph, startTargetId)
     ) {
       const isHorizontalFace =
         startInitial.port === "left" || startInitial.port === "right";
@@ -558,7 +644,8 @@ function computeMultiPortFaceSlots(
     if (
       pass3Regions.has(endTargetId) &&
       endInitial.port !== "center" &&
-      path.end.t === undefined
+      path.end.t === undefined &&
+      !isDiamondRegion(sceneGraph, endTargetId)
     ) {
       const isHorizontalFace =
         endInitial.port === "left" || endInitial.port === "right";
@@ -1084,6 +1171,200 @@ function runOrthogonalChannelAStar(
   return revPoints;
 }
 
+interface PolarArcResult {
+  points: Point2D[];
+  curveGeometry: PathCurveGeometry;
+}
+
+function regionContainsPoint(
+  reg: Pass3RegionGeometry,
+  pt: Point2D,
+  eps = 1e-3
+): boolean {
+  return (
+    pt.x >= reg.bounds.x - eps &&
+    pt.x <= reg.bounds.x + reg.bounds.width + eps &&
+    pt.y >= reg.bounds.y - eps &&
+    pt.y <= reg.bounds.y + reg.bounds.height + eps
+  );
+}
+
+/**
+ * §2b: outward perimeter auto-port selection for polar `arc` ring nodes. Chooses the
+ * cardinal port whose outward normal best aligns with the outward-biased ring tangent
+ * (`0.75 * forwardTangent + 0.65 * outwardRadial`) rather than center-to-center dx/dy.
+ */
+function selectOutwardArcPort(
+  regionGeom: Pass3RegionGeometry,
+  oppositeCentroid: Point2D,
+  origin: Point2D
+): CardinalPort {
+  const cx = regionGeom.centroid.x;
+  const cy = regionGeom.centroid.y;
+  const rlen = Math.hypot(cx - origin.x, cy - origin.y);
+  if (rlen < 1e-6) return "center";
+  const ux = (cx - origin.x) / rlen;
+  const uy = (cy - origin.y) / rlen;
+
+  // Ring tangent (perpendicular to the outward radial), oriented toward the opposite node
+  const t1 = { x: -uy, y: ux };
+  const t2 = { x: uy, y: -ux };
+  const towardX = oppositeCentroid.x - cx;
+  const towardY = oppositeCentroid.y - cy;
+  const tangent =
+    t1.x * towardX + t1.y * towardY >= t2.x * towardX + t2.y * towardY ? t1 : t2;
+
+  const biasX = 0.75 * tangent.x + 0.65 * ux;
+  const biasY = 0.75 * tangent.y + 0.65 * uy;
+
+  const candidates: ReadonlyArray<{ port: CardinalPort; nx: number; ny: number }> = [
+    { port: "top", nx: 0, ny: -1 },
+    { port: "right", nx: 1, ny: 0 },
+    { port: "bottom", nx: 0, ny: 1 },
+    { port: "left", nx: -1, ny: 0 },
+  ];
+  let best = candidates[0]!;
+  let bestDot = best.nx * biasX + best.ny * biasY;
+  for (let i = 1; i < candidates.length; i++) {
+    const c = candidates[i]!;
+    const d = c.nx * biasX + c.ny * biasY;
+    if (d > bestDot + 1e-9) {
+      best = c;
+      bestDot = d;
+    }
+  }
+  return best.port;
+}
+
+/**
+ * §2b: outward-bowing polar `arc` trajectory. Resolves an outward chord normal, scans for
+ * the smallest sagitta that clears start/end/adjacent card corners by `clearance`, and
+ * samples `points` from the exact SVG circle center so `points`/`bounds`/`svgPathData`
+ * agree 1:1.
+ */
+function routePolarArc(
+  startPt: Point2D,
+  endPt: Point2D,
+  startPort: CardinalPort,
+  endPort: CardinalPort,
+  startReg: Pass3RegionGeometry | undefined,
+  endReg: Pass3RegionGeometry | undefined,
+  adjacentRegions: readonly Pass3RegionGeometry[],
+  origin: Point2D,
+  clearance: number
+): PolarArcResult {
+  const chord = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
+  const chordMid = { x: (startPt.x + endPt.x) / 2, y: (startPt.y + endPt.y) / 2 };
+
+  if (chord <= 1e-6) {
+    return {
+      points: [{ ...startPt }, { ...endPt }],
+      curveGeometry: {
+        kind: "arc",
+        start: { ...startPt },
+        end: { ...endPt },
+        rx: 1,
+        ry: 1,
+        largeArcFlag: 0,
+        sweepFlag: 1,
+      },
+    };
+  }
+
+  const dirX = (endPt.x - startPt.x) / chord;
+  const dirY = (endPt.y - startPt.y) / chord;
+  let nOutX = -dirY;
+  let nOutY = dirX;
+  if (nOutX * (chordMid.x - origin.x) + nOutY * (chordMid.y - origin.y) < 0) {
+    nOutX = -nOutX;
+    nOutY = -nOutY;
+  }
+
+  const rStart = Math.hypot(startPt.x - origin.x, startPt.y - origin.y);
+  const rEnd = Math.hypot(endPt.x - origin.x, endPt.y - origin.y);
+  const ringR = Math.max(1, (rStart + rEnd) / 2);
+
+  const halfChord = chord / 2;
+  const maxSagitta = halfChord;
+  const sBaseRaw =
+    ringR - Math.sqrt(Math.max(0, ringR * ringR - halfChord * halfChord));
+  let sBase = clamp(sBaseRaw, Math.min(0.5, maxSagitta), maxSagitta);
+  if (!(sBase > 0)) sBase = Math.min(1, maxSagitta);
+
+  const clearancePoints: Point2D[] = [];
+  const pushCorners = (box: BoundingBox): void => {
+    clearancePoints.push(
+      { x: box.x, y: box.y },
+      { x: box.x + box.width, y: box.y },
+      { x: box.x, y: box.y + box.height },
+      { x: box.x + box.width, y: box.y + box.height }
+    );
+  };
+  if (startReg && startPort !== "center") pushCorners(startReg.bounds);
+  if (endReg && endPort !== "center") pushCorners(endReg.bounds);
+  for (const adj of adjacentRegions) pushCorners(adj.bounds);
+
+  const buildArc = (
+    s: number
+  ): { points: Point2D[]; R: number; sweepFlag: 0 | 1 } => {
+    const R = s / 2 + (chord * chord) / (8 * s);
+    const cx = chordMid.x - (R - s) * nOutX;
+    const cy = chordMid.y - (R - s) * nOutY;
+    const theta0 = Math.atan2(startPt.y - cy, startPt.x - cx);
+    const theta1 = Math.atan2(endPt.y - cy, endPt.x - cx);
+    let delta = theta1 - theta0;
+    while (delta <= -Math.PI) delta += 2 * Math.PI;
+    while (delta > Math.PI) delta -= 2 * Math.PI;
+    const sweepFlag: 0 | 1 = delta >= 0 ? 1 : 0;
+    const segs = 24;
+    const points: Point2D[] = [];
+    for (let i = 0; i <= segs; i++) {
+      const th = theta0 + delta * (i / segs);
+      points.push({ x: cx + R * Math.cos(th), y: cy + R * Math.sin(th) });
+    }
+    points[0] = { ...startPt };
+    points[points.length - 1] = { ...endPt };
+    return { points, R, sweepFlag };
+  };
+
+  const clearsAll = (points: readonly Point2D[]): boolean => {
+    for (const p of clearancePoints) {
+      let minDist = Number.POSITIVE_INFINITY;
+      for (const q of points) {
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist < clearance - 1e-6) return false;
+    }
+    return true;
+  };
+
+  const steps = 32;
+  let arc = buildArc(maxSagitta);
+  for (let i = 0; i <= steps; i++) {
+    const s = sBase + ((maxSagitta - sBase) * i) / steps;
+    if (!(s > 0)) continue;
+    const candidate = buildArc(s);
+    if (clearsAll(candidate.points)) {
+      arc = candidate;
+      break;
+    }
+  }
+
+  return {
+    points: arc.points,
+    curveGeometry: {
+      kind: "arc",
+      start: { ...startPt },
+      end: { ...endPt },
+      rx: arc.R,
+      ry: arc.R,
+      largeArcFlag: 0,
+      sweepFlag: arc.sweepFlag,
+    },
+  };
+}
+
 function routeOrthogonalPath(
   path: Path,
   startPt: Point2D,
@@ -1094,7 +1375,8 @@ function routeOrthogonalPath(
   endTargetId: EntityID,
   axial: { x?: number; y?: number } | undefined,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
-  obstacles: readonly BoundingBox[]
+  obstacles: readonly BoundingBox[],
+  sceneGraph: UniversalDiagramSceneGraph
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
   const isSameEntitySelfLoop = startTargetId === endTargetId;
@@ -1104,7 +1386,17 @@ function routeOrthogonalPath(
     Math.abs(startPt.x - endPt.x) <= 32 &&
     Math.abs(startPt.y - endPt.y) <= 24;
 
-  if (isSameEntitySelfLoop || isSameFaceRightLoop) {
+  // §1a: explicitly locked non-`right` cardinal ports on a self-loop must route around
+  // the node body via the channel A* rather than the hardcoded right-face loop geometry.
+  // (Auto-resolved ports keep the compact right-face loop, as before.)
+  const locksNonRightPort = (p: PathEndpoint["port"]): boolean =>
+    p === "top" || p === "bottom" || p === "left";
+  const useHardcodedSelfLoop =
+    (isSameEntitySelfLoop || isSameFaceRightLoop) &&
+    !locksNonRightPort(path.start.port) &&
+    !locksNonRightPort(path.end.port);
+
+  if (useHardcodedSelfLoop) {
     const loopOutset = 28;
     const startReg = pass3Regions.get(startTargetId);
     const endReg = pass3Regions.get(endTargetId);
@@ -1163,6 +1455,15 @@ function routeOrthogonalPath(
     ];
   }
 
+  // §1a: same-entity self-loops with explicit non-`right` ports route around the node
+  // body, so the node's own bounds must act as an obstacle between the stubs.
+  if (isSameEntitySelfLoop) {
+    const selfReg = pass3Regions.get(startTargetId);
+    if (selfReg && selfReg.bounds.width > 0 && selfReg.bounds.height > 0) {
+      obstacles = [...obstacles, selfReg.bounds];
+    }
+  }
+
   // 2. Explicit waypoints if authored
   if (path.waypoints && path.waypoints.length > 0) {
     const chain: Point2D[] = [startPt, ...path.waypoints, endPt];
@@ -1194,7 +1495,7 @@ function routeOrthogonalPath(
     (startPort === "bottom" && endPort === "top" && startPt.y <= endPt.y) ||
     (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y);
 
-  if (isOpposingHorizontal && Math.abs(startPt.y - endPt.y) <= 4) {
+  if (isOpposingHorizontal && Math.abs(startPt.y - endPt.y) <= COLLINEAR_SNAP_THRESHOLD_PX) {
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
@@ -1229,7 +1530,27 @@ function routeOrthogonalPath(
       }
 
       if (overlapLo <= overlapHi + 1e-4) {
-        const preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
+        let preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
+        // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
+        const startIsDiamond =
+          isDiamondRegion(sceneGraph, startTargetId) && path.start.t === undefined;
+        const endIsDiamond =
+          isDiamondRegion(sceneGraph, endTargetId) && path.end.t === undefined;
+        if (startIsDiamond !== endIsDiamond && axial?.y === undefined) {
+          const diamondY = startIsDiamond ? startPt.y : endPt.y;
+          const flatId = startIsDiamond ? endTargetId : startTargetId;
+          const flatReg = pass3Regions.get(flatId);
+          if (
+            flatReg &&
+            hasFlatFace(sceneGraph, flatId, "left") &&
+            diamondY >= flatReg.bounds.y - 1e-4 &&
+            diamondY <= flatReg.bounds.y + flatReg.bounds.height + 1e-4 &&
+            diamondY >= overlapLo - 1e-4 &&
+            diamondY <= overlapHi + 1e-4
+          ) {
+            preferredY = diamondY;
+          }
+        }
         const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
         const startSide = startPort as "left" | "right";
         const endSide = endPort as "left" | "right";
@@ -1278,7 +1599,7 @@ function routeOrthogonalPath(
     }
   }
 
-  if (isOpposingVertical && Math.abs(startPt.x - endPt.x) <= 4) {
+  if (isOpposingVertical && Math.abs(startPt.x - endPt.x) <= COLLINEAR_SNAP_THRESHOLD_PX) {
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
@@ -1313,7 +1634,27 @@ function routeOrthogonalPath(
       }
 
       if (overlapLo <= overlapHi + 1e-4) {
-        const preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
+        let preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
+        // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
+        const startIsDiamond =
+          isDiamondRegion(sceneGraph, startTargetId) && path.start.t === undefined;
+        const endIsDiamond =
+          isDiamondRegion(sceneGraph, endTargetId) && path.end.t === undefined;
+        if (startIsDiamond !== endIsDiamond && axial?.x === undefined) {
+          const diamondX = startIsDiamond ? startPt.x : endPt.x;
+          const flatId = startIsDiamond ? endTargetId : startTargetId;
+          const flatReg = pass3Regions.get(flatId);
+          if (
+            flatReg &&
+            hasFlatFace(sceneGraph, flatId, "top") &&
+            diamondX >= flatReg.bounds.x - 1e-4 &&
+            diamondX <= flatReg.bounds.x + flatReg.bounds.width + 1e-4 &&
+            diamondX >= overlapLo - 1e-4 &&
+            diamondX <= overlapHi + 1e-4
+          ) {
+            preferredX = diamondX;
+          }
+        }
         const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
         const startSide = startPort as "top" | "bottom";
         const endSide = endPort as "top" | "bottom";
@@ -1621,6 +1962,9 @@ export function runPass4Routing(
   const routedPaths = new Map<EntityID, RoutedPathResult>();
   const glyphBounds = new Map<EntityID, BoundingBox>();
 
+  // §2b: outward polar `arc` corner clearance (token-driven, `6px` fallback)
+  const arcClearance = resolver.resolveNumericToken("space.xs", 6);
+
   for (const [gid, box] of pass2.glyphBounds.entries()) {
     glyphBounds.set(gid, { ...box });
   }
@@ -1682,17 +2026,53 @@ export function runPass4Routing(
       startTargetId,
       axial,
       pass3.regions,
-      routedPaths
+      routedPaths,
+      path.start.port === "auto" ? undefined : path.start.port
     );
     const endHint = getTargetHintPoint(
       endTargetId,
       axial,
       pass3.regions,
-      routedPaths
+      routedPaths,
+      path.end.port === "auto" ? undefined : path.end.port
     );
 
     const startSlot = faceSlotAssignments.get(`${path.id}:start`);
     const endSlot = faceSlotAssignments.get(`${path.id}:end`);
+
+    // §2b: outward perimeter auto-port selection for polar `arc` ring nodes
+    let arcStartOverride: CardinalPort | undefined;
+    let arcEndOverride: CardinalPort | undefined;
+    const arcOrigin =
+      path.curveType === "arc"
+        ? pass2.fields.get(path.fieldId)?.polarOrigin
+        : undefined;
+    if (arcOrigin) {
+      const sReg = pass3.regions.get(startTargetId);
+      const eReg = pass3.regions.get(endTargetId);
+      if (
+        sReg &&
+        !regionContainsPoint(sReg, arcOrigin) &&
+        (!path.start.port || path.start.port === "auto")
+      ) {
+        arcStartOverride = selectOutwardArcPort(
+          sReg,
+          eReg?.centroid ?? endHint,
+          arcOrigin
+        );
+      }
+      if (
+        eReg &&
+        !regionContainsPoint(eReg, arcOrigin) &&
+        (!path.end.port || path.end.port === "auto")
+      ) {
+        arcEndOverride = selectOutwardArcPort(
+          eReg,
+          sReg?.centroid ?? startHint,
+          arcOrigin
+        );
+      }
+    }
 
     const startAttach = resolveEndpointPointAndPort(
       path.start,
@@ -1701,7 +2081,7 @@ export function runPass4Routing(
       axial,
       pass3.regions,
       routedPaths,
-      startSlot?.port,
+      arcStartOverride ?? startSlot?.port,
       startSlot?.t
     );
     const endAttach = resolveEndpointPointAndPort(
@@ -1711,7 +2091,7 @@ export function runPass4Routing(
       axial,
       pass3.regions,
       routedPaths,
-      endSlot?.port,
+      arcEndOverride ?? endSlot?.port,
       endSlot?.t
     );
 
@@ -1754,39 +2134,33 @@ export function runPass4Routing(
       const origin = fieldLayout?.polarOrigin;
 
       if (origin) {
-        const rStart = Math.hypot(startPt.x - origin.x, startPt.y - origin.y);
-        const rEnd = Math.hypot(endPt.x - origin.x, endPt.y - origin.y);
-        const radius = Math.max(1, (rStart + rEnd) / 2);
-
-        let a0 = Math.atan2(startPt.y - origin.y, startPt.x - origin.x);
-        let a1 = Math.atan2(endPt.y - origin.y, endPt.x - origin.x);
-        let delta = a1 - a0;
-        if (delta <= -Math.PI) delta += 2 * Math.PI;
-        if (delta > Math.PI) delta -= 2 * Math.PI;
-
-        const segs = 24;
-        points = [];
-        for (let i = 0; i <= segs; i++) {
-          const t = i / segs;
-          const ang = a0 + delta * t;
-          const rInterp = rStart + (rEnd - rStart) * t;
-          points.push({
-            x: origin.x + rInterp * Math.cos(ang),
-            y: origin.y + rInterp * Math.sin(ang),
-          });
+        const adjacentIds = Object.keys(sceneGraph.entities.regions)
+          .filter(
+            (rid) =>
+              rid !== startTargetId &&
+              rid !== endTargetId &&
+              sceneGraph.entities.regions[rid]?.fieldId === path.fieldId
+          )
+          .sort();
+        const adjacentRegions: Pass3RegionGeometry[] = [];
+        for (const rid of adjacentIds) {
+          const geom = pass3.regions.get(rid);
+          if (geom) adjacentRegions.push(geom);
         }
-        points[0] = { ...startPt };
-        points[points.length - 1] = { ...endPt };
 
-        curveGeometry = {
-          kind: "arc",
-          start: startPt,
-          end: endPt,
-          rx: radius,
-          ry: radius,
-          largeArcFlag: Math.abs(delta) > Math.PI ? 1 : 0,
-          sweepFlag: delta >= 0 ? 1 : 0,
-        };
+        const arc = routePolarArc(
+          startPt,
+          endPt,
+          startAttach.port,
+          endAttach.port,
+          pass3.regions.get(startTargetId),
+          pass3.regions.get(endTargetId),
+          adjacentRegions,
+          origin,
+          arcClearance
+        );
+        points = arc.points;
+        curveGeometry = arc.curveGeometry;
       } else {
         const chord = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
         const radius = Math.max(16, chord * 0.85);
@@ -1838,7 +2212,8 @@ export function runPass4Routing(
         endTargetId,
         axial,
         pass3.regions,
-        obstacles
+        obstacles,
+        sceneGraph
       );
       curveGeometry = { kind: "polyline" };
     }
