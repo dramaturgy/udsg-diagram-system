@@ -9,7 +9,7 @@
 
 import type { EntityID, UniversalDiagramSceneGraph } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
-import { roundCoord, type BoundingBox } from "./geometry.js";
+import { roundCoord, type BoundingBox, type Point2D } from "./geometry.js";
 import type { Pass3State } from "./pass3-booleans.js";
 import type { Pass4State } from "./pass4-routing.js";
 
@@ -18,7 +18,8 @@ export type LayoutWarningCode =
   | "LABEL_ON_HAIRLINE"
   | "WAYPOINT_STALE"
   | "SEGMENT_ON_BORDER"
-  | "PATH_COLLINEAR_OVERLAP";
+  | "PATH_COLLINEAR_OVERLAP"
+  | "PATH_CROSSING";
 
 export interface LayoutWarning {
   code: LayoutWarningCode;
@@ -81,12 +82,17 @@ export function sortLayoutWarnings(
 }
 
 // ============================================================================
-// POST-LAYOUT DETECTORS (WAYPOINT_STALE / SEGMENT_ON_BORDER / PATH_COLLINEAR_OVERLAP)
+// POST-LAYOUT DETECTORS
+// (WAYPOINT_STALE / SEGMENT_ON_BORDER / PATH_COLLINEAR_OVERLAP / PATH_CROSSING)
 // ============================================================================
 
 const BORDER_EPS = 0.5;
 const COLLINEAR_EPS = 0.5;
 const AXIS_EPS = 1e-4;
+/** Parameter-space tolerance for a "proper" (strictly interior) segment crossing. */
+const INTERIOR_EPS = 1e-3;
+/** Absolute distance (px) below which two points count as coincident endpoints. */
+const SHARED_ENDPOINT_EPS = 0.5;
 
 interface AxisSegment {
   pathId: EntityID;
@@ -337,6 +343,121 @@ function detectPathCollinearOverlap(
     );
 }
 
+interface SegmentIntersection {
+  /** Parameter of the intersection along segment A (`0..1`). */
+  t: number;
+  /** Parameter of the intersection along segment B (`0..1`). */
+  u: number;
+}
+
+/**
+ * Solves the intersection parameters of two 2D segments. Parallel / collinear
+ * segments return `null` (collinear overlaps are covered by `PATH_COLLINEAR_OVERLAP`).
+ */
+function solveSegmentIntersection(
+  p0: Point2D,
+  p1: Point2D,
+  q0: Point2D,
+  q1: Point2D
+): SegmentIntersection | null {
+  const rx = p1.x - p0.x;
+  const ry = p1.y - p0.y;
+  const sx = q1.x - q0.x;
+  const sy = q1.y - q0.y;
+  const denom = rx * sy - ry * sx;
+  if (Math.abs(denom) <= 1e-9) return null;
+
+  const qpx = q0.x - p0.x;
+  const qpy = q0.y - p0.y;
+  const t = (qpx * sy - qpy * sx) / denom;
+  const u = (qpx * ry - qpy * rx) / denom;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { t, u };
+}
+
+/** Whether `point` coincides (within `SHARED_ENDPOINT_EPS`) with a path endpoint. */
+function isPathEndpoint(point: Point2D, points: readonly Point2D[]): boolean {
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  return (
+    Math.hypot(first.x - point.x, first.y - point.y) <= SHARED_ENDPOINT_EPS ||
+    Math.hypot(last.x - point.x, last.y - point.y) <= SHARED_ENDPOINT_EPS
+  );
+}
+
+/**
+ * Detects pairs of distinct Paths whose routed segments properly cross: the
+ * intersection must be strictly interior to both segments and must not be a shared
+ * endpoint of both paths (fan-out connectors meeting at one node are not crossings).
+ * T-junctions (a path endpoint landing on another path's interior) and collinear
+ * overlaps are intentionally excluded.
+ */
+function detectPathCrossings(
+  pass4: Pass4State,
+  pathIds: readonly EntityID[]
+): LayoutWarning[] {
+  const warnings: LayoutWarning[] = [];
+
+  for (let i = 0; i < pathIds.length; i++) {
+    const pathAId = pathIds[i]!;
+    const pathA = pass4.paths.get(pathAId);
+    if (!pathA || pathA.points.length < 2) continue;
+
+    for (let j = i + 1; j < pathIds.length; j++) {
+      const pathBId = pathIds[j]!;
+      const pathB = pass4.paths.get(pathBId);
+      if (!pathB || pathB.points.length < 2) continue;
+
+      let count = 0;
+      const indices: number[] = [];
+
+      for (let si = 0; si + 1 < pathA.points.length; si++) {
+        const p0 = pathA.points[si]!;
+        const p1 = pathA.points[si + 1]!;
+        for (let sj = 0; sj + 1 < pathB.points.length; sj++) {
+          const q0 = pathB.points[sj]!;
+          const q1 = pathB.points[sj + 1]!;
+
+          const hit = solveSegmentIntersection(p0, p1, q0, q1);
+          if (!hit) continue;
+          const interiorA =
+            hit.t > INTERIOR_EPS && hit.t < 1 - INTERIOR_EPS;
+          const interiorB =
+            hit.u > INTERIOR_EPS && hit.u < 1 - INTERIOR_EPS;
+          if (!interiorA || !interiorB) continue;
+
+          const point: Point2D = {
+            x: p0.x + (p1.x - p0.x) * hit.t,
+            y: p0.y + (p1.y - p0.y) * hit.t,
+          };
+          if (
+            isPathEndpoint(point, pathA.points) &&
+            isPathEndpoint(point, pathB.points)
+          ) {
+            continue;
+          }
+
+          count++;
+          indices.push(si, sj);
+        }
+      }
+
+      if (count > 0) {
+        warnings.push(
+          createLayoutWarning(
+            "PATH_CROSSING",
+            `Paths "${pathAId}" and "${pathBId}" cross at ${count} interior segment intersection(s).`,
+            [pathAId, pathBId],
+            indices
+          )
+        );
+      }
+    }
+  }
+
+  return warnings;
+}
+
 /**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
  * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
@@ -363,5 +484,6 @@ export function detectPostLayoutWarnings(
     ...detectWaypointStale(sceneGraph, pass3, pass4, staleMargin, pathIds),
     ...detectSegmentsOnBorder(pass3, pass4, minOverlap, pathIds, regionIds),
     ...detectPathCollinearOverlap(pass4, minOverlap, pathIds),
+    ...detectPathCrossings(pass4, pathIds),
   ];
 }

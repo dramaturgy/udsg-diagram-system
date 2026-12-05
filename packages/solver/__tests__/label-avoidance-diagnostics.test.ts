@@ -286,6 +286,153 @@ function buildCollinearScene(includeDuplicate: boolean): UniversalDiagramSceneGr
   };
 }
 
+/**
+ * Two orthogonal connectors forced into a clean interior X-crossing via explicit
+ * waypoints: `path_1` runs a vertical channel at `x = 200` (y `92..250`), `path_2`
+ * a horizontal channel at `y = 200` (x `100..392`).
+ */
+function buildCrossingScene(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
+        reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
+        reg_c: paramRegion("reg_c", "entity.primary", 120, 60),
+        reg_d: paramRegion("reg_d", "entity.primary", 120, 60),
+      },
+      paths: {
+        path_1: {
+          id: "path_1",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_a"] },
+          end: { targetIds: ["reg_b"] },
+          waypoints: [
+            { x: 200, y: 92 },
+            { x: 200, y: 250 },
+          ],
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+        path_2: {
+          id: "path_2",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_c"] },
+          end: { targetIds: ["reg_d"] },
+          waypoints: [{ x: 100, y: 200 }],
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+      },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_off_b",
+          type: "offset",
+          entityId: "reg_b",
+          referenceEntityId: "reg_a",
+          delta: { dx: 300, dy: 300 },
+        },
+        {
+          id: "cst_off_c",
+          type: "offset",
+          entityId: "reg_c",
+          referenceEntityId: "reg_a",
+          delta: { dx: 0, dy: 300 },
+        },
+        {
+          id: "cst_off_d",
+          type: "offset",
+          entityId: "reg_d",
+          referenceEntityId: "reg_a",
+          delta: { dx: 300, dy: 0 },
+        },
+      ],
+    },
+  };
+}
+
+/**
+ * Two straight connectors sharing an exact node endpoint (both pinned to `reg_a`'s
+ * bottom-center) that then fan out to distinct targets — a shared endpoint, not a
+ * crossing.
+ */
+function buildSharedEndpointScene(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
+        reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
+        reg_c: paramRegion("reg_c", "entity.primary", 120, 60),
+      },
+      paths: {
+        path_ab: {
+          id: "path_ab",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "linear",
+          start: { targetIds: ["reg_a"], port: "bottom", t: 0.5 },
+          end: { targetIds: ["reg_b"], port: "top", t: 0.5 },
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+        path_ac: {
+          id: "path_ac",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "linear",
+          start: { targetIds: ["reg_a"], port: "bottom", t: 0.5 },
+          end: { targetIds: ["reg_c"], port: "top", t: 0.5 },
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+      },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_off_b",
+          type: "offset",
+          entityId: "reg_b",
+          referenceEntityId: "reg_a",
+          delta: { dx: 260, dy: 260 },
+        },
+        {
+          id: "cst_off_c",
+          type: "offset",
+          entityId: "reg_c",
+          referenceEntityId: "reg_a",
+          delta: { dx: -260, dy: 260 },
+        },
+      ],
+    },
+  };
+}
+
 // ============================================================================
 // TEST HELPERS
 // ============================================================================
@@ -586,6 +733,48 @@ describe("4-Pass Solver — Edge-Label Avoidance & Layout Diagnostics (Milestone
     expect(
       warningsFor(singleSolved.warnings, "PATH_COLLINEAR_OVERLAP")
     ).toEqual([]);
+  });
+
+  it("flags PATH_CROSSING when two orthogonal connectors properly cross", () => {
+    const graph = buildCrossingScene();
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const crossings = warningsFor(solved.warnings, "PATH_CROSSING");
+    expect(crossings).toHaveLength(1);
+    expect(crossings[0]!.entityIds).toEqual(["path_1", "path_2"]);
+    expect(crossings[0]!.message).toContain('"path_1"');
+    expect(crossings[0]!.message).toContain('"path_2"');
+
+    // Deterministic across repeated solves (including warnings)
+    const rerun = solveSceneGraph(graph, createResolver());
+    expect(rerun.warnings).toEqual(solved.warnings);
+  });
+
+  it("does not flag PATH_CROSSING for connectors sharing a node endpoint", () => {
+    const graph = buildSharedEndpointScene();
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    // Both connectors leave reg_a's bottom-center at the exact same point
+    expect(solved.paths.path_ab!.points[0]).toEqual(
+      solved.paths.path_ac!.points[0]
+    );
+    expect(warningsFor(solved.warnings, "PATH_CROSSING")).toEqual([]);
+  });
+
+  it("does not flag PATH_CROSSING for collinear duplicates or the golden UML fixture", () => {
+    // Duplicate connectors share both endpoints (collinear) -> PATH_COLLINEAR_OVERLAP only
+    const collinear = buildCollinearScene(true);
+    const collinearSolved = solveSceneGraph(collinear, createResolver());
+    expect(warningsFor(collinearSolved.warnings, "PATH_CROSSING")).toEqual([]);
+
+    // UML message endpoints touch lifeline interiors (T-junctions), not proper crossings
+    const authGraph = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.udsg.json"), "utf8")
+    ) as UniversalDiagramSceneGraph;
+    const authSolved = solveSceneGraph(authGraph, createResolver());
+    expect(warningsFor(authSolved.warnings, "PATH_CROSSING")).toEqual([]);
   });
 
   it("emits LABEL_ON_HAIRLINE when an authored offset intentionally keeps a label on a divider", () => {

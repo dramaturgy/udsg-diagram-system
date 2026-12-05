@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, statecharts, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.2.0`)
+# Universal Diagram Skill (UDSG) (`v1.2.1`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically.
 
@@ -24,6 +24,8 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
    - `WAYPOINT_STALE` — an explicit `waypoints[]` entry is outside the resolved endpoint union (+`space.lg`); remove it and steer with `port` / `AlignConstraint` / `column`.
    - `SEGMENT_ON_BORDER` — a routed path runs along a region border; change `start.port` / `end.port` or re-anchor the connected nodes.
    - `PATH_COLLINEAR_OVERLAP` — paths share collinear overlapping segments; re-target a port so the routes diverge.
+   - `PATH_CROSSING` — two connectors properly cross (their segments intersect in their interiors); swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge.
+9. **Straighten `bendCount >= 2` staircases with alignment and ports first:** Prefer adding/adjusting `AlignConstraint`s and explicit `start.port` / `end.port` locks in `patch_diagram`.
 
 ---
 

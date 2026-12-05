@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.2.0`)
+# UDSG Scene Graph Specification (`v1.2.1`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -252,3 +252,4 @@ The solver never fails on aesthetics: it emits a deterministically sorted `warni
 | `WAYPOINT_STALE` | An explicit `waypoints[]` entry lies outside the resolved start/end union bounds expanded by `space.lg`. | Delete the stale waypoint and steer with `port` / `AlignConstraint` / `column` instead. |
 | `SEGMENT_ON_BORDER` | A routed path segment runs along another `Region`'s border stroke. | Change `start.port` / `end.port`, or re-anchor the connected nodes. |
 | `PATH_COLLINEAR_OVERLAP` | Two paths (or one path) share collinear overlapping axis-aligned segments. | Re-target a `port`, or separate the endpoints so the routes diverge. |
+| `PATH_CROSSING` | Two routed paths properly cross: their segments intersect strictly in the interiors of both segments (shared node endpoints, T-junctions, and collinear overlaps are not reported). | Swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge. |

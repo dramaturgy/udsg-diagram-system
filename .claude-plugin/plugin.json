@@ -1,6 +1,6 @@
 {
   "name": "universal-diagram",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Deterministic, token-driven Universal Diagram Scene Graph (UDSG) engine, Agent Skill, and local MCP server.",
   "license": "MIT",
   "keywords": [
