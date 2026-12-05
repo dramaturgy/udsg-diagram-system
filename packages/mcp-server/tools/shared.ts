@@ -16,8 +16,10 @@ import {
   type JsonPatchOperation,
 } from "@udsg/compiler";
 import {
+  roundCoord,
   solveSceneGraph,
   type BoundingBox,
+  type LayoutWarning,
   type SolvedSceneGraph,
 } from "@udsg/solver";
 import { renderPng, renderSvg } from "@udsg/renderer";
@@ -54,6 +56,19 @@ export interface DiagramEntityIds {
   glyphs: string[];
 }
 
+/** Compact `1e-2`-rounded geometry so agents can target RFC 6902 patches precisely. */
+export interface DiagramLayoutPathSummary {
+  startPort: string;
+  endPort: string;
+  bendCount: number;
+}
+
+export interface DiagramLayoutSummary {
+  regions: Record<string, BoundingBox>;
+  glyphs: Record<string, BoundingBox>;
+  paths: Record<string, DiagramLayoutPathSummary>;
+}
+
 export interface DiagramArtifactMetadata {
   [key: string]: unknown;
   operation: "create_diagram" | "patch_diagram" | "switch_theme";
@@ -63,9 +78,51 @@ export interface DiagramArtifactMetadata {
   pngPath: string | null;
   renderedFiles: string[];
   canvasBounds: BoundingBox;
+  layout: DiagramLayoutSummary;
+  warnings: LayoutWarning[];
   scale: number;
   entityCounts: DiagramEntitySummary;
   entityIds: DiagramEntityIds;
+}
+
+/**
+ * Builds a compact, `1e-2`-rounded layout summary (Region/Glyph AABBs plus resolved
+ * Path ports and bend counts) from a solved scene graph without touching `.svg` files.
+ */
+export function buildLayoutSummary(solved: SolvedSceneGraph): DiagramLayoutSummary {
+  const regions: Record<string, BoundingBox> = {};
+  for (const regionId of Object.keys(solved.regions).sort()) {
+    const bounds = solved.regions[regionId]!.bounds;
+    regions[regionId] = {
+      x: roundCoord(bounds.x),
+      y: roundCoord(bounds.y),
+      width: roundCoord(bounds.width),
+      height: roundCoord(bounds.height),
+    };
+  }
+
+  const glyphs: Record<string, BoundingBox> = {};
+  for (const glyphId of Object.keys(solved.glyphs).sort()) {
+    const bounds = solved.glyphs[glyphId]!.bounds;
+    glyphs[glyphId] = {
+      x: roundCoord(bounds.x),
+      y: roundCoord(bounds.y),
+      width: roundCoord(bounds.width),
+      height: roundCoord(bounds.height),
+    };
+  }
+
+  const paths: Record<string, DiagramLayoutPathSummary> = {};
+  for (const pathId of Object.keys(solved.paths).sort()) {
+    const solvedPath = solved.paths[pathId]!;
+    paths[pathId] = {
+      startPort: solvedPath.startPort,
+      endPort: solvedPath.endPort,
+      bendCount: solvedPath.bendCount,
+    };
+  }
+
+  return { regions, glyphs, paths };
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {

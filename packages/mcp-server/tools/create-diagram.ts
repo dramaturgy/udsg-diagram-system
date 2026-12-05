@@ -4,6 +4,7 @@ import { listAvailableThemes, loadThemeDictionary } from "@udsg/tokens";
 import { z } from "zod";
 import {
   buildDiagramToolResponse,
+  buildLayoutSummary,
   compileOrValidateDiagramInput,
   normalizeFormats,
   normalizeScale,
@@ -112,6 +113,8 @@ export function executeCreateDiagram(
     pngPath,
     renderedFiles,
     canvasBounds: solved.canvasBounds,
+    layout: buildLayoutSummary(solved),
+    warnings: solved.warnings,
     scale,
     entityCounts,
     entityIds,

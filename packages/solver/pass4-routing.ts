@@ -26,6 +26,10 @@ import {
 import type { Pass1MeasurementState } from "./pass1-measure.js";
 import type { Pass2State } from "./pass2-fields.js";
 import {
+  createLayoutWarning,
+  type LayoutWarning,
+} from "./diagnostics.js";
+import {
   assembleBoundaryLoopPolygon,
   type Pass3RegionGeometry,
   type Pass3State,
@@ -52,6 +56,8 @@ export interface RoutedPathResult {
   id: EntityID;
   resolvedStartTargetId: EntityID;
   resolvedEndTargetId: EntityID;
+  startPort: CardinalPort;
+  endPort: CardinalPort;
   points: Point2D[];
   curveGeometry: PathCurveGeometry;
   svgPathData: string;
@@ -62,9 +68,10 @@ export interface RoutedPathResult {
 export interface Pass4State {
   paths: Map<EntityID, RoutedPathResult>;
   glyphBounds: Map<EntityID, BoundingBox>;
+  warnings: LayoutWarning[];
 }
 
-type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
+export type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
 
 /**
  * Obstacle-free opposing-port collinear snap threshold (Milestone-9 §1c):
@@ -1790,20 +1797,341 @@ function positionAtPolygonFraction(
   return pointAndTangentAtFraction(rectPts, t).point;
 }
 
+// ----------------------------------------------------------------------------
+// EDGE-LABEL OBSTACLE & LANE-HAIRLINE AVOIDANCE (Milestone-10 §2)
+// ----------------------------------------------------------------------------
+
+/** Extra interior clearance (px) required before a label counts as colliding. */
+const LABEL_COLLISION_CLEARANCE = 1;
+
+interface LaneDivider {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  regionIds: EntityID[];
+}
+
+interface LabelObstacle {
+  regionId: EntityID;
+  bounds: BoundingBox;
+}
+
+interface LabelPlacement {
+  x: number;
+  y: number;
+}
+
+interface PathLabelContext {
+  glyphId: EntityID;
+  pathId: EntityID;
+  obstacles: LabelObstacle[];
+  dividers: readonly LaneDivider[];
+}
+
+function isLaneLikeRegion(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  stretchRegionIds: ReadonlySet<EntityID>,
+  regionId: EntityID
+): boolean {
+  const region = sceneGraph.entities.regions[regionId];
+  if (!region) return false;
+  if (region.semanticRole === "zone.lane") return true;
+  if (stretchRegionIds.has(regionId)) {
+    return (pass1.regions.get(regionId)?.style.cornerRadius ?? 0) === 0;
+  }
+  return false;
+}
+
+/**
+ * Collects `zone.lane` / zero-corner stretch Region border edges as lane divider
+ * "hairlines". Coincident edges (flush stacked lanes share one boundary) collapse
+ * into a single divider carrying every contributing Region ID.
+ */
+function collectLaneDividers(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  pass3: Pass3State,
+  stretchRegionIds: ReadonlySet<EntityID>
+): LaneDivider[] {
+  const byKey = new Map<string, LaneDivider>();
+  const regionIds = Object.keys(sceneGraph.entities.regions).sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  for (const regionId of regionIds) {
+    if (!isLaneLikeRegion(sceneGraph, pass1, stretchRegionIds, regionId)) {
+      continue;
+    }
+    const geom = pass3.regions.get(regionId);
+    if (!geom) continue;
+    const b = geom.bounds;
+    if (b.width <= 0 || b.height <= 0) continue;
+
+    const edges = [
+      { x0: b.x, y0: b.y, x1: b.x + b.width, y1: b.y },
+      { x0: b.x, y0: b.y + b.height, x1: b.x + b.width, y1: b.y + b.height },
+      { x0: b.x, y0: b.y, x1: b.x, y1: b.y + b.height },
+      { x0: b.x + b.width, y0: b.y, x1: b.x + b.width, y1: b.y + b.height },
+    ];
+
+    for (const edge of edges) {
+      const key = [edge.x0, edge.y0, edge.x1, edge.y1]
+        .map((value) => roundCoord(value))
+        .join(":");
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.regionIds.push(regionId);
+      } else {
+        byKey.set(key, {
+          x0: edge.x0,
+          y0: edge.y0,
+          x1: edge.x1,
+          y1: edge.y1,
+          regionIds: [regionId],
+        });
+      }
+    }
+  }
+
+  return [...byKey.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([, divider]) => ({
+      ...divider,
+      regionIds: [...new Set(divider.regionIds)].sort((a, b) =>
+        a.localeCompare(b)
+      ),
+    }));
+}
+
+/**
+ * Whether an axis-aligned divider line crosses the strict interior of `box`
+ * (a "hairline straddle").
+ */
+function boxStraddlesDivider(
+  box: BoundingBox,
+  divider: LaneDivider,
+  eps = 0.5
+): boolean {
+  if (box.width <= 0 || box.height <= 0) return false;
+
+  if (Math.abs(divider.y0 - divider.y1) <= 1e-4) {
+    const y = divider.y0;
+    const x0 = Math.min(divider.x0, divider.x1);
+    const x1 = Math.max(divider.x0, divider.x1);
+    if (box.x >= x1 - 1e-6 || box.x + box.width <= x0 + 1e-6) return false;
+    return box.y + eps < y && y < box.y + box.height - eps;
+  }
+
+  if (Math.abs(divider.x0 - divider.x1) <= 1e-4) {
+    const x = divider.x0;
+    const y0 = Math.min(divider.y0, divider.y1);
+    const y1 = Math.max(divider.y0, divider.y1);
+    if (box.y >= y1 - 1e-6 || box.y + box.height <= y0 + 1e-6) return false;
+    return box.x + eps < x && x < box.x + box.width - eps;
+  }
+
+  return false;
+}
+
+/**
+ * Non-lane, non-container Region AABBs a Path-anchored label pill must not overlap.
+ * Free layout wrappers, stretch swimlane bands, lane-like Regions, and the anchored
+ * Path's own start/end targets are excluded (labels legitimately sit near/inside them).
+ */
+function collectLabelObstacles(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  laneRegionIds: ReadonlySet<EntityID>,
+  freeWrapperIds: ReadonlySet<EntityID>,
+  stretchRegionIds: ReadonlySet<EntityID>,
+  ownTargetIds: ReadonlySet<EntityID>
+): LabelObstacle[] {
+  const obstacles: LabelObstacle[] = [];
+  const regionIds = Object.keys(sceneGraph.entities.regions).sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  for (const regionId of regionIds) {
+    if (ownTargetIds.has(regionId)) continue;
+    if (freeWrapperIds.has(regionId)) continue;
+    if (stretchRegionIds.has(regionId)) continue;
+    if (laneRegionIds.has(regionId)) continue;
+
+    const geom = pass3Regions.get(regionId);
+    if (!geom) continue;
+    if (geom.bounds.width <= 0 || geom.bounds.height <= 0) continue;
+
+    obstacles.push({ regionId, bounds: geom.bounds });
+  }
+
+  return obstacles;
+}
+
+/**
+ * UML sequence message Paths anchor to dashed `connector.lifeline` stems or `derived`
+ * activation bars; their labels keep the legacy deterministic placement byte-for-byte.
+ */
+function isUmlSequenceMessagePath(
+  sceneGraph: UniversalDiagramSceneGraph,
+  targetPath: RoutedPathResult
+): boolean {
+  const pathEntity = sceneGraph.entities.paths[targetPath.id];
+  if (pathEntity?.semanticRole === "connector.lifeline") return true;
+
+  for (const targetId of [
+    targetPath.resolvedStartTargetId,
+    targetPath.resolvedEndTargetId,
+  ]) {
+    const refPath = sceneGraph.entities.paths[targetId];
+    if (refPath?.semanticRole === "connector.lifeline") return true;
+    const refRegion = sceneGraph.entities.regions[targetId];
+    if (refRegion?.definition.mode === "derived") return true;
+    if (refRegion?.semanticRole === "connector.lifeline") return true;
+  }
+
+  return false;
+}
+
+function pathLabelDefaultPlacement(
+  point: Point2D,
+  tangent: Point2D,
+  width: number,
+  height: number,
+  strokeClearance: number
+): LabelPlacement {
+  if (Math.abs(tangent.x) >= Math.abs(tangent.y)) {
+    // Horizontal segment -> center horizontally, lift above path stroke
+    return { x: point.x - width / 2, y: point.y - height - strokeClearance };
+  }
+  // Vertical segment (including self-call loops) -> place cleanly to the right of stroke
+  return { x: point.x + strokeClearance + 4, y: point.y - height / 2 };
+}
+
+/**
+ * Deterministically searches collision-free path-label placements: the legacy default
+ * position first, then candidate positions sliding `t` along the Path and nudging
+ * perpendicularly by `±(extent / 2 + space.xs)`. Returns the lowest-displacement
+ * collision-free placement, falling back to the legacy default when none is clear.
+ */
+function searchPathLabelPlacement(
+  points: readonly Point2D[],
+  width: number,
+  height: number,
+  strokeClearance: number,
+  baseT: number,
+  spaceXs: number,
+  obstacles: readonly LabelObstacle[],
+  dividers: readonly LaneDivider[]
+): LabelPlacement {
+  const baseSample = pointAndTangentAtFraction(points, baseT);
+  const base = pathLabelDefaultPlacement(
+    baseSample.point,
+    baseSample.tangent,
+    width,
+    height,
+    strokeClearance
+  );
+
+  const isCollisionFree = (placement: LabelPlacement): boolean => {
+    const box: BoundingBox = {
+      x: placement.x,
+      y: placement.y,
+      width,
+      height,
+    };
+    for (const obstacle of obstacles) {
+      if (boxesOverlap(box, obstacle.bounds, LABEL_COLLISION_CLEARANCE)) {
+        return false;
+      }
+    }
+    for (const divider of dividers) {
+      if (boxStraddlesDivider(box, divider)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  if (isCollisionFree(base)) return base;
+
+  const baseCenter = { x: base.x + width / 2, y: base.y + height / 2 };
+  const sampleTs: number[] = [baseT];
+  for (let i = 1; i <= 19; i++) {
+    sampleTs.push(i * 0.05);
+  }
+
+  let best: LabelPlacement | null = null;
+  let bestDisplacement = Number.POSITIVE_INFINITY;
+
+  for (const t of sampleTs) {
+    const { point, tangent } = pointAndTangentAtFraction(points, t);
+    const isHorizontal = Math.abs(tangent.x) >= Math.abs(tangent.y);
+    const candidates: LabelPlacement[] = [
+      pathLabelDefaultPlacement(point, tangent, width, height, strokeClearance),
+    ];
+
+    if (isHorizontal) {
+      const offset = height / 2 + spaceXs;
+      candidates.push(
+        { x: point.x - width / 2, y: point.y - offset - height / 2 },
+        { x: point.x - width / 2, y: point.y + offset - height / 2 }
+      );
+    } else {
+      const offset = width / 2 + spaceXs;
+      candidates.push(
+        { x: point.x + offset - width / 2, y: point.y - height / 2 },
+        { x: point.x - offset - width / 2, y: point.y - height / 2 }
+      );
+    }
+
+    for (const candidate of candidates) {
+      if (!isCollisionFree(candidate)) continue;
+      const displacement = Math.hypot(
+        candidate.x + width / 2 - baseCenter.x,
+        candidate.y + height / 2 - baseCenter.y
+      );
+      if (displacement < bestDisplacement - 1e-9) {
+        best = candidate;
+        bestDisplacement = displacement;
+      }
+    }
+  }
+
+  return best ?? base;
+}
+
 function resolveAllAnchorConstraints(
   sceneGraph: UniversalDiagramSceneGraph,
   pass1: Pass1MeasurementState,
   pass3: Pass3State,
   routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
   resolver: DesignTokenResolver,
-  glyphBounds: Map<EntityID, BoundingBox>
-): void {
+  glyphBounds: Map<EntityID, BoundingBox>,
+  freeWrapperIds: ReadonlySet<EntityID>,
+  stretchRegionIds: ReadonlySet<EntityID>
+): LayoutWarning[] {
   const anchors = sceneGraph.operators.constraints.filter(
     (c): c is AnchorConstraint => c.type === "anchor"
   );
   const inset = resolver.resolveNumericToken("space.sm", 8);
+  const spaceXs = resolver.resolveNumericToken("space.xs", 4);
 
   const anchoredGlyphIds: EntityID[] = [];
+  const laneDividers = collectLaneDividers(
+    sceneGraph,
+    pass1,
+    pass3,
+    stretchRegionIds
+  );
+  const laneRegionIds = new Set<EntityID>();
+  for (const divider of laneDividers) {
+    for (const regionId of divider.regionIds) {
+      laneRegionIds.add(regionId);
+    }
+  }
+  const pathLabelContexts: PathLabelContext[] = [];
 
   for (const anc of anchors) {
     const mg = pass1.glyphs.get(anc.entityId);
@@ -1908,30 +2236,64 @@ function resolveAllAnchorConstraints(
               ? 0.8
               : 0.5;
 
-      const { point, tangent } = pointAndTangentAtFraction(targetPath.points, t);
       const pathStyle = pass1.pathStyles.get(anc.targetId);
       const strokeClearance = Math.ceil((pathStyle?.strokeWidth ?? 1.5) / 2) + 4;
 
-      let x: number;
-      let y: number;
+      // Milestone-10 §2: authored offsets and UML sequence message labels keep the
+      // legacy placement byte-for-byte; everything else avoids Region AABBs and
+      // `zone.lane` divider hairlines via a deterministic lowest-displacement search.
+      const skipAvoidance =
+        dx !== 0 || dy !== 0 || isUmlSequenceMessagePath(sceneGraph, targetPath);
 
-      if (Math.abs(tangent.x) >= Math.abs(tangent.y)) {
-        // Horizontal segment -> center horizontally, lift above path stroke
-        x = point.x - w / 2;
-        y = point.y - h - strokeClearance;
+      const ownTargetIds = new Set<EntityID>([
+        targetPath.resolvedStartTargetId,
+        targetPath.resolvedEndTargetId,
+      ]);
+      const obstacles = collectLabelObstacles(
+        sceneGraph,
+        pass3.regions,
+        laneRegionIds,
+        freeWrapperIds,
+        stretchRegionIds,
+        ownTargetIds
+      );
+
+      let placement: LabelPlacement;
+      if (skipAvoidance || targetPath.points.length === 0) {
+        const baseSample = pointAndTangentAtFraction(targetPath.points, t);
+        placement = pathLabelDefaultPlacement(
+          baseSample.point,
+          baseSample.tangent,
+          w,
+          h,
+          strokeClearance
+        );
       } else {
-        // Vertical segment (including self-call loops) -> place cleanly to the right of stroke
-        x = point.x + strokeClearance + 4;
-        y = point.y - h / 2;
+        placement = searchPathLabelPlacement(
+          targetPath.points,
+          w,
+          h,
+          strokeClearance,
+          t,
+          spaceXs,
+          obstacles,
+          laneDividers
+        );
       }
 
       glyphBounds.set(anc.entityId, {
-        x: x + dx,
-        y: y + dy,
+        x: placement.x + dx,
+        y: placement.y + dy,
         width: w,
         height: h,
       });
       anchoredGlyphIds.push(anc.entityId);
+      pathLabelContexts.push({
+        glyphId: anc.entityId,
+        pathId: anc.targetId,
+        obstacles,
+        dividers: laneDividers,
+      });
     }
   }
 
@@ -1957,6 +2319,63 @@ function resolveAllAnchorConstraints(
       }
     }
   }
+
+  // 4. Final-placement diagnostics (post-avoidance / post-nudge)
+  const warnings: LayoutWarning[] = [];
+
+  for (const context of pathLabelContexts) {
+    const box = glyphBounds.get(context.glyphId);
+    if (!box) continue;
+
+    for (const obstacle of context.obstacles) {
+      if (boxesOverlap(box, obstacle.bounds, LABEL_COLLISION_CLEARANCE)) {
+        warnings.push(
+          createLayoutWarning(
+            "LABEL_OVERLAP",
+            `Edge label "${context.glyphId}" overlaps Region "${obstacle.regionId}".`,
+            [context.glyphId, context.pathId, obstacle.regionId]
+          )
+        );
+      }
+    }
+
+    for (const divider of context.dividers) {
+      if (boxStraddlesDivider(box, divider)) {
+        warnings.push(
+          createLayoutWarning(
+            "LABEL_ON_HAIRLINE",
+            `Edge label "${context.glyphId}" straddles a zone.lane divider (${divider.regionIds.join(", ")}).`,
+            [context.glyphId, context.pathId, ...divider.regionIds]
+          )
+        );
+      }
+    }
+  }
+
+  // Residual anchored-label overlaps after the deterministic nudge
+  for (let i = 0; i < sortedIds.length; i++) {
+    const idA = sortedIds[i]!;
+    const boxA = glyphBounds.get(idA)!;
+    if (boxA.width <= 0 || boxA.height <= 0) continue;
+
+    for (let j = i + 1; j < sortedIds.length; j++) {
+      const idB = sortedIds[j]!;
+      const boxB = glyphBounds.get(idB)!;
+      if (boxB.width <= 0 || boxB.height <= 0) continue;
+
+      if (boxesOverlap(boxA, boxB, LABEL_COLLISION_CLEARANCE)) {
+        warnings.push(
+          createLayoutWarning(
+            "LABEL_OVERLAP",
+            `Anchored labels "${idA}" and "${idB}" overlap.`,
+            [idA, idB]
+          )
+        );
+      }
+    }
+  }
+
+  return warnings;
 }
 
 // ============================================================================
@@ -2250,6 +2669,8 @@ export function runPass4Routing(
       id: path.id,
       resolvedStartTargetId: startTargetId,
       resolvedEndTargetId: endTargetId,
+      startPort: startAttach.port,
+      endPort: endAttach.port,
       points,
       curveGeometry,
       svgPathData,
@@ -2284,17 +2705,20 @@ export function runPass4Routing(
   }
 
   // 3. Resolve all AnchorConstraints (Guardrail #4: runs post-Pass 3 & post-routing)
-  resolveAllAnchorConstraints(
+  const warnings = resolveAllAnchorConstraints(
     sceneGraph,
     pass1,
     pass3,
     routedPaths,
     resolver,
-    glyphBounds
+    glyphBounds,
+    freeWrapperIds,
+    stretchRegionIds
   );
 
   return {
     paths: routedPaths,
     glyphBounds,
+    warnings,
   };
 }

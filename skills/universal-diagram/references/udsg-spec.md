@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.1.1`)
+# UDSG Scene Graph Specification (`v1.2.0`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -102,9 +102,11 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 ```
 - `curveType`: `"linear"` | `"orthogonal"` | `"bezier"` | `"arc"`
 - `start` / `end`: `{ "targetIds": EntityID[], "t"?: number (0..1), "port"?: "auto" | "top" | "bottom" | "left" | "right" | "center" }`
-  - **Prefer `port` over `waypoints`:** `port` is the declarative way to steer a connector—the solver locks the requested cardinal face (or `"center"`) and routes obstacle-aware around siblings. Set `port` on the initial `create_diagram`; reserve `waypoints` for targeted `patch_diagram` overrides once node positions have settled.
+  - **`port` precedence (preferred steering):** An explicit `port` locks the requested cardinal face (or `"center"`) *before* multi-port slot spreading, Pass-2 axial locks, or aspect-ratio auto-selection. When `port` is omitted or `"auto"`, the solver selects the face itself (see *Auto-port selection & route cost* below).
+  - **`t` (normalized `0..1` along the target face edge):** For `left`/`right` ports the attachment is `y = bounds.y + bounds.height * t`; for `top`/`bottom` ports it is `x = bounds.x + bounds.width * t`, re-projected onto the actual polygon perimeter for non-rectangular shapes. `t` defaults to `0.5` (face midpoint). When several endpoints share one face and none locks `t` (or a Pass-2 axial coordinate), slots spread deterministically across `[0.2, 0.8]`. **Diamonds never spread:** unless `t` is explicit, diamond cardinal ports stay pinned to the sharp rhombus vertices at `t = 0.5`. On a target `Path` (e.g. a lifeline stem), `t` is instead the `0..1` fraction along the routed path.
 - `startMarker` / `endMarker`: `"none"` | `"arrow_open"` | `"arrow_filled"` | `"diamond"` | `"circle"` | `"bar"`
-- `waypoints` *(optional)*: `Array<{ "x": number, "y": number }>` — intermediate routing hints; use sparingly and only for settled layouts.
+- `waypoints` *(optional)*: `Array<{ "x": number, "y": number }>` — intermediate routing hints. `waypoints` never move an endpoint off its resolved (locked or auto-selected) port; they override only the *auto-generated route between* the two resolved attachment points (`linear` passes through every waypoint, `orthogonal` inserts axis-aligned elbows around each, `bezier` uses the first/last waypoint as control points). Waypoints outside the resolved start/end union AABB expanded by `space.lg` (default 24px) raise a `WAYPOINT_STALE` warning. **Prefer declarative steering — `port`, `AlignConstraint`, and `FlowchartNode.column` — over raw `waypoints`**, and reserve `waypoints` for targeted `patch_diagram` refinements once node positions have settled.
+- **Auto-port selection & route cost (orthogonal curves):** For `port: "auto"`, the solver compares the normalized opposite-endpoint direction (`|dx| / max(16, width)` vs `|dy| / max(16, height)`) and picks the `left`/`right` or `top`/`bottom` face that minimizes the Manhattan approach distance. Routing then runs an H/V channel A* that minimizes **Manhattan distance + a 24px penalty per direction change (bend)** while keeping a **10px clearance** around obstacle `Region`s (with 16px exit/entry stubs; opposing ports within 16px snap to a single straight 2-point segment when unobstructed). Polar `arc` endpoints instead choose the outward-biased face (`0.75 * forward tangent + 0.65 * outward radial`). The resolved `startPort` / `endPort` / `bendCount` are reported per path in the MCP `layout` summary.
 
 ### D. `Glyph` (`entities.glyphs[id]`)
 ```json
@@ -185,6 +187,7 @@ Strict `oneOf` discriminated by `"type"`:
      "offset": { "dx": 0, "dy": -6 }
    }
    ```
+   - **Additive `offset` (`{ "dx", "dy" }`):** applied as a plain nudge *after* the anchor point resolves — preset/`position` fraction plus the inward `space.sm` inset for `Region` targets, or the default/avoided placement for `Path` targets. Negative values are allowed and useful (e.g. `{ "dx": 0, "dy": -6 }` lifts an edge label above its stroke). A non-zero authored offset marks the label as manually placed: automatic label collision avoidance is skipped so the nudge is preserved exactly.
    - **Container header clearance:** When a container `Region` has a `ContainConstraint` with child `Region`s **and** an anchored title at `position: "top"` / `"top-left"` / `"top-right"`, Pass 1 reserves a top **header band** (`title height + space.sm`) and Pass 2 pushes child regions below it. Pass 4 then places the title inside that band, so container titles never straddle the top border or collide with children. Corner positions (`"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`) inset inward by `space.sm` on both axes for non-container regions.
 
 4. **`interval`** — Derives a `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`:
@@ -210,6 +213,7 @@ Strict `oneOf` discriminated by `"type"`:
      "delta": { "dx": 110, "dy": 0 }
    }
    ```
+   - **Anchor semantics (top-left → top-left):** the target's own top-left corner is placed at the reference entity's top-left corner plus `delta`. `Region` and `Glyph` references resolve to their solved top-left `(x, y)`; a `Path` reference resolves to the path stem's solved axial point and centers the target on it (stem `x` horizontally, stem `y` vertically). Axes already bound by an `IntervalConstraint` are preserved and never clobbered.
 
 6. **`distribute`** — Enforces ordering and `gapToken` spacing across `entityIds[]` (`minItems: 2`):
    ```json
@@ -222,3 +226,29 @@ Strict `oneOf` discriminated by `"type"`:
      "gapToken": "space.xl"
    }
    ```
+
+7. **`align`** — Aligns target `Region`s along `"x"` or `"y"` to the `entityIds[0]` reference anchor (`"start"` | `"center"` | `"end"`):
+   ```json
+   {
+     "id": "cst_align_cards",
+     "type": "align",
+     "entityIds": ["reg_card_wide", "reg_card_narrow"],
+     "axis": "x",
+     "mode": "center"
+   }
+   ```
+   - **`entityIds[0]` is the anchor.** Alignment is evaluated *after* `track` / `distribute` / `offset` / `interval` placement, so the anchor keeps its solved position and the remaining members snap their `mode` edge to it: `"start"` aligns leading edges, `"center"` aligns centers, `"end"` aligns trailing edges. When the anchor is unresolvable, the movable group's union bounding span becomes the fallback reference.
+   - **Region targets only:** `entityIds` requires `minItems: 2` and every ID must reference a `Region` (Glyphs and Paths are positioned in Pass 4). The `id` is optional (`AlignConstraint` never participates in `derived` Region source references) but useful for later JSON patches.
+   - Axes already locked by an `IntervalConstraint` are frozen; aligned members are excluded from free `cartesian` grid packing so the alignment is not re-packed away.
+
+## 5. Layout Diagnostics (`SolvedSceneGraph.warnings[]`)
+
+The solver never fails on aesthetics: it emits a deterministically sorted `warnings[]` array (surfaced top-level in every MCP response). Treat warnings as non-fatal diagnostics to resolve with a targeted `patch_diagram` call:
+
+| Code | Meaning | Typical fix |
+| ---- | ------- | ----------- |
+| `LABEL_OVERLAP` | An anchored label pill overlaps a non-lane `Region` or another anchored label after avoidance/nudging. | Move the anchor `t`/`position`, add an additive `AnchorConstraint.offset`, or shorten the label text. |
+| `LABEL_ON_HAIRLINE` | An anchored label straddles a `zone.lane` divider hairline. | Nudge it with `AnchorConstraint.offset` (`dy` for horizontal lanes), or anchor from a different `t`. |
+| `WAYPOINT_STALE` | An explicit `waypoints[]` entry lies outside the resolved start/end union bounds expanded by `space.lg`. | Delete the stale waypoint and steer with `port` / `AlignConstraint` / `column` instead. |
+| `SEGMENT_ON_BORDER` | A routed path segment runs along another `Region`'s border stroke. | Change `start.port` / `end.port`, or re-anchor the connected nodes. |
+| `PATH_COLLINEAR_OVERLAP` | Two paths (or one path) share collinear overlapping axis-aligned segments. | Re-target a `port`, or separate the endpoints so the routes diverge. |

@@ -33,13 +33,16 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
   it("validates, solves, and renders every JSON recipe in references/udsg-recipes.md with zero warnings", () => {
     const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
     const blocks = extractJsonBlocks(recipesMd);
-    expect(blocks.length).toBeGreaterThanOrEqual(4);
+    expect(blocks.length).toBeGreaterThanOrEqual(5);
 
     // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
     expect(recipesMd).toContain("trapezoid");
     expect(recipesMd).toContain("topWidthRatio");
     // Recipe 4 documents container header clearance
     expect(recipesMd).toMatch(/Container header clearance/i);
+    // Recipe 5 demonstrates declarative AlignConstraint center alignment
+    expect(recipesMd).toContain("AlignConstraint");
+    expect(recipesMd).toContain('"type": "align"');
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
@@ -56,6 +59,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
 
         expect(solved.canvasBounds.width).toBeGreaterThan(0);
         expect(solved.canvasBounds.height).toBeGreaterThan(0);
+        expect(solved.warnings).toEqual([]);
         expect(svg.startsWith("<svg ")).toBe(true);
         expect(svg).toContain("</svg>");
 
@@ -123,6 +127,32 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
             }
           }
         }
+
+        // Verify AlignConstraint recipe centers every member on the entityIds[0] anchor
+        if (graph.rootFieldId === "field_align") {
+          const wide = solved.regions.reg_card_wide!;
+          const narrow = solved.regions.reg_card_narrow!;
+          const badge = solved.regions.reg_badge!;
+          const wideCenter = wide.bounds.x + wide.bounds.width / 2;
+
+          expect(narrow.bounds.x + narrow.bounds.width / 2).toBeCloseTo(
+            wideCenter,
+            1
+          );
+          expect(badge.bounds.x + badge.bounds.width / 2).toBeCloseTo(
+            wideCenter,
+            1
+          );
+          expect(badge.bounds.width).toBe(badge.bounds.height);
+
+          // DistributeConstraint ordering keeps the cards and badge vertically separated
+          expect(wide.bounds.y + wide.bounds.height).toBeLessThan(
+            narrow.bounds.y
+          );
+          expect(narrow.bounds.y + narrow.bounds.height).toBeLessThan(
+            badge.bounds.y
+          );
+        }
       }
       expect(warnSpy).not.toHaveBeenCalled();
     } finally {
@@ -141,7 +171,11 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toMatch(/NEVER.*bash/i);
     expect(skillMd).toContain("inspect_tokens");
     expect(skillMd).toContain("create_diagram");
-    expect(skillMd).toMatch(/at most 2 `patch_diagram` calls/i);
+    // 2 patch calls normally; up to 3 total when resolving reported warnings
+    expect(skillMd).toMatch(/at most 2 calls/i);
+    expect(skillMd).toMatch(/up to 3 calls total/i);
+    expect(skillMd).toContain("when resolving reported `warnings[]`");
+    expect(skillMd).toMatch(/2 `patch_diagram` calls/);
 
     // (c) Forbids generating diagram title headers or footers unless explicitly requested
     expect(skillMd).toMatch(/NEVER.*title headers/i);
@@ -164,6 +198,33 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toContain("topWidthRatio");
     expect(skillMd).toMatch(/top header band/i);
     expect(skillMd).toContain("top-left");
+
+    // (h) Instructs inspecting MCP `layout` summary + top-level `warnings[]` instead of reading `.svg`
+    expect(skillMd).toMatch(/`layout` summary/);
+    expect(skillMd).toContain("warnings[]");
+    expect(skillMd).toMatch(
+      /instead of reading or grepping the rendered `\.svg`/i
+    );
+    for (const warningCode of [
+      "LABEL_OVERLAP",
+      "LABEL_ON_HAIRLINE",
+      "WAYPOINT_STALE",
+      "SEGMENT_ON_BORDER",
+      "PATH_COLLINEAR_OVERLAP",
+    ]) {
+      expect(skillMd).toContain(warningCode);
+    }
+
+    // (i) Documents resolved solver semantics (offset anchor, port precedence, t, route cost, align/column)
+    expect(skillMd).toContain("OffsetConstraint");
+    expect(skillMd).toMatch(/top-left → top-left/);
+    expect(skillMd).toContain("PathEndpoint.t");
+    expect(skillMd).toContain('diamond cardinal ports pin to the sharp vertex at `t = 0.5`');
+    expect(skillMd).toMatch(/Manhattan distance \+ 24px per bend/);
+    expect(skillMd).toMatch(/10px border clearance/);
+    expect(skillMd).toMatch(/is additive/i);
+    expect(skillMd).toContain("AlignConstraint");
+    expect(skillMd).toContain("all-or-none");
   });
 
   it("documents neutral `entity.primary` vs. highlight `entity.accent` in references/semantic-roles.md", () => {
@@ -173,7 +234,20 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("documents trapezoid tiers and container header clearance across the spec and macro catalog", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.2.0", () => {
+    for (const relPath of [
+      "SKILL.md",
+      "references/udsg-spec.md",
+      "references/macros-catalog.md",
+      "references/udsg-recipes.md",
+      "references/semantic-roles.md",
+    ]) {
+      const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
+      expect(doc).toContain("`v1.2.0`");
+    }
+  });
+
+  it("documents solver semantics (offset anchor, port vs. waypoints, t, auto-port cost, anchor offset, align/column) across the spec and macro catalog", () => {
     const specMd = readFileSync(
       resolve(SKILL_DIR, "references/udsg-spec.md"),
       "utf8"
@@ -190,9 +264,42 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     // AnchorConstraint header clearance + corner positions
     expect(specMd).toMatch(/header band/i);
     expect(specMd).toContain("top-left");
-    // Prefer port over waypoints guidance
-    expect(specMd).toMatch(/Prefer `port` over `waypoints`/i);
+
+    // (a) OffsetConstraint top-left -> top-left reference anchor
+    expect(specMd).toMatch(/top-left → top-left/);
+    // (b) `port` vs. `waypoints` precedence: waypoints only override auto-routing between locked ports
+    expect(specMd).toMatch(/Prefer declarative steering/i);
+    expect(specMd).toMatch(/never move an endpoint off its resolved/i);
     expect(catalogMd).toMatch(/fromPort.*toPort/);
+    expect(catalogMd).toMatch(/never move an endpoint off its port/i);
+    // (c) PathEndpoint.t face-edge fraction + diamond vertex pinning
+    expect(specMd).toContain("along the target face edge");
+    expect(specMd).toContain(
+      "diamond cardinal ports stay pinned to the sharp rhombus vertices at `t = 0.5`"
+    );
+    // (d) Auto-port selection cost heuristic (bends, Manhattan distance, border clearance)
+    expect(specMd).toMatch(/Auto-port selection & route cost/);
+    expect(specMd).toMatch(
+      /Manhattan distance \+ a 24px penalty per direction change/
+    );
+    expect(specMd).toMatch(/10px clearance/);
+    // (e) Additive AnchorConstraint.offset
+    expect(specMd).toMatch(/Additive `offset`/);
+    // (f) AlignConstraint entityIds[0] anchor + modes, and all-or-none FlowchartNode.column grouping
+    expect(specMd).toMatch(/`entityIds\[0\]` is the anchor/);
+    expect(specMd).toContain('`"start"` | `"center"` | `"end"`');
+    expect(catalogMd).toMatch(/nodes\[\]\.column/);
+    expect(catalogMd).toMatch(/all-or-none/i);
+    // Layout warning contract
+    for (const warningCode of [
+      "LABEL_OVERLAP",
+      "LABEL_ON_HAIRLINE",
+      "WAYPOINT_STALE",
+      "SEGMENT_ON_BORDER",
+      "PATH_COLLINEAR_OVERLAP",
+    ]) {
+      expect(specMd).toContain(warningCode);
+    }
   });
 
   it("compiles, solves, and renders shape: 'circle' badges with strict 1:1 circular aspect ratio", () => {

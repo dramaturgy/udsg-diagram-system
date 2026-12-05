@@ -5,6 +5,7 @@ import { loadThemeDictionary } from "@udsg/tokens";
 import { z } from "zod";
 import {
   buildDiagramToolResponse,
+  buildLayoutSummary,
   normalizeFormats,
   normalizeScale,
   parsePatchOperations,
@@ -111,6 +112,8 @@ export function executePatchDiagram(
     pngPath,
     renderedFiles,
     canvasBounds: solved.canvasBounds,
+    layout: buildLayoutSummary(solved),
+    warnings: solved.warnings,
     scale,
     entityCounts,
     entityIds,

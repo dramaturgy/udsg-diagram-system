@@ -458,6 +458,40 @@ export function computePolylineLength(points: readonly Point2D[]): number {
   return total;
 }
 
+/**
+ * Counts direction-changing interior vertices ("bends"/elbows) along a simplified
+ * polyline. Straight 2-point runs report `0`; L-corners report `1`; Z/U jogs report `2+`.
+ * Unit vectors are compared with a `~0.5°` angular tolerance so floating-point noise
+ * on nearly-collinear vertices never fabricates a bend.
+ */
+export function countPolylineBends(
+  points: readonly Point2D[],
+  angleTolerance = 0.99996
+): number {
+  if (points.length < 3) return 0;
+  let bends = 0;
+
+  for (let i = 1; i + 1 < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const c = points[i + 1]!;
+    const abx = b.x - a.x;
+    const aby = b.y - a.y;
+    const bcx = c.x - b.x;
+    const bcy = c.y - b.y;
+    const abLen = Math.hypot(abx, aby);
+    const bcLen = Math.hypot(bcx, bcy);
+    if (abLen <= 1e-9 || bcLen <= 1e-9) continue;
+    const dot =
+      (abx * bcx + aby * bcy) / (abLen * bcLen);
+    if (dot < angleTolerance) {
+      bends++;
+    }
+  }
+
+  return bends;
+}
+
 export function computePointsBounds(points: readonly Point2D[]): BoundingBox {
   if (points.length === 0) {
     return { x: 0, y: 0, width: 0, height: 0 };

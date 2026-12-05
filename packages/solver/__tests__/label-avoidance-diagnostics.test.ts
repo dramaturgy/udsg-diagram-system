@@ -1,0 +1,669 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  assertValidSceneGraph,
+  type AnchorConstraint,
+  type Path,
+  type Region,
+  type SpatialConstraint,
+  type UniversalDiagramSceneGraph,
+} from "@udsg/schema";
+import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
+import { compileMacro } from "@udsg/compiler";
+import {
+  boxesOverlap,
+  countPolylineBends,
+  solveSceneGraph,
+  type BoundingBox,
+  type LayoutWarning,
+  type SolvedSceneGraph,
+} from "@udsg/solver";
+
+const EXAMPLES_DIR = resolve(import.meta.dirname, "../../../examples");
+
+function createResolver(
+  themeId = "blueprint-light"
+): DesignTokenResolver {
+  return new DesignTokenResolver(loadThemeDictionary(themeId));
+}
+
+// ============================================================================
+// SCENE BUILDERS
+// ============================================================================
+
+function paramRegion(
+  id: string,
+  semanticRole: string,
+  width: number,
+  height: number,
+  zIndex = 1
+): Region {
+  return {
+    id,
+    kind: "region",
+    zIndex,
+    semanticRole,
+    fieldId: "field_root",
+    definition: { mode: "parametric", shape: "rectangle", width, height },
+    clipChildren: false,
+  };
+}
+
+function rootField(): UniversalDiagramSceneGraph["entities"]["fields"] {
+  return {
+    field_root: {
+      id: "field_root",
+      kind: "field",
+      zIndex: 0,
+      semanticRole: "canvas.root",
+      parentRegionId: null,
+      mode: "cartesian",
+      collisionPolicy: "permeable",
+    },
+  };
+}
+
+interface LabelSceneOptions {
+  blockDelta: { dx: number; dy: number };
+  anchorOffset?: { dx: number; dy: number };
+}
+
+/**
+ * `reg_a` -> `reg_b` horizontal connector with an edge label; `reg_block` is a
+ * non-lane Region offset above the connector's midpoint so the legacy label position
+ * overlaps it unless the §2 avoidance search runs.
+ */
+function buildLabelScene(
+  options: LabelSceneOptions
+): UniversalDiagramSceneGraph {
+  const constraints: SpatialConstraint[] = [
+    {
+      id: "cst_dist_x",
+      type: "distribute",
+      entityIds: ["reg_a", "reg_b"],
+      axis: "x",
+      monotonic: true,
+      gapToken: "space.xl",
+    },
+    {
+      id: "cst_off_block",
+      type: "offset",
+      entityId: "reg_block",
+      referenceEntityId: "reg_a",
+      delta: { ...options.blockDelta },
+    },
+    {
+      id: "cst_anchor_lbl",
+      type: "anchor",
+      entityId: "glyph_lbl",
+      targetId: "path_ab",
+      position: 0.5,
+      ...(options.anchorOffset ? { offset: { ...options.anchorOffset } } : {}),
+    },
+  ];
+
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
+        reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
+        reg_block: paramRegion("reg_block", "entity.secondary", 300, 18),
+      },
+      paths: {
+        path_ab: {
+          id: "path_ab",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_a"] },
+          end: { targetIds: ["reg_b"] },
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+      },
+      glyphs: {
+        glyph_lbl: {
+          id: "glyph_lbl",
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.edge",
+          fieldId: "field_root",
+          content: { contentType: "text", text: "blocked", align: "center" },
+        },
+      },
+    },
+    operators: { booleans: [], constraints },
+  };
+}
+
+function buildLaneMacroScene(): UniversalDiagramSceneGraph {
+  return compileMacro({
+    macro: "flowchart",
+    direction: "LR",
+    lanes: [
+      { id: "web", label: "Web Client" },
+      { id: "worker", label: "Async Worker Pool" },
+    ],
+    nodes: [
+      { id: "start", label: "Start Order", laneId: "web", column: 0 },
+      { id: "enqueue", label: "Enqueue Job", laneId: "worker", column: 0 },
+      { id: "confirm", label: "Confirm Order", laneId: "web", column: 1 },
+      { id: "commit", label: "Commit Ledger", laneId: "worker", column: 1 },
+    ],
+    edges: [
+      { from: "start", to: "enqueue", label: "dispatch" },
+      { from: "enqueue", to: "commit" },
+      { from: "commit", to: "confirm", label: "done", kind: "async" },
+      { from: "confirm", to: "start", label: "loop", kind: "async" },
+    ],
+  });
+}
+
+function buildWallScene(wallDelta: { dx: number; dy: number }): {
+  graph: UniversalDiagramSceneGraph;
+  path: Path;
+} {
+  const path: Path = {
+    id: "path_border",
+    kind: "path",
+    zIndex: 3,
+    semanticRole: "connector.sync",
+    fieldId: "field_root",
+    curveType: "linear",
+    start: { targetIds: ["reg_a"], t: 0.5 },
+    end: { targetIds: ["reg_b"], t: 0.5 },
+    waypoints: [
+      { x: 100, y: 32 },
+      { x: 184, y: 32 },
+    ],
+    startMarker: "none",
+    endMarker: "arrow_filled",
+  };
+
+  const graph: UniversalDiagramSceneGraph = {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
+        reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
+        reg_wall: paramRegion("reg_wall", "entity.secondary", 300, 38),
+      },
+      paths: { path_border: path },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_dist_x",
+          type: "distribute",
+          entityIds: ["reg_a", "reg_b"],
+          axis: "x",
+          monotonic: true,
+          gapToken: "space.xl",
+        },
+        {
+          id: "cst_off_wall",
+          type: "offset",
+          entityId: "reg_wall",
+          referenceEntityId: "reg_a",
+          delta: { ...wallDelta },
+        },
+      ],
+    },
+  };
+
+  return { graph, path };
+}
+
+function buildCollinearScene(includeDuplicate: boolean): UniversalDiagramSceneGraph {
+  const paths: Record<string, Path> = {
+    path_ab: {
+      id: "path_ab",
+      kind: "path",
+      zIndex: 3,
+      semanticRole: "connector.sync",
+      fieldId: "field_root",
+      curveType: "orthogonal",
+      start: { targetIds: ["reg_a"], t: 0.5 },
+      end: { targetIds: ["reg_b"], t: 0.5 },
+      startMarker: "none",
+      endMarker: "arrow_filled",
+    },
+  };
+
+  if (includeDuplicate) {
+    paths.path_dup = {
+      id: "path_dup",
+      kind: "path",
+      zIndex: 3,
+      semanticRole: "connector.sync",
+      fieldId: "field_root",
+      curveType: "linear",
+      start: { targetIds: ["reg_a"], t: 0.5 },
+      end: { targetIds: ["reg_b"], t: 0.5 },
+      startMarker: "none",
+      endMarker: "arrow_filled",
+    };
+  }
+
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
+        reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
+      },
+      paths,
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_dist_x",
+          type: "distribute",
+          entityIds: ["reg_a", "reg_b"],
+          axis: "x",
+          monotonic: true,
+          gapToken: "space.xl",
+        },
+      ],
+    },
+  };
+}
+
+// ============================================================================
+// TEST HELPERS
+// ============================================================================
+
+function pathMidPoint(solved: SolvedSceneGraph, pathId: string): {
+  x: number;
+  y: number;
+} {
+  const path = solved.paths[pathId]!;
+  const first = path.points[0]!;
+  const last = path.points[path.points.length - 1]!;
+  return { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 };
+}
+
+function legacyHorizontalLabelBox(
+  solved: SolvedSceneGraph,
+  pathId: string,
+  glyphId: string
+): BoundingBox {
+  const path = solved.paths[pathId]!;
+  const glyph = solved.glyphs[glyphId]!;
+  const clearance = Math.ceil((path.style.strokeWidth ?? 1.5) / 2) + 4;
+  const mid = pathMidPoint(solved, pathId);
+  return {
+    x: mid.x - glyph.bounds.width / 2,
+    y: mid.y - glyph.bounds.height - clearance,
+    width: glyph.bounds.width,
+    height: glyph.bounds.height,
+  };
+}
+
+function legacyVerticalLabelBox(
+  solved: SolvedSceneGraph,
+  pathId: string,
+  glyphId: string
+): BoundingBox {
+  const path = solved.paths[pathId]!;
+  const glyph = solved.glyphs[glyphId]!;
+  const clearance = Math.ceil((path.style.strokeWidth ?? 1.5) / 2) + 4;
+  const mid = pathMidPoint(solved, pathId);
+  return {
+    x: mid.x + clearance + 4,
+    y: mid.y - glyph.bounds.height / 2,
+    width: glyph.bounds.width,
+    height: glyph.bounds.height,
+  };
+}
+
+function straddlesLaneDivider(
+  box: BoundingBox,
+  lane: BoundingBox,
+  eps = 0.5
+): boolean {
+  const lines = [
+    { horizontal: true, coord: lane.y, lo: lane.x, hi: lane.x + lane.width },
+    {
+      horizontal: true,
+      coord: lane.y + lane.height,
+      lo: lane.x,
+      hi: lane.x + lane.width,
+    },
+    { horizontal: false, coord: lane.x, lo: lane.y, hi: lane.y + lane.height },
+    {
+      horizontal: false,
+      coord: lane.x + lane.width,
+      lo: lane.y,
+      hi: lane.y + lane.height,
+    },
+  ];
+
+  for (const line of lines) {
+    if (line.horizontal) {
+      if (box.x >= line.hi - 1e-6 || box.x + box.width <= line.lo + 1e-6) {
+        continue;
+      }
+      if (box.y + eps < line.coord && line.coord < box.y + box.height - eps) {
+        return true;
+      }
+    } else {
+      if (box.y >= line.hi - 1e-6 || box.y + box.height <= line.lo + 1e-6) {
+        continue;
+      }
+      if (box.x + eps < line.coord && line.coord < box.x + box.width - eps) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function warningsFor(
+  warnings: readonly LayoutWarning[],
+  code: LayoutWarning["code"]
+): LayoutWarning[] {
+  return warnings.filter((warning) => warning.code === code);
+}
+
+// ============================================================================
+// TESTS
+// ============================================================================
+
+describe("4-Pass Solver — Edge-Label Avoidance & Layout Diagnostics (Milestone-10 §2/§3)", () => {
+  it("shifts an overlapping edge label to the lowest-displacement collision-free placement", () => {
+    const graph = buildLabelScene({ blockDelta: { dx: 0, dy: 2 } });
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const label = solved.glyphs.glyph_lbl!;
+    const block = solved.regions.reg_block!;
+
+    // Legacy default placement would overlap the blocker Region
+    const legacy = legacyHorizontalLabelBox(solved, "path_ab", "glyph_lbl");
+    expect(boxesOverlap(legacy, block.bounds)).toBe(true);
+
+    // Avoidance moved the label clear of the blocker
+    expect(boxesOverlap(label.bounds, block.bounds)).toBe(false);
+
+    // Lowest-displacement candidate = centered below the (horizontal) connector by space.xs
+    const pathMid = pathMidPoint(solved, "path_ab");
+    expect(label.bounds.y).toBeCloseTo(pathMid.y + 4, 2);
+    expect(label.bounds.x + label.bounds.width / 2).toBeCloseTo(pathMid.x, 2);
+
+    // Resolved placement is warning-free and exposes ports/bends
+    expect(warningsFor(solved.warnings, "LABEL_OVERLAP")).toEqual([]);
+    expect(warningsFor(solved.warnings, "LABEL_ON_HAIRLINE")).toEqual([]);
+    expect(solved.paths.path_ab!.startPort).toBe("right");
+    expect(solved.paths.path_ab!.endPort).toBe("left");
+    expect(solved.paths.path_ab!.bendCount).toBe(0);
+
+    // Deterministic across repeated runs (including warnings)
+    const rerun = solveSceneGraph(graph, createResolver());
+    expect(JSON.stringify(rerun)).toBe(JSON.stringify(solved));
+  });
+
+  it("slides a zone.lane edge label off a flush swimlane divider hairline", () => {
+    const graph = buildLaneMacroScene();
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const label = solved.glyphs.glyph_edge_start_to_enqueue!;
+    const laneWeb = solved.regions.reg_lane_web!.bounds;
+    const laneWorker = solved.regions.reg_lane_worker!.bounds;
+
+    // Legacy vertical-run placement straddled the flush lane boundary
+    const legacy = legacyVerticalLabelBox(
+      solved,
+      "path_start_to_enqueue",
+      "glyph_edge_start_to_enqueue"
+    );
+    expect(
+      straddlesLaneDivider(legacy, laneWeb) ||
+        straddlesLaneDivider(legacy, laneWorker)
+    ).toBe(true);
+
+    // Avoidance slid the label along the path into the upper lane, clear of the hairline
+    expect(straddlesLaneDivider(label.bounds, laneWeb)).toBe(false);
+    expect(straddlesLaneDivider(label.bounds, laneWorker)).toBe(false);
+    expect(label.bounds.y).not.toBeCloseTo(legacy.y, 2);
+    expect(warningsFor(solved.warnings, "LABEL_ON_HAIRLINE")).toEqual([]);
+
+    // Sliding is fully deterministic across repeated solves
+    const rerun = solveSceneGraph(graph, createResolver());
+    expect(rerun.glyphs.glyph_edge_start_to_enqueue!.bounds).toEqual(
+      label.bounds
+    );
+    expect(rerun.warnings).toEqual(solved.warnings);
+
+    // No path-anchored label in a flush swimlane layout straddles a divider
+    const laneBoxes = [
+      solved.regions.reg_lane_web!.bounds,
+      solved.regions.reg_lane_worker!.bounds,
+    ];
+    for (const glyph of Object.values(solved.glyphs)) {
+      if (!glyph.isPathAnchored) continue;
+      for (const laneBox of laneBoxes) {
+        expect(straddlesLaneDivider(glyph.bounds, laneBox)).toBe(false);
+      }
+    }
+  });
+
+  it("preserves explicit AnchorConstraint offsets byte-for-byte while warning about the retained overlap", () => {
+    const graph = buildLabelScene({
+      blockDelta: { dx: 0, dy: 2 },
+      anchorOffset: { dx: 40, dy: -10 },
+    });
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const label = solved.glyphs.glyph_lbl!;
+    const block = solved.regions.reg_block!;
+
+    // Exact legacy placement + authored offset (no avoidance shift; 1e-2 rounding)
+    const legacy = legacyHorizontalLabelBox(solved, "path_ab", "glyph_lbl");
+    expect(Math.abs(label.bounds.x - (legacy.x + 40))).toBeLessThanOrEqual(0.011);
+    expect(Math.abs(label.bounds.y - (legacy.y - 10))).toBeLessThanOrEqual(0.011);
+    expect(boxesOverlap(label.bounds, block.bounds)).toBe(true);
+
+    const overlap = warningsFor(solved.warnings, "LABEL_OVERLAP");
+    expect(overlap).toHaveLength(1);
+    expect(overlap[0]!.entityIds).toEqual([
+      "glyph_lbl",
+      "path_ab",
+      "reg_block",
+    ]);
+  });
+
+  it("keeps zero-offset anchors eligible for avoidance", () => {
+    const graph = buildLabelScene({
+      blockDelta: { dx: 0, dy: 2 },
+      anchorOffset: { dx: 0, dy: 0 },
+    });
+    const solved = solveSceneGraph(graph, createResolver());
+    const label = solved.glyphs.glyph_lbl!;
+    const block = solved.regions.reg_block!;
+    expect(boxesOverlap(label.bounds, block.bounds)).toBe(false);
+    expect(warningsFor(solved.warnings, "LABEL_OVERLAP")).toEqual([]);
+  });
+
+  it("preserves UML sequence message labels anchored to lifeline stems / derived activation bars", () => {
+    const authGraph = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "auth-sequence.udsg.json"), "utf8")
+    ) as UniversalDiagramSceneGraph;
+    assertValidSceneGraph(authGraph);
+
+    const solved = solveSceneGraph(authGraph, createResolver());
+    const label = solved.glyphs.glyph_msg_m1_login!;
+    expect(label.isPathAnchored).toBe(true);
+
+    // Legacy horizontal-run placement retained exactly (byte-identical golden SVG)
+    const legacy = legacyHorizontalLabelBox(
+      solved,
+      "path_msg_m1_login",
+      "glyph_msg_m1_login"
+    );
+    expect(label.bounds.x).toBeCloseTo(legacy.x, 2);
+    expect(label.bounds.y).toBeCloseTo(legacy.y, 2);
+
+    // Zero false-positive warnings on the golden UML sequence fixture
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("flags WAYPOINT_STALE only for waypoints outside the expanded start/end union", () => {
+    const stale = buildLabelScene({ blockDelta: { dx: 0, dy: 0 } });
+    stale.entities.paths.path_ab!.waypoints = [
+      { x: 1000, y: 1000 },
+      { x: 160, y: 80 },
+    ];
+    const staleSolved = solveSceneGraph(stale, createResolver());
+    const staleWarnings = warningsFor(staleSolved.warnings, "WAYPOINT_STALE");
+    expect(staleWarnings).toHaveLength(1);
+    expect(staleWarnings[0]!.entityIds).toEqual(["path_ab"]);
+    expect(staleWarnings[0]!.indices).toEqual([0]);
+
+    const fresh = buildLabelScene({ blockDelta: { dx: 0, dy: 0 } });
+    fresh.entities.paths.path_ab!.waypoints = [{ x: 160, y: 80 }];
+    const freshSolved = solveSceneGraph(fresh, createResolver());
+    expect(warningsFor(freshSolved.warnings, "WAYPOINT_STALE")).toEqual([]);
+  });
+
+  it("flags SEGMENT_ON_BORDER when a connector runs along a Region border", () => {
+    const { graph } = buildWallScene({ dx: 0, dy: 0 });
+    assertValidSceneGraph(graph);
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const borderWarnings = warningsFor(solved.warnings, "SEGMENT_ON_BORDER");
+    expect(borderWarnings).toHaveLength(1);
+    expect(borderWarnings[0]!.entityIds).toEqual(["path_border", "reg_wall"]);
+    expect(borderWarnings[0]!.indices).toEqual([1]);
+
+    // Negative control: waypoints routed away from the border emit no warning
+    const clear = buildWallScene({ dx: 0, dy: 0 }).graph;
+    clear.entities.paths.path_border!.waypoints = [
+      { x: 100, y: 200 },
+      { x: 184, y: 200 },
+    ];
+    const clearSolved = solveSceneGraph(clear, createResolver());
+    expect(warningsFor(clearSolved.warnings, "SEGMENT_ON_BORDER")).toEqual([]);
+  });
+
+  it("flags PATH_COLLINEAR_OVERLAP for connectors sharing a collinear segment", () => {
+    const duplicate = buildCollinearScene(true);
+    assertValidSceneGraph(duplicate);
+    const duplicateSolved = solveSceneGraph(duplicate, createResolver());
+    expect(duplicateSolved.paths.path_ab!.points).toEqual(
+      duplicateSolved.paths.path_dup!.points
+    );
+
+    const overlaps = warningsFor(
+      duplicateSolved.warnings,
+      "PATH_COLLINEAR_OVERLAP"
+    );
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]!.entityIds).toEqual(["path_ab", "path_dup"]);
+
+    const single = buildCollinearScene(false);
+    const singleSolved = solveSceneGraph(single, createResolver());
+    expect(
+      warningsFor(singleSolved.warnings, "PATH_COLLINEAR_OVERLAP")
+    ).toEqual([]);
+  });
+
+  it("emits LABEL_ON_HAIRLINE when an authored offset intentionally keeps a label on a divider", () => {
+    const graph = buildLaneMacroScene();
+    const anchor = graph.operators.constraints.find(
+      (constraint): constraint is AnchorConstraint =>
+        constraint.type === "anchor" &&
+        constraint.entityId === "glyph_edge_start_to_enqueue"
+    )!;
+    anchor.offset = { dx: 0, dy: -2 };
+
+    const solved = solveSceneGraph(graph, createResolver());
+    const legacy = legacyVerticalLabelBox(
+      solved,
+      "path_start_to_enqueue",
+      "glyph_edge_start_to_enqueue"
+    );
+    const label = solved.glyphs.glyph_edge_start_to_enqueue!;
+    expect(label.bounds.y).toBeCloseTo(legacy.y - 2, 2);
+
+    const hairlineWarnings = warningsFor(solved.warnings, "LABEL_ON_HAIRLINE");
+    expect(hairlineWarnings.length).toBeGreaterThanOrEqual(1);
+    expect(hairlineWarnings[0]!.entityIds).toContain(
+      "glyph_edge_start_to_enqueue"
+    );
+    expect(hairlineWarnings[0]!.entityIds).toContain("reg_lane_web");
+  });
+
+  it("counts polyline bends deterministically for straight runs, L-corners, and reversals", () => {
+    expect(countPolylineBends([])).toBe(0);
+    expect(countPolylineBends([{ x: 0, y: 0 }])).toBe(0);
+    expect(
+      countPolylineBends([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ])
+    ).toBe(0);
+    expect(
+      countPolylineBends([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ])
+    ).toBe(1);
+    expect(
+      countPolylineBends([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 20, y: 10 },
+      ])
+    ).toBe(2);
+    expect(
+      countPolylineBends([
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 10, y: 0 },
+      ])
+    ).toBe(0);
+    expect(
+      countPolylineBends([
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 5, y: 0 },
+      ])
+    ).toBe(1);
+  });
+
+  it("sorts warnings deterministically across repeated solves", () => {
+    const graph = buildCollinearScene(true);
+    graph.entities.paths.path_ab!.waypoints = [{ x: 1000, y: 1000 }];
+
+    const first = solveSceneGraph(graph, createResolver());
+    const second = solveSceneGraph(graph, createResolver());
+    expect(first.warnings.length).toBeGreaterThanOrEqual(2);
+    expect(second.warnings).toEqual(first.warnings);
+
+    const codes = first.warnings.map((warning) => warning.code);
+    expect(codes).toEqual([...codes].sort((a, b) => a.localeCompare(b)));
+  });
+});

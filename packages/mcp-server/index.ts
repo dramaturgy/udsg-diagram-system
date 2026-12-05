@@ -16,7 +16,7 @@ export * from "./tools/switch-theme.js";
 export * from "./tools/inspect-tokens.js";
 
 export const MCP_SERVER_NAME = "udsg";
-export const MCP_SERVER_VERSION = "1.1.1";
+export const MCP_SERVER_VERSION = "1.2.0";
 
 export interface UdsgMcpServerOptions {
   /**

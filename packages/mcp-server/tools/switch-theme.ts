@@ -4,6 +4,7 @@ import { listAvailableThemes, loadThemeDictionary } from "@udsg/tokens";
 import { z } from "zod";
 import {
   buildDiagramToolResponse,
+  buildLayoutSummary,
   isPlainObject,
   normalizeFormats,
   normalizeScale,
@@ -119,6 +120,8 @@ export function executeSwitchTheme(
     pngPath,
     renderedFiles,
     canvasBounds: solved.canvasBounds,
+    layout: buildLayoutSummary(solved),
+    warnings: solved.warnings,
     scale,
     entityCounts,
     entityIds,

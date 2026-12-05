@@ -9,6 +9,7 @@ import type {
 import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
 import {
   computePointsBounds,
+  countPolylineBends,
   roundBox,
   roundCoord,
   roundMultiPolygon,
@@ -18,12 +19,18 @@ import {
   type MultiPolygonGeometry,
   type Point2D,
 } from "./geometry.js";
+import {
+  detectPostLayoutWarnings,
+  sortLayoutWarnings,
+  type LayoutWarning,
+} from "./diagnostics.js";
 import { runPass1Measure } from "./pass1-measure.js";
 import { runPass2Fields, type SolvedTrackBand } from "./pass2-fields.js";
 import { runPass3Booleans } from "./pass3-booleans.js";
 import {
   formatCurveSvgPath,
   runPass4Routing,
+  type CardinalPort,
   type PathCurveGeometry,
 } from "./pass4-routing.js";
 
@@ -68,6 +75,10 @@ export interface SolvedPath {
   entity: Path;
   resolvedStartTargetId: EntityID;
   resolvedEndTargetId: EntityID;
+  startPort: CardinalPort;
+  endPort: CardinalPort;
+  /** Direction-changing interior vertices (`0` for straight runs and non-polyline curves) */
+  bendCount: number;
   points: Point2D[];
   svgPathData: string;
   totalLength: number;
@@ -97,6 +108,8 @@ export interface SolvedSceneGraph {
   regions: Record<EntityID, SolvedRegion>;
   paths: Record<EntityID, SolvedPath>;
   glyphs: Record<EntityID, SolvedGlyph>;
+  /** Non-fatal layout diagnostics (empty when the layout is clean) */
+  warnings: LayoutWarning[];
 }
 
 // ============================================================================
@@ -154,6 +167,13 @@ export function solveSceneGraph(
 
   // Pass 4: Obstacle-aware routing & AnchorConstraint placement
   const pass4 = runPass4Routing(sceneGraph, pass1, pass2, pass3, resolver);
+
+  // Non-fatal layout diagnostics (Milestone-10 §3): label avoidance warnings are
+  // emitted by Pass 4; path-geometry warnings are computed over the fully routed graph.
+  const warnings = sortLayoutWarnings([
+    ...pass4.warnings,
+    ...detectPostLayoutWarnings(sceneGraph, pass3, pass4, resolver),
+  ]);
 
   // Compute global content envelope (including routed detour channels & anchored edge labels)
   const rootStyle = pass1.fieldStyles.get(sceneGraph.rootFieldId)!;
@@ -351,6 +371,10 @@ export function solveSceneGraph(
       entity,
       resolvedStartTargetId: rp.resolvedStartTargetId,
       resolvedEndTargetId: rp.resolvedEndTargetId,
+      startPort: rp.startPort,
+      endPort: rp.endPort,
+      bendCount:
+        rp.curveGeometry.kind === "polyline" ? countPolylineBends(rp.points) : 0,
       points: shiftedPoints,
       svgPathData,
       totalLength: roundCoord(rp.totalLength),
@@ -398,5 +422,6 @@ export function solveSceneGraph(
     regions,
     paths,
     glyphs,
+    warnings,
   };
 }

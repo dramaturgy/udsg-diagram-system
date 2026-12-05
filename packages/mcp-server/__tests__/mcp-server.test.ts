@@ -16,6 +16,12 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UniversalDiagramSceneGraph } from "@udsg/schema";
+import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
+import {
+  solveSceneGraph,
+  type BoundingBox,
+  type SolvedSceneGraph,
+} from "@udsg/solver";
 import {
   createUdsgMcpServer,
   MCP_SERVER_NAME,
@@ -93,6 +99,220 @@ function extractTextAndImageFromResult(result: CallToolResult): {
 
   const pngBytes = Buffer.from(imageBlock.data, "base64");
   return { metadata, pngBytes };
+}
+
+function layoutFromSolvedSceneGraph(solved: SolvedSceneGraph): {
+  regions: Record<string, BoundingBox>;
+  glyphs: Record<string, BoundingBox>;
+  paths: Record<string, { startPort: string; endPort: string; bendCount: number }>;
+} {
+  const regions: Record<string, BoundingBox> = {};
+  for (const regionId of Object.keys(solved.regions).sort()) {
+    regions[regionId] = { ...solved.regions[regionId]!.bounds };
+  }
+
+  const glyphs: Record<string, BoundingBox> = {};
+  for (const glyphId of Object.keys(solved.glyphs).sort()) {
+    glyphs[glyphId] = { ...solved.glyphs[glyphId]!.bounds };
+  }
+
+  const paths: Record<
+    string,
+    { startPort: string; endPort: string; bendCount: number }
+  > = {};
+  for (const pathId of Object.keys(solved.paths).sort()) {
+    const solvedPath = solved.paths[pathId]!;
+    paths[pathId] = {
+      startPort: solvedPath.startPort,
+      endPort: solvedPath.endPort,
+      bendCount: solvedPath.bendCount,
+    };
+  }
+
+  return { regions, glyphs, paths };
+}
+
+/**
+ * Asserts `layout` + top-level `warnings` appear in BOTH the `structuredContent`
+ * payload and the serialized JSON text block of an MCP tool result.
+ */
+function expectTelemetryInBothBlocks(
+  result: CallToolResult,
+  metadata: Record<string, unknown>
+): void {
+  expect(result.structuredContent).toBeDefined();
+  const structured = result.structuredContent as Record<string, unknown>;
+  expect(structured.layout).toBeDefined();
+  expect(structured.warnings).toBeDefined();
+  expect(structured.layout).toEqual(metadata.layout);
+  expect(structured.warnings).toEqual(metadata.warnings);
+
+  const textBlock = result.content.find((block) => block.type === "text");
+  expect(textBlock?.type).toBe("text");
+  const parsed = JSON.parse(
+    textBlock?.type === "text" ? textBlock.text : "{}"
+  ) as Record<string, unknown>;
+  expect(parsed.layout).toEqual(metadata.layout);
+  expect(parsed.warnings).toEqual(metadata.warnings);
+}
+
+/**
+ * Self-referential orthogonal connector whose authored waypoint sits inside the
+ * target Region's expanded start/end union; moving the Region away via patch makes it stale.
+ */
+function buildWaypointSceneGraph(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "cartesian",
+          collisionPolicy: "permeable",
+        },
+      },
+      regions: {
+        reg_anchor: {
+          id: "reg_anchor",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.primary",
+          fieldId: "field_root",
+          definition: { mode: "parametric", shape: "rectangle", width: 100, height: 40 },
+          clipChildren: false,
+        },
+        reg_x: {
+          id: "reg_x",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.primary",
+          fieldId: "field_root",
+          definition: { mode: "parametric", shape: "rectangle", width: 120, height: 60 },
+          clipChildren: false,
+        },
+      },
+      paths: {
+        path_loop: {
+          id: "path_loop",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_x"] },
+          end: { targetIds: ["reg_x"] },
+          waypoints: [{ x: 420, y: 40 }],
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+      },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_off_x",
+          type: "offset",
+          entityId: "reg_x",
+          referenceEntityId: "reg_anchor",
+          delta: { dx: 300, dy: 0 },
+        },
+      ],
+    },
+  };
+}
+
+function buildTelemetrySceneGraph(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "cartesian",
+          collisionPolicy: "permeable",
+        },
+      },
+      regions: {
+        reg_a: {
+          id: "reg_a",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.primary",
+          fieldId: "field_root",
+          definition: { mode: "parametric", shape: "rectangle" },
+          clipChildren: false,
+        },
+        reg_b: {
+          id: "reg_b",
+          kind: "region",
+          zIndex: 1,
+          semanticRole: "entity.primary",
+          fieldId: "field_root",
+          definition: { mode: "parametric", shape: "rectangle" },
+          clipChildren: false,
+        },
+      },
+      paths: {
+        path_ab: {
+          id: "path_ab",
+          kind: "path",
+          zIndex: 3,
+          semanticRole: "connector.sync",
+          fieldId: "field_root",
+          curveType: "orthogonal",
+          start: { targetIds: ["reg_a"] },
+          end: { targetIds: ["reg_b"] },
+          waypoints: [{ x: 1000, y: 1000 }],
+          startMarker: "none",
+          endMarker: "arrow_filled",
+        },
+      },
+      glyphs: {
+        glyph_lbl: {
+          id: "glyph_lbl",
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.edge",
+          fieldId: "field_root",
+          content: { contentType: "text", text: "stale route", align: "center" },
+        },
+      },
+    },
+    operators: {
+      booleans: [],
+      constraints: [
+        {
+          id: "cst_dist_x",
+          type: "distribute",
+          entityIds: ["reg_a", "reg_b"],
+          axis: "x",
+          monotonic: true,
+          gapToken: "space.xl",
+        },
+        {
+          id: "cst_anchor_lbl",
+          type: "anchor",
+          entityId: "glyph_lbl",
+          targetId: "path_ab",
+          position: 0.5,
+        },
+      ],
+    },
+  };
 }
 
 describe("UDSG MCP Server & Harness Integration (@udsg/mcp-server)", () => {
@@ -439,6 +659,201 @@ describe("UDSG MCP Server & Harness Integration (@udsg/mcp-server)", () => {
       expect(existsSync(join(workspace, "docs/venn.svg"))).toBe(true);
       expect(existsSync(join(workspace, "docs/venn.png"))).toBe(false);
       readPngHeaderDimensions(vennExtracted.pngBytes);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("includes a 1e-2-rounded layout summary and warnings across create_diagram, patch_diagram, and switch_theme", async () => {
+    const workspace = createTempWorkspace();
+    const server = createUdsgMcpServer({ cwd: workspace });
+    const client = new Client({
+      name: "udsg-layout-telemetry-client",
+      version: "1.0.0",
+    });
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      // 1. create_diagram with a raw scene graph containing an intentionally stale waypoint
+      const sceneGraph = buildTelemetrySceneGraph();
+      const createResult = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          input: sceneGraph as unknown as Record<string, unknown>,
+          outputPath: "telemetry/diagram",
+        },
+      })) as CallToolResult;
+
+      const created = extractTextAndImageFromResult(createResult);
+      expect(created.metadata.inputKind).toBe("scene_graph");
+      expectTelemetryInBothBlocks(createResult, created.metadata);
+
+      const expectedSolved = solveSceneGraph(
+        sceneGraph,
+        new DesignTokenResolver(loadThemeDictionary("blueprint-light"))
+      );
+      expect(created.metadata.layout).toEqual(
+        layoutFromSolvedSceneGraph(expectedSolved)
+      );
+      expect(created.metadata.warnings).toEqual(expectedSolved.warnings);
+      expect(
+        (created.metadata.warnings as Array<{ code: string }>).some(
+          (warning) => warning.code === "WAYPOINT_STALE"
+        )
+      ).toBe(true);
+
+      // 1e-2 rounding contract on every emitted AABB value
+      const layout = created.metadata.layout as {
+        regions: Record<string, BoundingBox>;
+        glyphs: Record<string, BoundingBox>;
+      };
+      for (const box of [
+        ...Object.values(layout.regions),
+        ...Object.values(layout.glyphs),
+      ]) {
+        for (const value of [box.x, box.y, box.width, box.height]) {
+          expect(Math.abs(value * 100 - Math.round(value * 100))).toBeLessThan(
+            1e-6
+          );
+        }
+      }
+
+      const udsgPath = join(workspace, "telemetry/diagram.udsg.json");
+
+      // 2. patch_diagram re-solves and returns the same telemetry contract
+      const patchResult = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath,
+          patch: [
+            {
+              op: "add",
+              path: "/entities/regions/reg_a/tokenOverrides",
+              value: { fill: "{primitives.color.rose.50}" },
+            },
+          ],
+        },
+      })) as CallToolResult;
+
+      const patched = extractTextAndImageFromResult(patchResult);
+      expectTelemetryInBothBlocks(patchResult, patched.metadata);
+      const patchedGraph = JSON.parse(
+        readFileSync(udsgPath, "utf8")
+      ) as UniversalDiagramSceneGraph;
+      const patchedSolved = solveSceneGraph(
+        patchedGraph,
+        new DesignTokenResolver(loadThemeDictionary(patchedGraph.themeId))
+      );
+      expect(patched.metadata.layout).toEqual(
+        layoutFromSolvedSceneGraph(patchedSolved)
+      );
+      expect(patched.metadata.warnings).toEqual(patchedSolved.warnings);
+
+      // 3. switch_theme persists the new themeId and mirrors its solved layout
+      const themeResult = (await client.callTool({
+        name: "switch_theme",
+        arguments: { udsgPath, themeId: "blueprint-dark" },
+      })) as CallToolResult;
+
+      const switched = extractTextAndImageFromResult(themeResult);
+      expectTelemetryInBothBlocks(themeResult, switched.metadata);
+      const darkGraph = JSON.parse(
+        readFileSync(udsgPath, "utf8")
+      ) as UniversalDiagramSceneGraph;
+      expect(darkGraph.themeId).toBe("blueprint-dark");
+
+      const darkSolved = solveSceneGraph(
+        darkGraph,
+        new DesignTokenResolver(loadThemeDictionary("blueprint-dark"))
+      );
+      expect(switched.metadata.layout).toEqual(
+        layoutFromSolvedSceneGraph(darkSolved)
+      );
+      expect(switched.metadata.warnings).toEqual(darkSolved.warnings);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("patch_diagram moving a target Region away from authored waypoints surfaces WAYPOINT_STALE", async () => {
+    const workspace = createTempWorkspace();
+    const server = createUdsgMcpServer({ cwd: workspace });
+    const client = new Client({
+      name: "udsg-stale-waypoint-client",
+      version: "1.0.0",
+    });
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    try {
+      // Initial layout: waypoint (420, 40) sits inside reg_x's expanded union -> no warnings
+      const sceneGraph = buildWaypointSceneGraph();
+      const createResult = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          input: sceneGraph as unknown as Record<string, unknown>,
+          outputPath: "stale/self-loop",
+        },
+      })) as CallToolResult;
+
+      const created = extractTextAndImageFromResult(createResult);
+      expect(created.metadata.warnings).toEqual([]);
+
+      // Move reg_x far away via RFC 6902 while the authored waypoint stays put
+      const udsgPath = join(workspace, "stale/self-loop.udsg.json");
+      const patchResult = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath,
+          patch: [
+            {
+              op: "replace",
+              path: "/operators/constraints/0/delta",
+              value: { dx: 0, dy: 600 },
+            },
+          ],
+        },
+      })) as CallToolResult;
+
+      const patched = extractTextAndImageFromResult(patchResult);
+      expectTelemetryInBothBlocks(patchResult, patched.metadata);
+
+      const warnings = patched.metadata.warnings as Array<{
+        code: string;
+        entityIds: string[];
+        indices?: number[];
+      }>;
+      const stale = warnings.find(
+        (warning) => warning.code === "WAYPOINT_STALE"
+      );
+      expect(stale).toBeDefined();
+      expect(stale!.entityIds).toEqual(["path_loop"]);
+      expect(stale!.indices).toEqual([0]);
+
+      // Response warnings mirror a direct solve of the patched on-disk sidecar
+      const movedGraph = JSON.parse(
+        readFileSync(udsgPath, "utf8")
+      ) as UniversalDiagramSceneGraph;
+      const movedSolved = solveSceneGraph(
+        movedGraph,
+        new DesignTokenResolver(loadThemeDictionary(movedGraph.themeId))
+      );
+      expect(movedSolved.regions.reg_x!.bounds.x).toBe(32);
+      expect(movedSolved.regions.reg_x!.bounds.y).toBe(632);
+      expect(patched.metadata.warnings).toEqual(movedSolved.warnings);
     } finally {
       await client.close();
       await server.close();
