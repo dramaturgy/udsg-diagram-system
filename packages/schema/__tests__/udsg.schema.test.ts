@@ -429,7 +429,7 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       Array.isArray(udsgSchema.$defs.Glyph.allOf[1]?.properties?.content.oneOf)
     ).toBe(true);
     expect(Array.isArray(udsgSchema.$defs.SpatialConstraint.oneOf)).toBe(true);
-    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(6);
+    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(7);
 
     const validator = createSceneGraphValidator();
     expect(typeof validator).toBe("function");
@@ -588,6 +588,71 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     };
     badAnchor.operators.constraints[0]!.position = "top-middle";
     expect(isValidSceneGraph(badAnchor)).toBe(false);
+  });
+
+  it("validates AlignConstraint with optional id while enforcing axis/mode enums and minItems: 2", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.regions.reg_align_a = {
+      id: "reg_align_a",
+      kind: "region",
+      zIndex: 1,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "rectangle" },
+    };
+    graph.entities.regions.reg_align_b = {
+      id: "reg_align_b",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "rectangle" },
+    };
+    graph.operators.constraints.push({
+      id: "cst_align_nodes",
+      type: "align",
+      entityIds: ["reg_align_a", "reg_align_b"],
+      axis: "x",
+      mode: "center",
+    });
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // `id` is optional on AlignConstraint
+    const withoutId = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    delete withoutId.operators.constraints[0]!.id;
+    expect(isValidSceneGraph(withoutId)).toBe(true);
+
+    // `entityIds` requires at least 2 entries
+    const singleEntity = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    singleEntity.operators.constraints[0]!.entityIds = ["reg_align_a"];
+    expect(isValidSceneGraph(singleEntity)).toBe(false);
+
+    // `axis` is limited to "x" | "y"
+    const badAxis = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badAxis.operators.constraints[0]!.axis = "z";
+    expect(isValidSceneGraph(badAxis)).toBe(false);
+
+    // `mode` is limited to "center" | "start" | "end"
+    const badMode = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badMode.operators.constraints[0]!.mode = "middle";
+    expect(isValidSceneGraph(badMode)).toBe(false);
+
+    // Unknown properties are rejected on the align branch
+    const unknownProp = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    unknownProp.operators.constraints[0]!.gapToken = "space.md";
+    expect(isValidSceneGraph(unknownProp)).toBe(false);
   });
 
   describe("rejects payloads that violate udsg.types.ts invariants", () => {

@@ -49,6 +49,12 @@ export interface FlowchartNode {
   topWidthRatio?: number;
   icon?: string;
   laneId?: string;
+  /**
+   * Optional swimlane column index. Nodes sharing a `column` are grouped under an
+   * `AlignConstraint` (flow axis, `mode: "center"`), and ordered columns are spaced
+   * by a single monotonic `DistributeConstraint` instead of per-edge chaining.
+   */
+  column?: number;
   semanticRole?: string;
   maxLabelWidth?: number;
   tokenOverrides?: Record<string, string | number>;
@@ -153,6 +159,23 @@ function selectAcyclicForwardEdges(
   return edges.filter((edge) => forwardEdges.has(edge));
 }
 
+/**
+ * Deterministic relative label-extent proxy used to elect each swimlane column's
+ * representative node (`entityIds[0]`) so heterogeneous labels keep clearance
+ * inside the single ordered column `DistributeConstraint`.
+ */
+function estimateNodeLabelExtent(node: FlowchartNode): number {
+  const maxLineLength = node.label
+    .split("\n")
+    .reduce((max, line) => Math.max(max, line.length), 0);
+  const estimated = maxLineLength * 8;
+  const labelExtent =
+    node.maxLabelWidth !== undefined
+      ? Math.min(estimated, node.maxLabelWidth)
+      : estimated;
+  return labelExtent + (node.icon ? 24 : 0);
+}
+
 // ============================================================================
 // 3. FLOWCHART MACRO COMPILER
 // ============================================================================
@@ -183,6 +206,28 @@ export function compileFlowchartMacro(
   const isHorizontalFlow = direction === "LR" || direction === "RL";
   const laneAxis: "x" | "y" = isHorizontalFlow ? "y" : "x";
   const flowAxis: "x" | "y" = isHorizontalFlow ? "x" : "y";
+
+  // Column grouping is swimlane-only and must be all-or-none across nodes
+  const usesColumns = input.nodes.some((node) => node.column !== undefined);
+  if (usesColumns) {
+    if (!hasLanes) {
+      throw new Error(
+        '[UDSG FlowchartMacro] "column" grouping requires swimlane "lanes".'
+      );
+    }
+    for (const node of input.nodes) {
+      if (node.column === undefined) {
+        throw new Error(
+          `[UDSG FlowchartMacro] Node "${String(node.id)}" must specify "column" when any node uses column grouping.`
+        );
+      }
+      if (!Number.isInteger(node.column) || node.column < 0) {
+        throw new Error(
+          `[UDSG FlowchartMacro] Node "${String(node.id)}" has invalid "column" ${String(node.column)} (expected a non-negative integer).`
+        );
+      }
+    }
+  }
 
   const fields: Record<EntityID, Field> = {};
   const regions: Record<EntityID, Region> = {};
@@ -543,24 +588,77 @@ export function compileFlowchartMacro(
     }
   });
 
-  // 5. Swimlane primary-axis monotonic ordering via DistributeConstraints
+  // 5. Swimlane primary-axis ordering: explicit `column` grouping or per-edge monotonic distribution
   if (hasLanes) {
-    const forwardEdges = selectAcyclicForwardEdges(orderedNodeIds, edges);
-    forwardEdges.forEach((edge, idx) => {
-      const orderedPair: [EntityID, EntityID] =
+    if (usesColumns) {
+      const columnNodes = new Map<number, FlowchartNode[]>();
+      for (const node of input.nodes) {
+        const column = node.column!;
+        const list = columnNodes.get(column) ?? [];
+        list.push(node);
+        columnNodes.set(column, list);
+      }
+
+      const orderedColumns = [...columnNodes.keys()].sort((a, b) => a - b);
+      const columnRepByIndex = new Map<number, EntityID>();
+
+      for (const column of orderedColumns) {
+        const members = columnNodes.get(column)!;
+        // Widest label first: represents the column in spacing + anchors the alignment group
+        const orderedMembers = [...members].sort(
+          (a, b) =>
+            estimateNodeLabelExtent(b) - estimateNodeLabelExtent(a) ||
+            a.id.localeCompare(b.id)
+        );
+        const memberRegionIds = orderedMembers.map((m) => `reg_${m.id}`);
+        columnRepByIndex.set(column, memberRegionIds[0]!);
+
+        // Single-member columns need no intra-column alignment (AlignConstraint requires minItems: 2)
+        if (memberRegionIds.length >= 2) {
+          constraints.push({
+            id: `cst_align_column_${column}`,
+            type: "align",
+            entityIds: memberRegionIds,
+            axis: flowAxis,
+            mode: "center",
+          });
+        }
+      }
+
+      const columnReps = orderedColumns.map((column) =>
+        columnRepByIndex.get(column)!
+      );
+      const flowOrderedReps =
         direction === "BT" || direction === "RL"
-          ? [`reg_${edge.to}`, `reg_${edge.from}`]
-          : [`reg_${edge.from}`, `reg_${edge.to}`];
+          ? [...columnReps].reverse()
+          : columnReps;
 
       constraints.push({
-        id: `cst_distribute_flow_${idx}`,
+        id: "cst_distribute_columns",
         type: "distribute",
-        entityIds: orderedPair,
+        entityIds: flowOrderedReps,
         axis: flowAxis,
         monotonic: true,
         gapToken: "space.xl",
       });
-    });
+    } else {
+      const forwardEdges = selectAcyclicForwardEdges(orderedNodeIds, edges);
+      forwardEdges.forEach((edge, idx) => {
+        const orderedPair: [EntityID, EntityID] =
+          direction === "BT" || direction === "RL"
+            ? [`reg_${edge.to}`, `reg_${edge.from}`]
+            : [`reg_${edge.from}`, `reg_${edge.to}`];
+
+        constraints.push({
+          id: `cst_distribute_flow_${idx}`,
+          type: "distribute",
+          entityIds: orderedPair,
+          axis: flowAxis,
+          monotonic: true,
+          gapToken: "space.xl",
+        });
+      });
+    }
   }
 
   return {

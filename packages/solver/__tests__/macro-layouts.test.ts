@@ -285,6 +285,67 @@ describe("4-Pass Solver — Macro Layouts & Core Guardrails", () => {
     );
   });
 
+  it("solves columned swimlanes by aligning same-column nodes on the flow axis and ordering columns left-to-right", () => {
+    const columnMacro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "LR",
+      lanes: [
+        { id: "web", label: "Web Client" },
+        { id: "worker", label: "Worker Pool" },
+      ],
+      nodes: [
+        { id: "start", label: "Start Order", laneId: "web", column: 0 },
+        { id: "enqueue", label: "Enqueue Job", laneId: "worker", column: 0 },
+        { id: "confirm", label: "Confirm Order", laneId: "web", column: 1 },
+        { id: "reserve", label: "Reserve Stock", laneId: "worker", column: 1 },
+        { id: "notify", label: "Notify", laneId: "web", column: 2 },
+        { id: "commit", label: "Commit Ledger", laneId: "worker", column: 2 },
+      ],
+      edges: [
+        { from: "start", to: "reserve" },
+        { from: "enqueue", to: "reserve" },
+        { from: "reserve", to: "commit" },
+        { from: "confirm", to: "notify" },
+        { from: "commit", to: "confirm", kind: "async" },
+      ],
+    };
+
+    const sceneGraph = compileMacro(columnMacro);
+    const solved = solveSceneGraph(sceneGraph, createResolver());
+
+    const centerX = (nodeId: string): number => {
+      const box = solved.regions[`reg_${nodeId}`]!.bounds;
+      return box.x + box.width / 2;
+    };
+
+    // 1. Nodes sharing a `column` share the same flow-axis center (within 1e-2 rounding)
+    const columnPairs: Array<[string, string]> = [
+      ["start", "enqueue"],
+      ["confirm", "reserve"],
+      ["notify", "commit"],
+    ];
+    for (const [a, b] of columnPairs) {
+      expect(Math.abs(centerX(a) - centerX(b))).toBeLessThanOrEqual(0.02);
+    }
+
+    // 2. Columns are distributed left-to-right in ascending column order
+    expect(centerX("start")).toBeLessThan(centerX("confirm"));
+    expect(centerX("confirm")).toBeLessThan(centerX("notify"));
+
+    // 3. Zero overlapping peer node bounding boxes
+    const nodeIds = columnMacro.nodes.map((n) => `reg_${n.id}`);
+    for (let i = 0; i < nodeIds.length; i++) {
+      for (let j = i + 1; j < nodeIds.length; j++) {
+        expect(
+          boxesOverlap(
+            solved.regions[nodeIds[i]!]!.bounds,
+            solved.regions[nodeIds[j]!]!.bounds
+          )
+        ).toBe(false);
+      }
+    }
+  });
+
   it("solves examples/auth-sequence.udsg.json honoring Guardrail #2 (self-call interval + +8px offset) and Guardrail #3 (horizontal messages)", () => {
     const authGraph = JSON.parse(
       readFileSync(

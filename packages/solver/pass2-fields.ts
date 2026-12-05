@@ -1,5 +1,6 @@
 import { Graph, layout as dagreLayout } from "@dagrejs/dagre";
 import type {
+  AlignConstraint,
   AnchorConstraint,
   ContainConstraint,
   DistributeConstraint,
@@ -300,6 +301,78 @@ function evaluateFieldOffsets(
       if (!refPos) continue;
       targetGlyph.x = refPos.x + cst.delta.dx;
       targetGlyph.y = refPos.y + cst.delta.dy;
+    }
+  }
+}
+
+/**
+ * Evaluates `AlignConstraint`s after `TrackConstraint` / `DistributeConstraint`
+ * placement by snapping each group's target Regions to the `entityIds[0]`
+ * reference anchor along `axis` (`"start"`, `"center"`, or `"end"`), preserving
+ * axes already bound by an `IntervalConstraint` (Guardrail #2).
+ *
+ * When the anchor entity is not resolvable (or is otherwise unsolvable here),
+ * the movable group's union bounding span becomes the fallback reference.
+ */
+function evaluateFieldAlignments(
+  aligns: readonly AlignConstraint[],
+  regionBounds: ReadonlyMap<EntityID, BoundingBox>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>,
+  skipRegionIds: ReadonlySet<EntityID> = new Set()
+): void {
+  for (const cst of aligns) {
+    const axis = cst.axis;
+    const dimension = axis === "x" ? "width" : "height";
+
+    const firstId = cst.entityIds[0];
+    const anchorBox =
+      firstId !== undefined && !skipRegionIds.has(firstId)
+        ? regionBounds.get(firstId)
+        : undefined;
+
+    const movable: BoundingBox[] = [];
+    for (const entityId of cst.entityIds) {
+      if (skipRegionIds.has(entityId)) continue;
+      const box = regionBounds.get(entityId);
+      if (!box) continue;
+      if (intervalLockedAxes.get(entityId)?.has(axis)) continue;
+      movable.push(box);
+    }
+    if (movable.length === 0) continue;
+    if (!anchorBox && movable.length < 2) continue;
+
+    let anchorCoord: number;
+    if (anchorBox) {
+      anchorCoord =
+        cst.mode === "start"
+          ? anchorBox[axis]
+          : cst.mode === "end"
+            ? anchorBox[axis] + anchorBox[dimension]
+            : anchorBox[axis] + anchorBox[dimension] / 2;
+    } else {
+      let minStart = Number.POSITIVE_INFINITY;
+      let maxEnd = Number.NEGATIVE_INFINITY;
+      for (const box of movable) {
+        if (box[axis] < minStart) minStart = box[axis];
+        const end = box[axis] + box[dimension];
+        if (end > maxEnd) maxEnd = end;
+      }
+      anchorCoord =
+        cst.mode === "start"
+          ? minStart
+          : cst.mode === "end"
+            ? maxEnd
+            : (minStart + maxEnd) / 2;
+    }
+
+    for (const box of movable) {
+      if (cst.mode === "start") {
+        box[axis] = anchorCoord;
+      } else if (cst.mode === "end") {
+        box[axis] = anchorCoord - box[dimension];
+      } else {
+        box[axis] = anchorCoord - box[dimension] / 2;
+      }
     }
   }
 }
@@ -737,6 +810,14 @@ function solveTrackField(
       (c.axis === "x" || c.axis === "y") &&
       c.entityIds.some((id) => fieldEntityIds.has(id))
   );
+
+  const aligns = sceneGraph.operators.constraints.filter(
+    (c): c is AlignConstraint =>
+      c.type === "align" &&
+      c.entityIds.some((id) => fieldEntityIds.has(id))
+  );
+
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
 
   const freeContainers = sceneGraph.operators.constraints.filter(
     (c): c is ContainConstraint =>
@@ -1316,6 +1397,14 @@ function solveTrackField(
     intervalLockedAxes
   );
 
+  // Evaluate AlignConstraints after Track/Distribute placement (`entityIds[0]` anchors each group)
+  evaluateFieldAlignments(
+    aligns,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
+
   // Wrap `ContainConstraint(layout: "free")` group zones before stretching background swimlane bands
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 
@@ -1427,6 +1516,14 @@ function solveCartesianField(
       c.entityIds.some((id) => fieldEntityIds.has(id))
   );
 
+  const aligns = sceneGraph.operators.constraints.filter(
+    (c): c is AlignConstraint =>
+      c.type === "align" &&
+      c.entityIds.some((id) => fieldEntityIds.has(id))
+  );
+
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
+
   const intervals = sceneGraph.operators.constraints.filter(
     (c): c is IntervalConstraint =>
       c.type === "interval" &&
@@ -1511,8 +1608,22 @@ function solveCartesianField(
     intervalLockedAxes
   );
 
+  // AlignConstraint members are pass-2-positioned: keep them out of the free grid-pack
+  for (const align of aligns) {
+    for (const entityId of align.entityIds) {
+      if (regionBounds.has(entityId)) {
+        constrainedIds.add(entityId);
+      }
+    }
+  }
+  evaluateFieldAlignments(
+    aligns,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
+
   // Deterministically grid-pack any independent unconstrained Regions (excluding children inside non-free ContainConstraints)
-  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
   const freeUnconstrained = fieldRegions.filter(
     (r) =>
       !constrainedIds.has(r.id) &&

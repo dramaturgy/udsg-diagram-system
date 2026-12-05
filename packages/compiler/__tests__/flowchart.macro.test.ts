@@ -210,6 +210,117 @@ describe("Flowchart Macro Compiler", () => {
     }
   });
 
+  it("compiles swimlane column grouping into per-column AlignConstraints and one ordered column DistributeConstraint", () => {
+    const macro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "LR",
+      lanes: [
+        { id: "web", label: "Web Client" },
+        { id: "worker", label: "Async Worker" },
+      ],
+      nodes: [
+        { id: "submit", label: "Submit Order", laneId: "web", column: 0 },
+        { id: "validate", label: "Validate Cart", laneId: "worker", column: 0 },
+        { id: "charge", label: "Charge Payment Card", laneId: "worker", column: 1 },
+        { id: "notify", label: "Notify", laneId: "web", column: 1 },
+        { id: "confirm", label: "Confirm", laneId: "web", column: 2 },
+      ],
+      edges: [
+        { from: "submit", to: "charge" },
+        { from: "charge", to: "notify" },
+        { from: "notify", to: "confirm" },
+      ],
+    };
+
+    const graph = compileMacro(macro);
+    expect(isValidSceneGraph(graph)).toBe(true);
+    expect(validateReferentialIntegrity(graph).valid).toBe(true);
+
+    // 1. Each multi-member column emits one centered X-axis AlignConstraint
+    const aligns = graph.operators.constraints.filter(
+      (c): c is Extract<typeof c, { type: "align" }> => c.type === "align"
+    );
+    expect(aligns).toHaveLength(2);
+    expect(aligns.map((a) => a.id)).toEqual([
+      "cst_align_column_0",
+      "cst_align_column_1",
+    ]);
+    for (const align of aligns) {
+      expect(align.axis).toBe("x");
+      expect(align.mode).toBe("center");
+    }
+
+    // 2. Widest member is `entityIds[0]` (anchor); remaining members align to it
+    expect(aligns[0]!.entityIds).toEqual(["reg_validate", "reg_submit"]);
+    expect(aligns[1]!.entityIds).toEqual(["reg_charge", "reg_notify"]);
+
+    // 3. One ordered column chain replaces per-edge linear distributes
+    const distributes = graph.operators.constraints.filter(
+      (c): c is Extract<typeof c, { type: "distribute" }> => c.type === "distribute"
+    );
+    expect(distributes).toHaveLength(1);
+    expect(distributes[0]!.id).toBe("cst_distribute_columns");
+    expect(distributes[0]!.entityIds).toEqual([
+      "reg_validate",
+      "reg_charge",
+      "reg_confirm",
+    ]);
+    expect(distributes[0]!.axis).toBe("x");
+    expect(distributes[0]!.monotonic).toBe(true);
+  });
+
+  it("rejects malformed swimlane column grouping", () => {
+    // `column` grouping requires swimlane lanes
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        nodes: [
+          { id: "a", label: "A", column: 0 },
+          { id: "b", label: "B", column: 1 },
+        ],
+        edges: [],
+      })
+    ).toThrow(/requires swimlane/);
+
+    // all-or-none: every node must specify `column` when any node uses it
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        lanes: [{ id: "l1", label: "Lane 1" }],
+        nodes: [
+          { id: "a", label: "A", laneId: "l1", column: 0 },
+          { id: "b", label: "B", laneId: "l1" },
+        ],
+        edges: [],
+      })
+    ).toThrow(/must specify "column"/);
+
+    // negative / non-integer columns are rejected
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        lanes: [{ id: "l1", label: "Lane 1" }],
+        nodes: [
+          { id: "a", label: "A", laneId: "l1", column: 0 },
+          { id: "b", label: "B", laneId: "l1", column: -1 },
+        ],
+        edges: [],
+      })
+    ).toThrow(/invalid "column"/);
+
+    expect(() =>
+      compileMacro({
+        macro: "flowchart",
+        lanes: [{ id: "l1", label: "Lane 1" }],
+        nodes: [
+          { id: "a", label: "A", laneId: "l1", column: 0 },
+          { id: "b", label: "B", laneId: "l1", column: 1.5 },
+        ],
+        edges: [],
+      })
+    ).toThrow(/invalid "column"/);
+  });
+
   it("rejects malformed flowchart macro inputs", () => {
     expect(() =>
       compileMacro({ macro: "flowchart", nodes: [], edges: [] })

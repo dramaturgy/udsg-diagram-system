@@ -3,6 +3,8 @@
 // ============================================================================
 
 export type EntityID = string;
+/** Identifier for a `SpatialConstraint` operator entry */
+export type ConstraintID = string;
 
 export interface UniversalDiagramSceneGraph {
   /** Schema version for forward compatibility */
@@ -201,7 +203,8 @@ export type SpatialConstraint =
   | AnchorConstraint
   | IntervalConstraint
   | OffsetConstraint
-  | DistributeConstraint;
+  | DistributeConstraint
+  | AlignConstraint;
 
 export interface ContainConstraint {
   id: EntityID;
@@ -274,4 +277,20 @@ export interface DistributeConstraint {
   /** Enforces strict monotonic ordering along the axis */
   monotonic: boolean;
   gapToken: string;
+}
+
+export interface AlignConstraint {
+  /**
+   * Optional constraint identity: `AlignConstraint` does not participate in
+   * `derived` Region source references, so the id can be omitted.
+   */
+  id?: ConstraintID;
+  type: "align";
+  /**
+   * Ordered target `Region` IDs. `entityIds[0]` is the reference anchor entity;
+   * remaining Regions align their `mode` edge/center to the anchor along `axis`.
+   */
+  entityIds: EntityID[];
+  axis: "x" | "y";
+  mode: "center" | "start" | "end";
 }

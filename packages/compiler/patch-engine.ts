@@ -137,7 +137,9 @@ export function validateReferentialIntegrity(
   });
 
   constraints.forEach((constraint, idx) => {
-    registerId(constraint.id, `/operators/constraints/${idx}`);
+    if (constraint.id !== undefined) {
+      registerId(constraint.id, `/operators/constraints/${idx}`);
+    }
   });
 
   const isRenderableEntity = (id: EntityID): boolean =>
@@ -467,6 +469,21 @@ export function validateReferentialIntegrity(
               referencedId: entId,
               reason:
                 "Dangling DistributeConstraint entityId (not found in regions, paths, or glyphs)",
+            });
+          }
+        });
+        break;
+      }
+
+      case "align": {
+        constraint.entityIds.forEach((entId, entIdx) => {
+          if (!(entId in regions)) {
+            issues.push({
+              location: `${loc}/entityIds/${entIdx}`,
+              referencedId: entId,
+              reason: isRenderableEntity(entId)
+                ? "AlignConstraint entityId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+                : "Dangling AlignConstraint entityId (not found in entities.regions)",
             });
           }
         });

@@ -294,6 +294,81 @@ describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
       ).toThrow(ReferentialIntegrityError);
     });
 
+    it("accepts id-less AlignConstraints and rejects dangling or non-Region align entityIds", () => {
+      const graph = createApiDbFlowchart();
+      const snapshot = structuredClone(graph);
+
+      // Valid: `id` omitted; both targets are existing Regions
+      const aligned = applySceneGraphPatch(graph, [
+        {
+          op: "add",
+          path: "/operators/constraints/-",
+          value: {
+            type: "align",
+            entityIds: ["reg_api", "reg_db"],
+            axis: "x",
+            mode: "center",
+          },
+        },
+      ]);
+      expect(graph).toEqual(snapshot);
+      expect(aligned.operators.constraints.at(-1)).toMatchObject({
+        type: "align",
+        entityIds: ["reg_api", "reg_db"],
+      });
+
+      // Dangling AlignConstraint entityId
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "add",
+            path: "/operators/constraints/-",
+            value: {
+              id: "cst_align_broken",
+              type: "align",
+              entityIds: ["reg_api", "reg_missing"],
+              axis: "x",
+              mode: "center",
+            },
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // Non-Region align target (Path is renderable but positioned in Pass 4)
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "add",
+            path: "/operators/constraints/-",
+            value: {
+              id: "cst_align_path",
+              type: "align",
+              entityIds: ["reg_api", "path_api_db"],
+              axis: "x",
+              mode: "center",
+            },
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // Non-Region align target (Glyph is renderable but positioned in Pass 4)
+      expect(() =>
+        applySceneGraphPatch(graph, [
+          {
+            op: "add",
+            path: "/operators/constraints/-",
+            value: {
+              id: "cst_align_glyph",
+              type: "align",
+              entityIds: ["reg_api", "glyph_api"],
+              axis: "y",
+              mode: "start",
+            },
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+    });
+
     it("rejects failed RFC 6902 test assertions, invalid pointers, and schema violations", () => {
       const graph = createApiDbFlowchart();
 

@@ -387,6 +387,18 @@
             "monotonic": { "type": "boolean" },
             "gapToken": { "type": "string", "minLength": 1 }
           }
+        },
+        {
+          "type": "object",
+          "required": ["type", "entityIds", "axis", "mode"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "align" },
+            "entityIds": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/EntityID" } },
+            "axis": { "enum": ["x", "y"] },
+            "mode": { "enum": ["center", "start", "end"] }
+          }
         }
       ]
     }

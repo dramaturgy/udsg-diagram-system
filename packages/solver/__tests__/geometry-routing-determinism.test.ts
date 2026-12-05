@@ -9,6 +9,7 @@ import { DesignTokenResolver, type TokenDictionary } from "@udsg/tokens";
 import { compileMacro } from "@udsg/compiler";
 import {
   boxesOverlap,
+  dedupeConsecutivePoints,
   pointInMultiPolygon,
   solveSceneGraph,
   type BoundingBox,
@@ -46,6 +47,36 @@ function segmentCrossesBoxInterior(
     if (x > bx0 && x < bx1 && y > by0 && y < by1) {
       return true;
     }
+  }
+  return false;
+}
+
+function pathHasConsecutiveDuplicateVertices(
+  points: readonly Point2D[],
+  eps = 1e-3
+): boolean {
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1]!;
+    const curr = points[i]!;
+    if (Math.hypot(curr.x - prev.x, curr.y - prev.y) < eps) return true;
+  }
+  return false;
+}
+
+function svgPathDataHasConsecutiveDuplicateCommands(d: string): boolean {
+  const tokens = d.split(/[ ,]+/).filter(Boolean);
+  let lastX: string | null = null;
+  let lastY: string | null = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token !== "M" && token !== "L") continue;
+    const x = tokens[i + 1];
+    const y = tokens[i + 2];
+    if (x === undefined || y === undefined) continue;
+    if (x === lastX && y === lastY) return true;
+    lastX = x;
+    lastY = y;
+    i += 2;
   }
   return false;
 }
@@ -3662,6 +3693,314 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
       const start = solved.paths[id]!.points[0]!;
       expect(start.x).toBeCloseTo(hub.centroid.x, 1);
       expect(start.y).toBeCloseTo(hub.centroid.y, 1);
+    }
+  });
+
+  it("evaluates AlignConstraint after Distribute/Interval placement (first entity anchors, interval-locked axis frozen)", () => {
+    const makeRegion = (id: string, zIndex: number) => ({
+      id,
+      kind: "region" as const,
+      zIndex,
+      semanticRole: "entity.primary",
+      fieldId: "field_root",
+      definition: {
+        mode: "parametric" as const,
+        shape: "rectangle" as const,
+        width: 120,
+        height: 60,
+      },
+      clipChildren: false,
+    });
+
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_a: makeRegion("reg_a", 1),
+          reg_b: makeRegion("reg_b", 2),
+          reg_c: makeRegion("reg_c", 3),
+          reg_d: makeRegion("reg_d", 4),
+          reg_e: makeRegion("reg_e", 5),
+          reg_f: makeRegion("reg_f", 6),
+          reg_g: makeRegion("reg_g", 7),
+        },
+        paths: {},
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          { id: "cst_dist_x_ab", type: "distribute", entityIds: ["reg_a", "reg_b"], axis: "x", monotonic: true, gapToken: "space.lg" },
+          { id: "cst_dist_y_ac", type: "distribute", entityIds: ["reg_a", "reg_c"], axis: "y", monotonic: true, gapToken: "space.lg" },
+          { id: "cst_dist_y_bd", type: "distribute", entityIds: ["reg_b", "reg_d"], axis: "y", monotonic: true, gapToken: "space.md" },
+          { id: "cst_interval_e", type: "interval", targetRegionId: "reg_e", axis: "y", startRefId: "reg_a", endRefId: "reg_c", thickness: 12 },
+          { id: "cst_align_ac_center", type: "align", entityIds: ["reg_a", "reg_c"], axis: "x", mode: "center" },
+          { id: "cst_align_ad_end", type: "align", entityIds: ["reg_a", "reg_d"], axis: "x", mode: "end" },
+          { id: "cst_align_f_e_lock", type: "align", entityIds: ["reg_f", "reg_e"], axis: "y", mode: "center" },
+          { id: "cst_align_e_f_center", type: "align", entityIds: ["reg_e", "reg_f"], axis: "y", mode: "center" },
+          { id: "cst_align_dg_start", type: "align", entityIds: ["reg_d", "reg_g"], axis: "y", mode: "start" },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+
+    const boxA = solved.regions.reg_a!.bounds;
+    const boxC = solved.regions.reg_c!.bounds;
+    const boxD = solved.regions.reg_d!.bounds;
+    const boxE = solved.regions.reg_e!.bounds;
+    const boxF = solved.regions.reg_f!.bounds;
+    const boxG = solved.regions.reg_g!.bounds;
+
+    // `center`: reg_c centers on the reg_a anchor without shifting the anchor
+    expect(boxC.x + boxC.width / 2).toBeCloseTo(boxA.x + boxA.width / 2, 5);
+
+    // `end`: reg_d right edge snaps to the reg_a anchor right edge
+    expect(boxD.x + boxD.width).toBeCloseTo(boxA.x + boxA.width, 5);
+
+    // `start`: reg_g left edge snaps to the reg_d anchor left edge
+    expect(boxG.x).toBeCloseTo(boxD.x, 5);
+
+    // Interval-locked reg_e is skipped as a movable member (keeps its derived Y span),
+    // then acts as the reference anchor for reg_f (center alignment onto a locked box)
+    expect(boxE.y).toBeCloseTo(boxA.y + boxA.height / 2, 5);
+    expect(boxE.y + boxE.height / 2).toBeCloseTo(
+      (boxA.y + boxA.height / 2 + boxC.y + boxC.height / 2) / 2,
+      5
+    );
+    expect(boxF.y + boxF.height / 2).toBeCloseTo(boxE.y + boxE.height / 2, 5);
+  });
+
+  it("keeps the AlignConstraint entityIds[0] anchor invariant across start/center/end modes", () => {
+    const buildAnchorScene = (
+      mode: "start" | "center" | "end",
+      includeAlign: boolean
+    ): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_anchor: {
+            id: "reg_anchor",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 120, height: 60 },
+            clipChildren: false,
+          },
+          reg_member: {
+            id: "reg_member",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 60 },
+            clipChildren: false,
+          },
+        },
+        paths: {},
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          { id: "cst_dist_x", type: "distribute", entityIds: ["reg_anchor", "reg_member"], axis: "x", monotonic: true, gapToken: "space.lg" },
+          ...(includeAlign
+            ? [
+                {
+                  id: "cst_align",
+                  type: "align" as const,
+                  entityIds: ["reg_anchor", "reg_member"],
+                  axis: "x" as const,
+                  mode,
+                },
+              ]
+            : []),
+        ],
+      },
+    });
+
+    for (const mode of ["start", "center", "end"] as const) {
+      const baseline = solveSceneGraph(buildAnchorScene(mode, false), createResolver());
+      const aligned = solveSceneGraph(buildAnchorScene(mode, true), createResolver());
+
+      // Anchor (`entityIds[0]`) is bit-identical with and without the align constraint
+      expect(aligned.regions.reg_anchor!.bounds).toEqual(
+        baseline.regions.reg_anchor!.bounds
+      );
+
+      const boxA = aligned.regions.reg_anchor!.bounds;
+      const boxB = aligned.regions.reg_member!.bounds;
+      if (mode === "start") {
+        expect(boxB.x).toBeCloseTo(boxA.x, 5);
+      } else if (mode === "center") {
+        expect(boxB.x + boxB.width / 2).toBeCloseTo(boxA.x + boxA.width / 2, 5);
+      } else {
+        expect(boxB.x + boxB.width).toBeCloseTo(boxA.x + boxA.width, 5);
+      }
+
+      // Member genuinely moved away from its distribute-derived baseline position
+      const baseB = baseline.regions.reg_member!.bounds;
+      expect(Math.hypot(boxB.x - baseB.x, boxB.y - baseB.y)).toBeGreaterThan(1);
+    }
+  });
+
+  it("strips consecutive duplicate polyline vertices below 1e-3 before emitting SolvedPath points and svgPathData", () => {
+    // Unit: exact and sub-threshold duplicates collapse; >= 1e-3 spacing survives
+    expect(
+      dedupeConsecutivePoints([
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+        { x: 0.0005, y: 0.0005 },
+        { x: 10, y: 0 },
+        { x: 10, y: 0 },
+        { x: 20, y: 5 },
+      ])
+    ).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 20, y: 5 },
+    ]);
+    expect(
+      dedupeConsecutivePoints([
+        { x: 0, y: 0 },
+        { x: 0.002, y: 0 },
+        { x: 0.004, y: 0 },
+      ])
+    ).toHaveLength(3);
+
+    // Integration: an authored micro-reversal waypoint cluster (< 1e-3) is collapsed
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_src: {
+            id: "reg_src",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 120, height: 60 },
+            clipChildren: false,
+          },
+          reg_dst: {
+            id: "reg_dst",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 120, height: 60 },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          path_micro: {
+            id: "path_micro",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_src"] },
+            end: { targetIds: ["reg_dst"] },
+            waypoints: [
+              { x: 1000, y: 1000 },
+              { x: 1000, y: 1000 },
+              { x: 1000.0004, y: 1000 },
+            ],
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {},
+      },
+      operators: { booleans: [], constraints: [] },
+    };
+
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+    const microPath = solved.paths.path_micro!;
+
+    // [start, (1000, 1000), end]: the third < 1e-3 waypoint never reaches the emission
+    expect(microPath.points).toHaveLength(3);
+    expect((microPath.svgPathData.match(/ L /g) ?? []).length).toBe(2);
+    for (let i = 1; i < microPath.points.length; i++) {
+      const prev = microPath.points[i - 1]!;
+      const curr = microPath.points[i]!;
+      expect(curr.x !== prev.x || curr.y !== prev.y).toBe(true);
+    }
+
+    // Generic invariant: every path in a columned swimlane macro is zero-length-segment-free
+    const columnSceneGraph = compileMacro({
+      macro: "flowchart",
+      direction: "LR",
+      lanes: [
+        { id: "client", label: "Client Layer" },
+        { id: "api", label: "API Layer" },
+        { id: "worker", label: "Worker Pool" },
+      ],
+      nodes: [
+        { id: "submit", label: "Submit Request", laneId: "client", column: 0 },
+        { id: "validate", label: "Validate Token", laneId: "api", column: 0 },
+        { id: "process", label: "Process Job", laneId: "worker", column: 1 },
+        { id: "retry", label: "Retry Policy", laneId: "api", column: 1 },
+        { id: "store", label: "Persist Result", laneId: "worker", column: 2 },
+        { id: "notify", label: "Notify Client", laneId: "client", column: 2 },
+      ],
+      edges: [
+        { from: "submit", to: "validate" },
+        { from: "validate", to: "process" },
+        { from: "process", to: "retry", label: "on failure", kind: "async" },
+        { from: "retry", to: "process", label: "re-run", kind: "async" },
+        { from: "process", to: "store" },
+        { from: "store", to: "notify" },
+        { from: "notify", to: "submit", label: "ack", kind: "async" },
+      ],
+    });
+    const columnSolved = solveSceneGraph(columnSceneGraph, createResolver());
+    for (const path of Object.values(columnSolved.paths)) {
+      expect(pathHasConsecutiveDuplicateVertices(path.points)).toBe(false);
+      expect(svgPathDataHasConsecutiveDuplicateCommands(path.svgPathData)).toBe(false);
     }
   });
 });

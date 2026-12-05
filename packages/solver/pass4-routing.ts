@@ -127,6 +127,27 @@ export function formatCurveSvgPath(
   return buildPolylineSvgPath(points);
 }
 
+/**
+ * Strips consecutive duplicate vertices (`distance < eps`) from an emitted
+ * polyline so `SolvedPath.points` / polyline `svgPathData` never contain
+ * zero-length `L` segments.
+ */
+export function dedupeConsecutivePoints(
+  points: readonly Point2D[],
+  eps = 1e-3
+): Point2D[] {
+  if (points.length === 0) return [];
+  const deduped: Point2D[] = [{ ...points[0]! }];
+  for (let i = 1; i < points.length; i++) {
+    const prev = deduped[deduped.length - 1]!;
+    const curr = points[i]!;
+    if (Math.hypot(curr.x - prev.x, curr.y - prev.y) >= eps) {
+      deduped.push({ ...curr });
+    }
+  }
+  return deduped;
+}
+
 // ============================================================================
 // TOPOLOGICAL PATH ORDERING & FALLBACK TARGET RESOLUTION
 // ============================================================================
@@ -2217,6 +2238,9 @@ export function runPass4Routing(
       );
       curveGeometry = { kind: "polyline" };
     }
+
+    // Polyline hygiene: strip consecutive duplicate vertices (`< 1e-3`) before emission
+    points = dedupeConsecutivePoints(points);
 
     const totalLength = computePolylineLength(points);
     const bounds = computePointsBounds(points);
