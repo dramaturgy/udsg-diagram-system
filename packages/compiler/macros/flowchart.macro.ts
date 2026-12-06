@@ -639,7 +639,7 @@ export function compileFlowchartMacro(
         entityIds: flowOrderedReps,
         axis: flowAxis,
         monotonic: true,
-        gapToken: "space.xl",
+        gapToken: "space.xxl",
       });
     } else {
       const forwardEdges = selectAcyclicForwardEdges(orderedNodeIds, edges);
@@ -655,7 +655,7 @@ export function compileFlowchartMacro(
           entityIds: orderedPair,
           axis: flowAxis,
           monotonic: true,
-          gapToken: "space.xl",
+          gapToken: "space.xxl",
         });
       });
     }

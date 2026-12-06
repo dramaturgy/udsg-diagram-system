@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, statecharts, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.2.2`)
+# Universal Diagram Skill (UDSG) (`v1.2.3`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically. Instead of guessing ambiguous design choices in a single shot, you collaborate with the user as a **structured co-designer**: aligning on key structural or data choices first, rendering a warning-free baseline, and refining incrementally until the user signs off.
 
@@ -21,12 +21,13 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
 6. **Circular Step & Milestone Badges:** Always use `shape: 'circle'` (`"shape": "circle"`) for numbered step or milestone badges (e.g., `"1"`, `"2"`, `"3"`) so badges render with a clean 1:1 circular aspect ratio instead of stretched pills or rectangles.
 7. **Prefer `port` Over `waypoints`:** On the initial `create_diagram` call, steer connectors declaratively with `start.port` / `end.port` (`"top"` | `"bottom"` | `"left"` | `"right"` | `"center"` | `"auto"`)—the solver selects deterministic, obstacle-aware cardinal ports. `waypoints` only override the auto-generated route *between* the resolved ports; they never move an endpoint off its port. Prefer `port`, `AlignConstraint`, and `FlowchartNode.column` steering; reserve `waypoints` for targeted `patch_diagram` overrides **only after** node positions have settled and you must pin an exact elbow. Never hand-author pixel routes.
 8. **Inspect MCP `layout` & `warnings[]` Telemetry (Never Read `.svg`):** Every `create_diagram` / `patch_diagram` / `switch_theme` response includes a compact `layout` summary (`regions` / `glyphs` AABBs and per-path `startPort` / `endPort` / `bendCount`) plus a top-level `warnings[]` array. Verify geometry, detect stale waypoints, and target patches from that telemetry **instead of reading or grepping the rendered `.svg` file**. Warnings are non-fatal diagnostics—resolve them silently with a targeted patch before presenting the diagram (see codes below):
-   - `LABEL_OVERLAP` — an anchored label overlaps a region or another label; move its anchor `t`/`position`, add an additive `AnchorConstraint.offset` (`{dx, dy}`), or shorten the text.
+   - `LABEL_OVERLAP` — an anchored label overlaps a region, another label, or a routed connector segment; move its anchor `t`/`position`, add an additive `AnchorConstraint.offset` (`{dx, dy}`), or shorten the text.
    - `LABEL_ON_HAIRLINE` — a label straddles a `zone.lane` divider hairline; nudge it with `AnchorConstraint.offset` (`dy` for horizontal lanes; `dx` for vertical lanes).
    - `WAYPOINT_STALE` — an explicit `waypoints[]` entry is outside the resolved endpoint union (+`space.lg`); remove it and steer with `port` / `AlignConstraint` / `column`.
    - `SEGMENT_ON_BORDER` — a routed path runs along a region border; change `start.port` / `end.port` or re-anchor the connected nodes.
    - `PATH_COLLINEAR_OVERLAP` — paths share collinear overlapping segments; re-target a port so the routes diverge.
    - `PATH_CROSSING` — two connectors properly cross (their segments intersect in their interiors); swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge.
+   - `SHORT_SEGMENT` — a routed non-UML connector spans `< 48px` between its endpoints; widen node/lane spacing or adjust `start.port` / `end.port`.
 9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First:** Prefer adding/adjusting `AlignConstraint`s and explicit `start.port` / `end.port` locks in `patch_diagram` before resorting to `waypoints`.
 
 ---
@@ -56,7 +57,7 @@ Once the user confirms or adjusts Stage 1:
 2. **Compile & Solve:**
    - Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
 3. **Silent Telemetry & Bend Cleanup:**
-   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
+   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `SHORT_SEGMENT`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
 4. **Present Baseline + Updated Reference Table:**
    - Show the rendered PNG alongside the updated **Connections / Layout** table (including resolved `Ports` and `Bends` from `layout`), and offer 2–3 ID-referenced polish options (e.g., *"Highlight `N5` with `entity.accent`"* or *"Make `E8` dashed async"*).
 

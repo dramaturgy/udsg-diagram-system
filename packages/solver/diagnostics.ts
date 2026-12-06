@@ -11,7 +11,7 @@ import type { EntityID, UniversalDiagramSceneGraph } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
 import { roundCoord, type BoundingBox, type Point2D } from "./geometry.js";
 import type { Pass3State } from "./pass3-booleans.js";
-import type { Pass4State } from "./pass4-routing.js";
+import type { Pass4State, RoutedPathResult } from "./pass4-routing.js";
 
 export type LayoutWarningCode =
   | "LABEL_OVERLAP"
@@ -19,7 +19,8 @@ export type LayoutWarningCode =
   | "WAYPOINT_STALE"
   | "SEGMENT_ON_BORDER"
   | "PATH_COLLINEAR_OVERLAP"
-  | "PATH_CROSSING";
+  | "PATH_CROSSING"
+  | "SHORT_SEGMENT";
 
 export interface LayoutWarning {
   code: LayoutWarningCode;
@@ -93,6 +94,8 @@ const AXIS_EPS = 1e-4;
 const INTERIOR_EPS = 1e-3;
 /** Absolute distance (px) below which two points count as coincident endpoints. */
 const SHARED_ENDPOINT_EPS = 0.5;
+/** Minimum routed connector length (px) before `SHORT_SEGMENT` fires. */
+export const MIN_CONNECTOR_SEGMENT_PX = 48;
 
 interface AxisSegment {
   pathId: EntityID;
@@ -459,6 +462,84 @@ function detectPathCrossings(
 }
 
 /**
+ * Whether a routed Path belongs to a UML sequence diagram: it is a dashed
+ * `connector.lifeline` stem itself, or one of its resolved targets is a
+ * `connector.lifeline` Path or a `derived` activation-bar Region. These routings
+ * are intentionally exempt from connector-length hygiene (`SHORT_SEGMENT`).
+ */
+export function isUmlSequenceRoutedPath(
+  sceneGraph: UniversalDiagramSceneGraph,
+  routed: RoutedPathResult
+): boolean {
+  const pathEntity = sceneGraph.entities.paths[routed.id];
+  if (pathEntity?.semanticRole === "connector.lifeline") return true;
+
+  for (const targetId of [
+    routed.resolvedStartTargetId,
+    routed.resolvedEndTargetId,
+  ]) {
+    const refPath = sceneGraph.entities.paths[targetId];
+    if (refPath?.semanticRole === "connector.lifeline") return true;
+    const refRegion = sceneGraph.entities.regions[targetId];
+    if (refRegion?.definition.mode === "derived") return true;
+    if (refRegion?.semanticRole === "connector.lifeline") return true;
+  }
+
+  return false;
+}
+
+/**
+ * Flags non-UML polyline connectors whose total routed length is shorter than
+ * `MIN_CONNECTOR_SEGMENT_PX` (48px). Measuring the connector's overall span (rather
+ * than every interior vertex) keeps well-spaced nodes free of false positives while
+ * still catching genuinely cramped connectors; a long connector that merely contains a
+ * short interior Z-jog/stub is not "too short". Explicit `waypoints[]` (an authored
+ * route) and sampled `bezier`/`arc` geometry (whose 3-6px samples would otherwise flood
+ * warnings) are intentionally excluded, as are UML lifelines / activation targets.
+ */
+function detectShortSegments(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass4: Pass4State,
+  pathIds: readonly EntityID[]
+): LayoutWarning[] {
+  const warnings: LayoutWarning[] = [];
+
+  for (const pathId of pathIds) {
+    const path = sceneGraph.entities.paths[pathId];
+    if (!path) continue;
+    if (path.waypoints && path.waypoints.length > 0) continue;
+
+    const routed = pass4.paths.get(pathId);
+    if (!routed || routed.points.length < 2) continue;
+    if (routed.curveGeometry.kind !== "polyline") continue;
+    if (isUmlSequenceRoutedPath(sceneGraph, routed)) continue;
+
+    let total = 0;
+    const segmentIndices: number[] = [];
+    for (let i = 0; i + 1 < routed.points.length; i++) {
+      const p0 = routed.points[i]!;
+      const p1 = routed.points[i + 1]!;
+      total += Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      segmentIndices.push(i);
+    }
+
+    const rounded = roundCoord(total);
+    if (rounded < MIN_CONNECTOR_SEGMENT_PX) {
+      warnings.push(
+        createLayoutWarning(
+          "SHORT_SEGMENT",
+          `Path "${pathId}" routes only ${rounded}px (< ${MIN_CONNECTOR_SEGMENT_PX}px) between its endpoints; widen node/lane spacing or adjust start.port / end.port.`,
+          [pathId],
+          segmentIndices
+        )
+      );
+    }
+  }
+
+  return warnings;
+}
+
+/**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
  * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
  * are emitted inside Pass 4 where the avoidance context is still available; this
@@ -485,5 +566,6 @@ export function detectPostLayoutWarnings(
     ...detectSegmentsOnBorder(pass3, pass4, minOverlap, pathIds, regionIds),
     ...detectPathCollinearOverlap(pass4, minOverlap, pathIds),
     ...detectPathCrossings(pass4, pathIds),
+    ...detectShortSegments(sceneGraph, pass4, pathIds),
   ];
 }

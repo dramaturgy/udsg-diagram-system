@@ -27,6 +27,7 @@ import type { Pass1MeasurementState } from "./pass1-measure.js";
 import type { Pass2State } from "./pass2-fields.js";
 import {
   createLayoutWarning,
+  isUmlSequenceRoutedPath,
   type LayoutWarning,
 } from "./diagnostics.js";
 import {
@@ -79,6 +80,13 @@ export type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
  * straight segments instead of tiny Z-jogs.
  */
 const COLLINEAR_SNAP_THRESHOLD_PX = 16;
+
+/**
+ * Minimum stub/detour clearance (px) for general H/V channel routing (Milestone-13 §4b).
+ * Stubs extend from each endpoint by this distance where obstacle clearance permits
+ * (the 4px backoff loop degrades it only when blocked).
+ */
+const MIN_ORTHOGONAL_CLEARANCE_PX = 48;
 
 /** Whether a `Region` is a parametric rhombus whose cardinal faces are sharp tips. */
 function isDiamondRegion(
@@ -906,6 +914,29 @@ function computeSafeStubPoint(
   return { x: origin.x + dir.x * 4, y: origin.y + dir.y * 4 };
 }
 
+/**
+ * Caps a stub length so it never reaches (or crosses) the opposite endpoint's
+ * Region: the stub consumes at most half of the available gap along its port
+ * direction, so a `48px` desired clearance degrades gracefully in tight layouts
+ * (Milestone-13 §4b). Returns `desiredLen` when the opposite Region is not ahead.
+ */
+function capStubToOppositeRegion(
+  origin: Point2D,
+  port: CardinalPort,
+  opposite: BoundingBox | undefined,
+  desiredLen: number
+): number {
+  if (!opposite) return desiredLen;
+  const dir = portUnitVector(port);
+  let available = Number.POSITIVE_INFINITY;
+  if (dir.x > 0) available = opposite.x - origin.x;
+  else if (dir.x < 0) available = origin.x - (opposite.x + opposite.width);
+  else if (dir.y > 0) available = opposite.y - origin.y;
+  else if (dir.y < 0) available = origin.y - (opposite.y + opposite.height);
+  if (!Number.isFinite(available) || available <= 0) return desiredLen;
+  return Math.max(4, Math.min(desiredLen, available / 2));
+}
+
 function uniqueSortedNumbers(values: readonly number[]): number[] {
   const sorted = [...values].sort((a, b) => a - b);
   const out: number[] = [];
@@ -1000,8 +1031,14 @@ function runOrthogonalChannelAStar(
   }
 
   // Outer escape channels guarantee detours around perimeter obstacles
-  xCandidates.push(minObsX - 24, maxObsX + 24);
-  yCandidates.push(minObsY - 24, maxObsY + 24);
+  xCandidates.push(
+    minObsX - MIN_ORTHOGONAL_CLEARANCE_PX,
+    maxObsX + MIN_ORTHOGONAL_CLEARANCE_PX
+  );
+  yCandidates.push(
+    minObsY - MIN_ORTHOGONAL_CLEARANCE_PX,
+    maxObsY + MIN_ORTHOGONAL_CLEARANCE_PX
+  );
 
   const baseXs = uniqueSortedNumbers(xCandidates);
   const baseYs = uniqueSortedNumbers(yCandidates);
@@ -1732,8 +1769,28 @@ function routeOrthogonalPath(
   }
 
   // 4. General H/V channel A* routing around obstacles
-  const startStub = computeSafeStubPoint(startPt, startPort, obstacles, 16);
-  const endStub = computeSafeStubPoint(endPt, endPort, obstacles, 16);
+  const startStub = computeSafeStubPoint(
+    startPt,
+    startPort,
+    obstacles,
+    capStubToOppositeRegion(
+      startPt,
+      startPort,
+      pass3Regions.get(endTargetId)?.bounds,
+      MIN_ORTHOGONAL_CLEARANCE_PX
+    )
+  );
+  const endStub = computeSafeStubPoint(
+    endPt,
+    endPort,
+    obstacles,
+    capStubToOppositeRegion(
+      endPt,
+      endPort,
+      pass3Regions.get(startTargetId)?.bounds,
+      MIN_ORTHOGONAL_CLEARANCE_PX
+    )
+  );
 
   const routedCore =
     runOrthogonalChannelAStar(
@@ -1802,7 +1859,7 @@ function positionAtPolygonFraction(
 // ----------------------------------------------------------------------------
 
 /** Extra interior clearance (px) required before a label counts as colliding. */
-const LABEL_COLLISION_CLEARANCE = 1;
+const LABEL_COLLISION_CLEARANCE = 0.5;
 
 interface LaneDivider {
   x0: number;
@@ -1822,11 +1879,80 @@ interface LabelPlacement {
   y: number;
 }
 
+/** A single routed path segment, part of the per-run label collision registry. */
+interface LabelSegment {
+  pathId: EntityID;
+  index: number;
+  p0: Point2D;
+  p1: Point2D;
+}
+
 interface PathLabelContext {
   glyphId: EntityID;
   pathId: EntityID;
   obstacles: LabelObstacle[];
   dividers: readonly LaneDivider[];
+  hostSegmentIndex: number;
+}
+
+/**
+ * Flattens every routed Path into consecutive-point segments once per run so
+ * label placement can reject candidates penetrated by a connector stroke.
+ */
+function buildLabelSegments(
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>
+): LabelSegment[] {
+  const segments: LabelSegment[] = [];
+  for (const pathId of [...routedPaths.keys()].sort((a, b) =>
+    a.localeCompare(b)
+  )) {
+    const routed = routedPaths.get(pathId)!;
+    for (let i = 0; i + 1 < routed.points.length; i++) {
+      segments.push({
+        pathId,
+        index: i,
+        p0: routed.points[i]!,
+        p1: routed.points[i + 1]!,
+      });
+    }
+  }
+  return segments;
+}
+
+/**
+ * Returns the 0-based index of the polyline segment containing the arc-length
+ * sample at normalized `t` (clamped `0..1`), mirroring `pointAndTangentAtFraction`.
+ */
+function segmentIndexAtFraction(
+  points: readonly Point2D[],
+  t: number
+): number {
+  if (points.length < 2) return 0;
+
+  const clampedT = clamp(t, 0, 1);
+  const segLengths: number[] = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const len = Math.hypot(
+      points[i]!.x - points[i - 1]!.x,
+      points[i]!.y - points[i - 1]!.y
+    );
+    segLengths.push(len);
+    total += len;
+  }
+
+  if (total <= 1e-6) return 0;
+
+  const targetDist = clampedT * total;
+  let acc = 0;
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]!;
+    if (acc + segLen >= targetDist || i === segLengths.length - 1) {
+      return i;
+    }
+    acc += segLen;
+  }
+  return segLengths.length - 1;
 }
 
 function isLaneLikeRegion(
@@ -1977,21 +2103,7 @@ function isUmlSequenceMessagePath(
   sceneGraph: UniversalDiagramSceneGraph,
   targetPath: RoutedPathResult
 ): boolean {
-  const pathEntity = sceneGraph.entities.paths[targetPath.id];
-  if (pathEntity?.semanticRole === "connector.lifeline") return true;
-
-  for (const targetId of [
-    targetPath.resolvedStartTargetId,
-    targetPath.resolvedEndTargetId,
-  ]) {
-    const refPath = sceneGraph.entities.paths[targetId];
-    if (refPath?.semanticRole === "connector.lifeline") return true;
-    const refRegion = sceneGraph.entities.regions[targetId];
-    if (refRegion?.definition.mode === "derived") return true;
-    if (refRegion?.semanticRole === "connector.lifeline") return true;
-  }
-
-  return false;
+  return isUmlSequenceRoutedPath(sceneGraph, targetPath);
 }
 
 function pathLabelDefaultPlacement(
@@ -1999,11 +2111,23 @@ function pathLabelDefaultPlacement(
   tangent: Point2D,
   width: number,
   height: number,
-  strokeClearance: number
+  strokeClearance: number,
+  lateral?: { side: 1 | -1; clearance: number }
 ): LabelPlacement {
   if (Math.abs(tangent.x) >= Math.abs(tangent.y)) {
     // Horizontal segment -> center horizontally, lift above path stroke
     return { x: point.x - width / 2, y: point.y - height - strokeClearance };
+  }
+  if (lateral) {
+    // Vertical segment -> offset laterally by exactly the supplied clearance so the
+    // near pill edge sits flush beside the stroke (Milestone-13 §2).
+    return {
+      x:
+        lateral.side > 0
+          ? point.x + lateral.clearance
+          : point.x - width - lateral.clearance,
+      y: point.y - height / 2,
+    };
   }
   // Vertical segment (including self-call loops) -> place cleanly to the right of stroke
   return { x: point.x + strokeClearance + 4, y: point.y - height / 2 };
@@ -2023,7 +2147,11 @@ function searchPathLabelPlacement(
   baseT: number,
   spaceXs: number,
   obstacles: readonly LabelObstacle[],
-  dividers: readonly LaneDivider[]
+  dividers: readonly LaneDivider[],
+  segments: readonly LabelSegment[],
+  hostPathId: EntityID,
+  hostSegmentIndex: number,
+  lateral?: { side: 1 | -1; clearance: number }
 ): LabelPlacement {
   const baseSample = pointAndTangentAtFraction(points, baseT);
   const base = pathLabelDefaultPlacement(
@@ -2031,7 +2159,8 @@ function searchPathLabelPlacement(
     baseSample.tangent,
     width,
     height,
-    strokeClearance
+    strokeClearance,
+    lateral
   );
 
   const isCollisionFree = (placement: LabelPlacement): boolean => {
@@ -2048,6 +2177,24 @@ function searchPathLabelPlacement(
     }
     for (const divider of dividers) {
       if (boxStraddlesDivider(box, divider)) {
+        return false;
+      }
+    }
+    for (const segment of segments) {
+      if (
+        segment.pathId === hostPathId &&
+        segment.index === hostSegmentIndex
+      ) {
+        continue;
+      }
+      if (
+        segmentIntersectsBoxInterior(
+          segment.p0,
+          segment.p1,
+          box,
+          LABEL_COLLISION_CLEARANCE
+        )
+      ) {
         return false;
       }
     }
@@ -2069,7 +2216,14 @@ function searchPathLabelPlacement(
     const { point, tangent } = pointAndTangentAtFraction(points, t);
     const isHorizontal = Math.abs(tangent.x) >= Math.abs(tangent.y);
     const candidates: LabelPlacement[] = [
-      pathLabelDefaultPlacement(point, tangent, width, height, strokeClearance),
+      pathLabelDefaultPlacement(
+        point,
+        tangent,
+        width,
+        height,
+        strokeClearance,
+        lateral
+      ),
     ];
 
     if (isHorizontal) {
@@ -2132,6 +2286,7 @@ function resolveAllAnchorConstraints(
     }
   }
   const pathLabelContexts: PathLabelContext[] = [];
+  const labelSegments = buildLabelSegments(routedPaths);
 
   for (const anc of anchors) {
     const mg = pass1.glyphs.get(anc.entityId);
@@ -2258,6 +2413,78 @@ function resolveAllAnchorConstraints(
         ownTargetIds
       );
 
+      const hostSegmentIndex =
+        targetPath.points.length >= 2
+          ? segmentIndexAtFraction(targetPath.points, t)
+          : 0;
+
+      // Milestone-13 §2: when there is no authored offset, a label hosted by a
+      // vertical segment defaults to a tight lateral clearance (`space.xs`) on the
+      // side clear of neighboring Regions and routed connector segments.
+      let lateral: { side: 1 | -1; clearance: number } | undefined;
+      if (
+        !skipAvoidance &&
+        dx === 0 &&
+        dy === 0 &&
+        targetPath.points.length >= 2
+      ) {
+        const p0 = targetPath.points[hostSegmentIndex];
+        const p1 = targetPath.points[hostSegmentIndex + 1];
+        if (p0 && p1 && Math.abs(p1.x - p0.x) < 1e-3) {
+          const sample = pointAndTangentAtFraction(targetPath.points, t);
+          const rightBox: BoundingBox = {
+            x: sample.point.x + spaceXs,
+            y: sample.point.y - h / 2,
+            width: w,
+            height: h,
+          };
+          const leftBox: BoundingBox = {
+            x: sample.point.x - spaceXs - w,
+            y: sample.point.y - h / 2,
+            width: w,
+            height: h,
+          };
+          const sideFree = (box: BoundingBox): boolean => {
+            for (const obstacle of obstacles) {
+              if (
+                boxesOverlap(box, obstacle.bounds, LABEL_COLLISION_CLEARANCE)
+              ) {
+                return false;
+              }
+            }
+            for (const divider of laneDividers) {
+              if (boxStraddlesDivider(box, divider)) return false;
+            }
+            for (const segment of labelSegments) {
+              if (
+                segment.pathId === anc.targetId &&
+                segment.index === hostSegmentIndex
+              ) {
+                continue;
+              }
+              if (
+                segmentIntersectsBoxInterior(
+                  segment.p0,
+                  segment.p1,
+                  box,
+                  LABEL_COLLISION_CLEARANCE
+                )
+              ) {
+                return false;
+              }
+            }
+            return true;
+          };
+          if (sideFree(rightBox)) {
+            lateral = { side: 1, clearance: spaceXs };
+          } else if (sideFree(leftBox)) {
+            lateral = { side: -1, clearance: spaceXs };
+          } else {
+            lateral = { side: 1, clearance: spaceXs };
+          }
+        }
+      }
+
       let placement: LabelPlacement;
       if (skipAvoidance || targetPath.points.length === 0) {
         const baseSample = pointAndTangentAtFraction(targetPath.points, t);
@@ -2277,7 +2504,11 @@ function resolveAllAnchorConstraints(
           t,
           spaceXs,
           obstacles,
-          laneDividers
+          laneDividers,
+          labelSegments,
+          anc.targetId,
+          hostSegmentIndex,
+          lateral
         );
       }
 
@@ -2293,6 +2524,7 @@ function resolveAllAnchorConstraints(
         pathId: anc.targetId,
         obstacles,
         dividers: laneDividers,
+        hostSegmentIndex,
       });
     }
   }
@@ -2314,7 +2546,7 @@ function resolveAllAnchorConstraints(
       const boxB = glyphBounds.get(idB)!;
       if (boxB.width <= 0 || boxB.height <= 0) continue;
 
-      if (boxesOverlap(boxA, boxB, 1)) {
+      if (boxesOverlap(boxA, boxB, LABEL_COLLISION_CLEARANCE)) {
         boxB.y = boxA.y + boxA.height + 4;
       }
     }
@@ -2349,6 +2581,43 @@ function resolveAllAnchorConstraints(
           )
         );
       }
+    }
+
+    // Milestone-13 §3: a label must not sit on any routed connector stroke except
+    // its own host segment (other connectors, and non-host segments of the host
+    // connector, all count).
+    const segmentHits = new Map<EntityID, number[]>();
+    for (const segment of labelSegments) {
+      if (
+        segment.pathId === context.pathId &&
+        segment.index === context.hostSegmentIndex
+      ) {
+        continue;
+      }
+      if (
+        segmentIntersectsBoxInterior(
+          segment.p0,
+          segment.p1,
+          box,
+          LABEL_COLLISION_CLEARANCE
+        )
+      ) {
+        const hits = segmentHits.get(segment.pathId) ?? [];
+        hits.push(segment.index);
+        segmentHits.set(segment.pathId, hits);
+      }
+    }
+    for (const [otherPathId, indices] of [...segmentHits.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0])
+    )) {
+      warnings.push(
+        createLayoutWarning(
+          "LABEL_OVERLAP",
+          `Edge label "${context.glyphId}" overlaps routed Path "${otherPathId}" segment(s) [${indices.join(", ")}].`,
+          [context.glyphId, context.pathId, otherPathId],
+          indices
+        )
+      );
     }
   }
 

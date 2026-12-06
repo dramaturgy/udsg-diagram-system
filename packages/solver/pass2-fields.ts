@@ -511,7 +511,7 @@ function solveTopologicalField(
 ): Pass2FieldLayout {
   const fieldStyle = pass1.fieldStyles.get(field.id)!;
   const fieldPad = resolver.resolveNumericToken(fieldStyle.padding, 24);
-  const baseNodeSep = resolver.resolveNumericToken("space.xl", 32);
+  const baseNodeSep = resolver.resolveNumericToken("space.xxl", 48);
   const baseRankSep = resolver.resolveNumericToken("space.xxl", 48);
   const edgeSep = resolver.resolveNumericToken("space.md", 16);
 

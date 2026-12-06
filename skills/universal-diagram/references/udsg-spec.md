@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.2.2`)
+# UDSG Scene Graph Specification (`v1.2.3`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -187,7 +187,9 @@ Strict `oneOf` discriminated by `"type"`:
      "offset": { "dx": 0, "dy": -6 }
    }
    ```
-   - **Additive `offset` (`{ "dx", "dy" }`):** applied as a plain nudge *after* the anchor point resolves — preset/`position` fraction plus the inward `space.sm` inset for `Region` targets, or the default/avoided placement for `Path` targets. Negative values are allowed and useful (e.g. `{ "dx": 0, "dy": -6 }` lifts an edge label above its stroke). A non-zero authored offset marks the label as manually placed: automatic label collision avoidance is skipped so the nudge is preserved exactly.
+   - **Additive `offset` (`{ "dx", "dy" }`):** applied as a plain nudge *after* the anchor point resolves — preset/`position` fraction plus the inward `space.sm` inset for `Region` targets, or the default/avoided placement for `Path` targets. Negative values are allowed and useful (e.g. `{ "dx": 0, "dy": -6 }` lifts an edge label above its stroke). A non-zero authored offset marks the label as manually placed: automatic label collision avoidance is skipped so the nudge is preserved exactly (`dx` and `dy` both apply unconditionally on either axis).
+   - **Vertical-segment label default:** when a `Path`-anchored label resolves onto a **vertical** segment and carries no authored `offset` (and is not a UML sequence message), the pill is placed laterally at exactly `space.xs` (`4px`) from the stroke — the right side when clear, otherwise the left side, chosen clear of neighboring `Region` AABBs and routed connector segments (the label's own host segment is exempt). Horizontal-segment labels keep the legacy centered/above placement.
+   - **Collision tolerance & routing clearance:** label collision checks use a `0.5px` interior tolerance (any overlap `> 0.5px` counts, including a pill penetrated by another connector's stroke), and `orthogonal` H/V routing uses a `48px` stub / outer-detour clearance that degrades toward the available gap when the target `Region` is closer, so it never overshoots into the connected node.
    - **Container header clearance:** When a container `Region` has a `ContainConstraint` with child `Region`s **and** an anchored title at `position: "top"` / `"top-left"` / `"top-right"`, Pass 1 reserves a top **header band** (`title height + space.sm`) and Pass 2 pushes child regions below it. Pass 4 then places the title inside that band, so container titles never straddle the top border or collide with children. Corner positions (`"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`) inset inward by `space.sm` on both axes for non-container regions.
 
 4. **`interval`** — Derives a `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`:
@@ -247,9 +249,10 @@ The solver never fails on aesthetics: it emits a deterministically sorted `warni
 
 | Code | Meaning | Typical fix |
 | ---- | ------- | ----------- |
-| `LABEL_OVERLAP` | An anchored label pill overlaps a non-lane `Region` or another anchored label after avoidance/nudging. | Move the anchor `t`/`position`, add an additive `AnchorConstraint.offset`, or shorten the label text. |
+| `LABEL_OVERLAP` | An anchored label pill overlaps a non-lane `Region`, another anchored label, **or a routed connector segment** (any stroke other than the label's own host segment) after avoidance/nudging. | Move the anchor `t`/`position`, add an additive `AnchorConstraint.offset`, or shorten the label text. |
 | `LABEL_ON_HAIRLINE` | An anchored label straddles a `zone.lane` divider hairline. | Nudge it with `AnchorConstraint.offset` (`dy` for horizontal lanes), or anchor from a different `t`. |
 | `WAYPOINT_STALE` | An explicit `waypoints[]` entry lies outside the resolved start/end union bounds expanded by `space.lg`. | Delete the stale waypoint and steer with `port` / `AlignConstraint` / `column` instead. |
 | `SEGMENT_ON_BORDER` | A routed path segment runs along another `Region`'s border stroke. | Change `start.port` / `end.port`, or re-anchor the connected nodes. |
 | `PATH_COLLINEAR_OVERLAP` | Two paths (or one path) share collinear overlapping axis-aligned segments. | Re-target a `port`, or separate the endpoints so the routes diverge. |
 | `PATH_CROSSING` | Two routed paths properly cross: their segments intersect strictly in the interiors of both segments (shared node endpoints, T-junctions, and collinear overlaps are not reported). | Swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge. |
+| `SHORT_SEGMENT` | A routed non-UML connector spans `< 48px` between its endpoints (`orthogonal` / `linear` polylines only; UML lifelines, `derived` activation targets, sampled `bezier`/`arc` geometry, and authored `waypoints[]` are exempt). | Widen node/lane spacing, or adjust `start.port` / `end.port` so the route is longer. |

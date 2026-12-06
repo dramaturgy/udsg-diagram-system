@@ -212,6 +212,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "SEGMENT_ON_BORDER",
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
+      "SHORT_SEGMENT",
     ]) {
       expect(skillMd).toContain(warningCode);
     }
@@ -235,7 +236,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.2.2", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.2.3", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -244,7 +245,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.2.2`");
+      expect(doc).toContain("`v1.2.3`");
     }
   });
 
@@ -299,6 +300,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "SEGMENT_ON_BORDER",
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
+      "SHORT_SEGMENT",
     ]) {
       expect(specMd).toContain(warningCode);
     }
