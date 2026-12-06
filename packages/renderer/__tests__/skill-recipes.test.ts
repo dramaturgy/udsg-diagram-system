@@ -171,11 +171,11 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toMatch(/NEVER.*bash/i);
     expect(skillMd).toContain("inspect_tokens");
     expect(skillMd).toContain("create_diagram");
-    // 2 patch calls normally; up to 3 total when resolving reported warnings
-    expect(skillMd).toMatch(/at most 2 calls/i);
-    expect(skillMd).toMatch(/up to 3 calls total/i);
+    // 2 patch calls per turn normally; up to 3 per turn when resolving reported warnings
+    expect(skillMd).toMatch(/at most 2 calls per turn/i);
+    expect(skillMd).toMatch(/up to 3 calls per turn/i);
     expect(skillMd).toContain("when resolving reported `warnings[]`");
-    expect(skillMd).toMatch(/2 `patch_diagram` calls/);
+    expect(skillMd).toMatch(/2 batched `patch_diagram` calls/);
 
     // (c) Forbids generating diagram title headers or footers unless explicitly requested
     expect(skillMd).toMatch(/NEVER.*title headers/i);
@@ -235,7 +235,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.2.1", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.2.2", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -244,7 +244,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.2.1`");
+      expect(doc).toContain("`v1.2.2`");
     }
   });
 

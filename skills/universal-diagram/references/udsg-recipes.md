@@ -1,4 +1,4 @@
-# UDSG Atomic Layout Recipes (`v1.2.1` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.2.2` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
