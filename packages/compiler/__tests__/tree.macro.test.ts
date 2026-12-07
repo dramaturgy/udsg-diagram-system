@@ -88,11 +88,21 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
 
     const solved = solveSceneGraph(graph, createResolver());
 
-    // Parent centers align with their children subtree-span midpoint.
+    // Parent centers: even fan-outs center over the children subtree-span midpoint;
+    // odd fan-outs center directly over their middle child.
     const allNodes = collectNodes(orgChart.root);
     for (const node of allNodes) {
+      const kids = node.children ?? [];
+      if (kids.length === 0) continue;
+      if (kids.length % 2 === 1) {
+        const middle = kids[Math.floor(kids.length / 2)]!;
+        expect(axisCenter(solved, node.id, "x")).toBeCloseTo(
+          axisCenter(solved, middle.id, "x"),
+          2
+        );
+        continue;
+      }
       const desc = descendantIds(node);
-      if (desc.length === 0) continue;
       const lo = Math.min(...desc.map((d) => solved.regions[`reg_node_${d}`]!.bounds.x));
       const hi = Math.max(
         ...desc.map(
@@ -151,6 +161,65 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
       const badge = solved.glyphs[`glyph_tier_${tierId}`]!.bounds;
       expect(badge.x + badge.width).toBeLessThanOrEqual(nodeMinX + 1e-6);
     }
+
+    expect(solved.warnings).toEqual([]);
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
+
+  it("centers an asymmetric odd fan-out over its middle child with a straight center connector", () => {
+    const asym: TreeMacroInput = {
+      macro: "tree",
+      themeId: "blueprint-light",
+      orientation: "TB",
+      tiers: [{ id: "t0" }, { id: "t1" }, { id: "t2" }],
+      root: {
+        id: "root",
+        label: "Root",
+        children: [
+          {
+            id: "left",
+            label: "Left branch",
+            maxLabelWidth: 110,
+            children: [{ id: "l1", label: "L1" }],
+          },
+          {
+            id: "mid",
+            label: "Middle branch",
+            maxLabelWidth: 150,
+            children: [{ id: "m1", label: "M1" }],
+          },
+          {
+            id: "right",
+            label: "A considerably wider right branch",
+            maxLabelWidth: 210,
+            children: [{ id: "r1", label: "R1" }],
+          },
+        ],
+      },
+    };
+    const graph = compileMacro(asym);
+    const solved = solveSceneGraph(graph, createResolver());
+
+    const cx = (id: string): number => {
+      const b = solved.regions[`reg_node_${id}`]!.bounds;
+      return b.x + b.width / 2;
+    };
+
+    // Odd fan-out -> the parent center sits directly over the middle child.
+    expect(Math.abs(cx("root") - cx("mid"))).toBeLessThan(0.01);
+
+    // Distinct outer child widths (asymmetric fan-out).
+    const leftW = solved.regions.reg_node_left!.bounds.width;
+    const rightW = solved.regions.reg_node_right!.bounds.width;
+    expect(Math.abs(leftW - rightW)).toBeGreaterThan(50);
+
+    // The center connector is a straight 2-point vertical run (zero horizontal jog).
+    const centerPath = solved.paths.path_root_to_mid!;
+    expect(centerPath.points).toHaveLength(2);
+    expect(centerPath.points[0]!.x).toBeCloseTo(centerPath.points[1]!.x, 6);
+    expect(centerPath.points[0]!.y).toBeLessThan(centerPath.points[1]!.y);
 
     expect(solved.warnings).toEqual([]);
     expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(

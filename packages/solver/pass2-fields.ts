@@ -379,13 +379,19 @@ function evaluateFieldAlignments(
 }
 
 /**
- * Evaluates `HierarchyConstraint`s bottom-up: each parent `Region` is centered
- * over its children block and sibling subtrees are packed along `axis` with
- * `gapToken` spacing. `extent = max(span, childrenTotal)` guarantees sibling
- * subtrees never overlap (wide parents never collide with the adjacent subtree).
- * Pure arithmetic over solved boxes + resolved tokens; deterministic and
- * byte-identical across runs. Back edges of a cycle are ignored so cyclic nodes
- * keep their `track`/`distribute` position.
+ * Evaluates `HierarchyConstraint`s bottom-up. Each parent is centered over its
+ * children block and sibling subtrees are packed along `axis` with `gapToken`
+ * spacing:
+ * - **Even fan-out (`k % 2 === 0`):** the parent centers over the children block
+ *   midpoint (`(firstChildSubtreeStart + lastChildSubtreeEnd) / 2`).
+ * - **Odd fan-out (`k % 2 === 1`):** the parent centers directly over its middle
+ *   child (`children[floor(k / 2)]`), so the center connector is a straight run.
+ *
+ * The subtree envelope is tracked asymmetrically (`leftSpan` / `rightSpan` from
+ * the parent center) so an asymmetric wide parent can never collide with an
+ * adjacent sibling subtree. Pure arithmetic over solved boxes + resolved tokens;
+ * deterministic and byte-identical across runs. Back edges of a cycle are ignored
+ * so cyclic nodes keep their `track`/`distribute` position.
  */
 function evaluateFieldHierarchies(
   hierarchies: readonly HierarchyConstraint[],
@@ -459,54 +465,107 @@ function evaluateFieldHierarchies(
   const gapOf = (id: EntityID): number =>
     resolver.resolveNumericToken(gapTokenOf.get(id) ?? "space.xxl", 24);
 
-  /** Subtree extent along `axis` (pure; never mutates positions). */
-  const measure = (
-    nodeId: EntityID,
-    axis: "x" | "y",
-    inStack: ReadonlySet<EntityID>
-  ): number => {
-    const nodeSpan = spanOf(nodeId, axis);
-    if (inStack.has(nodeId)) return nodeSpan;
-    const children = childrenOf.get(nodeId) ?? [];
-    if (children.length === 0) return nodeSpan;
-    const nextStack = new Set(inStack);
-    nextStack.add(nodeId);
-    const gap = gapOf(nodeId);
-    let total = gap * (children.length - 1);
-    for (const childId of children) {
-      total += measure(childId, axis, nextStack);
-    }
-    return Math.max(nodeSpan, total);
-  };
+  interface HierarchySubtree {
+    nodeId: EntityID;
+    /** Total axis span occupied by this subtree. */
+    extent: number;
+    /** The node's own center relative to the subtree's left edge. */
+    centerOffset: number;
+    /** Each child's subtree left relative to this subtree's left edge. */
+    childLefts: number[];
+    children: HierarchySubtree[];
+    /** A cycle back edge: keep the node's solved position (never re-place). */
+    skipPlace?: boolean;
+  }
 
-  const place = (
+  /**
+   * Bottom-up subtree layout along `axis` (pure; never mutates positions).
+   * Returns the subtree extent + the parent center offset + the children layout.
+   */
+  const layoutSubtree = (
     nodeId: EntityID,
-    left: number,
     axis: "x" | "y",
     inStack: ReadonlySet<EntityID>
-  ): void => {
+  ): HierarchySubtree => {
     const nodeSpan = spanOf(nodeId, axis);
-    if (inStack.has(nodeId)) return; // back edge: keep the node's solved position
+    if (inStack.has(nodeId)) {
+      return {
+        nodeId,
+        extent: nodeSpan,
+        centerOffset: nodeSpan / 2,
+        childLefts: [],
+        children: [],
+        skipPlace: true,
+      };
+    }
+
     const children = childrenOf.get(nodeId) ?? [];
     if (children.length === 0) {
-      setCenter(nodeId, axis, left + nodeSpan / 2);
-      return;
+      return {
+        nodeId,
+        extent: nodeSpan,
+        centerOffset: nodeSpan / 2,
+        childLefts: [],
+        children: [],
+      };
     }
 
     const nextStack = new Set(inStack);
     nextStack.add(nodeId);
     const gap = gapOf(nodeId);
-    const extents = children.map((childId) => measure(childId, axis, nextStack));
-    const childrenTotal =
-      extents.reduce((sum, extent) => sum + extent, 0) +
-      gap * (children.length - 1);
-    const extent = Math.max(nodeSpan, childrenTotal);
-    let childLeft = left + (extent - childrenTotal) / 2;
-    for (let i = 0; i < children.length; i++) {
-      place(children[i]!, childLeft, axis, nextStack);
-      childLeft += extents[i]! + gap;
+    const childSubtrees = children.map((childId) =>
+      layoutSubtree(childId, axis, nextStack)
+    );
+
+    const childLefts: number[] = [];
+    let cursor = 0;
+    for (const subtree of childSubtrees) {
+      childLefts.push(cursor);
+      cursor += subtree.extent + gap;
     }
-    setCenter(nodeId, axis, left + extent / 2);
+    const childrenTotal = cursor - gap;
+
+    const k = childSubtrees.length;
+    // Odd fan-out -> center over the middle child; even -> over the block midpoint
+    // (`(firstChildSubtreeStart + lastChildSubtreeEnd) / 2`, i.e. `childrenTotal / 2`).
+    let parentCenterInBlock: number;
+    if (k % 2 === 1) {
+      const mid = Math.floor(k / 2);
+      parentCenterInBlock = childLefts[mid]! + childSubtrees[mid]!.centerOffset;
+    } else {
+      parentCenterInBlock = childrenTotal / 2;
+    }
+
+    // Asymmetric envelope: never overlap an adjacent sibling subtree even when the
+    // parent is much wider than the children block or the middle child is off-center.
+    const half = nodeSpan / 2;
+    const leftSpan = Math.max(half, parentCenterInBlock);
+    const rightSpan = Math.max(half, childrenTotal - parentCenterInBlock);
+    // Re-anchor the children into the envelope frame: when the parent (centered over
+    // the middle child) extends left of the block start, the subtree's left edge moves
+    // out so the parent and the middle child still share one center.
+    const shift = leftSpan - parentCenterInBlock;
+
+    return {
+      nodeId,
+      extent: leftSpan + rightSpan,
+      centerOffset: leftSpan,
+      childLefts: childLefts.map((childLeft) => childLeft + shift),
+      children: childSubtrees,
+    };
+  };
+
+  /** Top-down placement using the precomputed subtree layout. */
+  const placeSubtree = (
+    subtree: HierarchySubtree,
+    left: number,
+    axis: "x" | "y"
+  ): void => {
+    if (subtree.skipPlace) return; // cycle back edge: keep the solved position
+    setCenter(subtree.nodeId, axis, left + subtree.centerOffset);
+    for (let i = 0; i < subtree.children.length; i++) {
+      placeSubtree(subtree.children[i]!, left + subtree.childLefts[i]!, axis);
+    }
   };
 
   const roots = [...childrenOf.keys()]
@@ -520,9 +579,9 @@ function evaluateFieldHierarchies(
   const emptyStack: ReadonlySet<EntityID> = new Set();
   for (const root of roots) {
     const axis = axisOf.get(root)!;
-    const extent = measure(root, axis, emptyStack);
-    place(root, leftByAxis[axis], axis, emptyStack);
-    leftByAxis[axis] += extent + gapOf(root);
+    const subtree = layoutSubtree(root, axis, emptyStack);
+    placeSubtree(subtree, leftByAxis[axis], axis);
+    leftByAxis[axis] += subtree.extent + gapOf(root);
   }
 }
 

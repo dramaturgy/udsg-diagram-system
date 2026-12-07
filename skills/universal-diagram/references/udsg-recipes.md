@@ -535,7 +535,7 @@ Align stacked cards of different widths on a shared vertical axis with zero coor
 
 ## 6. Hierarchical Org Charts & Decision Trees (`tree` macro)
 
-The `tree` macro composes a **balanced hierarchy** in one call: each parent is centered over its children by a bottom-up `HierarchyConstraint` while sibling subtrees pack with `gapToken` spacing, optional `tiers[]` become `zone.lane` depth bands with margin badges, and every multi-child fan-out automatically routes as a **unified shared trunk** (one stem + one crossbar) instead of split per-edge stems. Per-branch styling (`branchSemanticRole` / `branchTokenOverrides`) is inherited by every descendant, and `orientation: "LR"` flips the whole layout left-to-right.
+The `tree` macro composes a **balanced hierarchy** in one call: each parent is centered by a bottom-up `HierarchyConstraint` (over the **middle child** for an odd fan-out, so its center connector is a straight run; over the children block midpoint for an even fan-out) while sibling subtrees pack with `gapToken` spacing, optional `tiers[]` become `zone.lane` depth bands with margin badges, and every multi-child fan-out automatically routes as a **unified shared trunk** (one stem + one crossbar) instead of split per-edge stems. Per-branch styling (`branchSemanticRole` / `branchTokenOverrides`) is inherited by every descendant, and `orientation: "LR"` flips the whole layout left-to-right.
 
 ```json
 {

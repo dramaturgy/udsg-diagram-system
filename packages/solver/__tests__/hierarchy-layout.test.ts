@@ -290,4 +290,103 @@ describe("4-Pass Solver â€” HierarchyConstraint bottom-up layout (Milestone-15 Â
     expect(root.x).toBeCloseTo(box.x, 6);
     expect(center(root)).not.toBeCloseTo(center(solved.regions.r_child!.bounds), 1);
   });
+
+  it("centers an odd fan-out over the middle child and keeps a wide parent clear of a sibling subtree", () => {
+    const dist = (
+      id: string,
+      entityIds: string[],
+      axis: "x" | "y"
+    ): SpatialConstraint => ({
+      id,
+      type: "distribute",
+      entityIds,
+      axis,
+      monotonic: true,
+      gapToken: "space.xxl",
+    });
+    const hier = (
+      id: string,
+      parentId: string,
+      childIds: string[]
+    ): SpatialConstraint => ({
+      id,
+      type: "hierarchy",
+      parentId,
+      childIds,
+      axis: "x",
+      gapToken: "space.xxl",
+    });
+
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: rootField(),
+        regions: {
+          r_gp: paramRegion("r_gp", 200, 50),
+          r_p: paramRegion("r_p", 700, 50), // wide odd-fan-out parent
+          r_sib: paramRegion("r_sib", 100, 50), // adjacent sibling subtree
+          r_a: paramRegion("r_a", 110, 50),
+          r_mid: paramRegion("r_mid", 150, 50),
+          r_c: paramRegion("r_c", 210, 50),
+          r_a1: paramRegion("r_a1", 80, 50),
+          r_mid1: paramRegion("r_mid1", 90, 50),
+          r_c1: paramRegion("r_c1", 100, 50),
+        },
+        paths: {},
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          dist("y_gp_p", ["r_gp", "r_p"], "y"),
+          dist("y_gp_sib", ["r_gp", "r_sib"], "y"),
+          dist("y_p_a", ["r_p", "r_a"], "y"),
+          dist("y_p_mid", ["r_p", "r_mid"], "y"),
+          dist("y_p_c", ["r_p", "r_c"], "y"),
+          dist("y_a_a1", ["r_a", "r_a1"], "y"),
+          dist("y_mid_mid1", ["r_mid", "r_mid1"], "y"),
+          dist("y_c_c1", ["r_c", "r_c1"], "y"),
+          hier("h_gp", "r_gp", ["r_p", "r_sib"]),
+          hier("h_p", "r_p", ["r_a", "r_mid", "r_c"]),
+          hier("h_a", "r_a", ["r_a1"]),
+          hier("h_mid", "r_mid", ["r_mid1"]),
+          hier("h_c", "r_c", ["r_c1"]),
+        ],
+      },
+    };
+    assertValidSceneGraph(scene);
+
+    const solved = solveSceneGraph(scene, createResolver());
+    const cx = (id: string): number => center(solved.regions[id]!.bounds);
+
+    // Odd (3) fan-out -> the parent centers directly over the middle child.
+    expect(Math.abs(cx("r_p") - cx("r_mid"))).toBeLessThan(0.01);
+    // Single-child chain stays on one shared center.
+    expect(Math.abs(cx("r_a") - cx("r_a1"))).toBeLessThan(0.01);
+    expect(Math.abs(cx("r_c") - cx("r_c1"))).toBeLessThan(0.01);
+
+    // The parent is wider than its children block (asymmetric envelope exercised).
+    const p = solved.regions.r_p!.bounds;
+    expect(p.width).toBeGreaterThan(
+      solved.regions.r_a!.bounds.width +
+        solved.regions.r_mid!.bounds.width +
+        solved.regions.r_c!.bounds.width
+    );
+
+    // The wide parent subtree never collides with the adjacent sibling subtree.
+    const pSubRight = Math.max(
+      ...["r_p", "r_a", "r_mid", "r_c", "r_a1", "r_mid1", "r_c1"].map(
+        (id) => solved.regions[id]!.bounds.x + solved.regions[id]!.bounds.width
+      )
+    );
+    expect(pSubRight).toBeLessThanOrEqual(solved.regions.r_sib!.bounds.x + 1e-6);
+    expect(solved.warnings.filter((w) => w.code === "REGION_OVERLAP")).toEqual([]);
+
+    // Byte-identical determinism.
+    expect(JSON.stringify(solveSceneGraph(scene, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
 });

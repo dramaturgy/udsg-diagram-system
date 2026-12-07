@@ -130,7 +130,7 @@ Composes a `mode: "polar"` field of stage cards whose connectors are **co-circul
 
 ## 3. Built-In Macro: `"tree"` (Hierarchies, Org Charts & Decision Trees)
 
-Composes a balanced hierarchy in a `mode: "track"` field: depth tiers become flush `zone.lane` bands, each parent is centered over its children by a generated `HierarchyConstraint`, sibling subtrees pack with `gapToken` spacing, and every multi-child fan-out routes as a **unified shared trunk** (one stem + one crossbar) via Pass 4's shared-trunk bus routing.
+Composes a balanced hierarchy in a `mode: "track"` field: depth tiers become flush `zone.lane` bands, each parent is centered by a generated `HierarchyConstraint` (over the middle child for an odd fan-out, over the children block midpoint for an even fan-out), sibling subtrees pack with `gapToken` spacing, and every multi-child fan-out routes as a **unified shared trunk** (one stem + one crossbar) via Pass 4's shared-trunk bus routing.
 
 ### Schema (`TreeMacroInput`)
 
