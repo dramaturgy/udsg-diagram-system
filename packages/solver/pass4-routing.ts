@@ -30,6 +30,7 @@ import type { Pass2State } from "./pass2-fields.js";
 import {
   createLayoutWarning,
   isUmlSequenceRoutedPath,
+  MIN_CONNECTOR_SEGMENT_PX,
   type LayoutWarning,
 } from "./diagnostics.js";
 import {
@@ -78,6 +79,11 @@ export interface Pass4State {
   paths: Map<EntityID, RoutedPathResult>;
   glyphBounds: Map<EntityID, BoundingBox>;
   warnings: LayoutWarning[];
+  /**
+   * Validated shared-trunk bus groups: `pathId -> group key`. Only paths whose
+   * connectors were actually emitted as a unified trunk appear here (Milestone-15 §3).
+   */
+  sharedTrunkGroups: Map<EntityID, string>;
 }
 
 export type CardinalPort = "top" | "bottom" | "left" | "right" | "center";
@@ -627,7 +633,8 @@ function computeMultiPortFaceSlots(
   orderedPaths: readonly Path[],
   sceneGraph: UniversalDiagramSceneGraph,
   pass2: Pass2State,
-  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  excludedStartPathIds: ReadonlySet<EntityID> = new Set()
 ): Map<string, FaceSlotAssignment> {
   const emptyPaths = new Map<EntityID, RoutedPathResult>();
   const candidatesByFace = new Map<string, FaceSlotCandidate[]>();
@@ -690,7 +697,8 @@ function computeMultiPortFaceSlots(
       pass3Regions.has(startTargetId) &&
       startInitial.port !== "center" &&
       path.start.t === undefined &&
-      !isDiamondRegion(sceneGraph, startTargetId)
+      !isDiamondRegion(sceneGraph, startTargetId) &&
+      !excludedStartPathIds.has(path.id)
     ) {
       const isHorizontalFace =
         startInitial.port === "left" || startInitial.port === "right";
@@ -2925,6 +2933,408 @@ function resolveAllAnchorConstraints(
 }
 
 // ============================================================================
+// SHARED-TRUNK ORTHOGONAL BUS ROUTING (Milestone-15 §3)
+// ============================================================================
+
+/** Whether a port is one of the 4 explicit cardinal faces. */
+function isExplicitCardinalPort(
+  port: PathEndpoint["port"] | undefined
+): port is "top" | "bottom" | "left" | "right" {
+  return port === "top" || port === "bottom" || port === "left" || port === "right";
+}
+
+/** The cardinal face directly opposite `port` (used for bus fan-out pairing). */
+function oppositeCardinalPort(
+  port: "top" | "bottom" | "left" | "right"
+): "top" | "bottom" | "left" | "right" {
+  switch (port) {
+    case "top":
+      return "bottom";
+    case "bottom":
+      return "top";
+    case "left":
+      return "right";
+    case "right":
+      return "left";
+  }
+}
+
+/** Forward clearance (px) from a `startPort` face to the opposite `Region`'s near face. */
+function forwardClearanceFromFace(
+  port: "top" | "bottom" | "left" | "right",
+  startBounds: BoundingBox,
+  endBounds: BoundingBox
+): number {
+  switch (port) {
+    case "bottom":
+      return endBounds.y - (startBounds.y + startBounds.height);
+    case "top":
+      return startBounds.y - (endBounds.y + endBounds.height);
+    case "right":
+      return endBounds.x - (startBounds.x + startBounds.width);
+    case "left":
+      return startBounds.x - (endBounds.x + endBounds.width);
+  }
+}
+
+interface SharedTrunkRoute {
+  pathId: EntityID;
+  startTargetId: EntityID;
+  endTargetId: EntityID;
+  startPort: CardinalPort;
+  endPort: CardinalPort;
+  points: Point2D[];
+}
+
+interface SharedTrunkResult {
+  /** pathId -> group key (only emitted bus paths). */
+  groupByPath: Map<EntityID, string>;
+  /** pathId -> precomputed bus route (only emitted bus paths). */
+  routes: Map<EntityID, SharedTrunkRoute>;
+}
+
+/**
+ * Detects multi-child `orthogonal` `connector.sync` fan-outs that share one
+ * explicit cardinal start face and unifies their stems into a single trunk with
+ * a shared crossbar (Milestone-15 §3). Groups are only emitted when the bus owns
+ * the face, every target is at least `MIN_CONNECTOR_SEGMENT_PX` forward, and the
+ * trunk/crossbar/drops clear every member's obstacle set; otherwise the group
+ * re-enters the existing `[0.2, 0.8]` face-slot spreading (per-edge stems).
+ *
+ * The crossbar is placed by bisecting the widest divider-free sub-corridor
+ * (ties toward the child side), which generalizes the 0/1-divider rule and never
+ * lands on a `zone.lane` hairline even when the corridor contains two dividers.
+ */
+function computeSharedTrunkGroups(
+  orderedPaths: readonly Path[],
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  pass2: Pass2State,
+  pass3: Pass3State,
+  resolver: DesignTokenResolver,
+  freeWrapperIds: ReadonlySet<EntityID>,
+  stretchRegionIds: ReadonlySet<EntityID>,
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>
+): SharedTrunkResult {
+  const groupByPath = new Map<EntityID, string>();
+  const routes = new Map<EntityID, SharedTrunkRoute>();
+  const emptyPaths = new Map<EntityID, RoutedPathResult>();
+  const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+
+  interface BusCandidate {
+    path: Path;
+    startTargetId: EntityID;
+    endTargetId: EntityID;
+    startPort: "top" | "bottom" | "left" | "right";
+    endPort: "top" | "bottom" | "left" | "right";
+    startPoint: Point2D;
+    endPoint: Point2D;
+  }
+
+  const faceAttachmentPaths = new Map<string, Set<EntityID>>();
+  const addFaceAttachment = (
+    regionId: EntityID,
+    port: CardinalPort,
+    pathId: EntityID
+  ): void => {
+    const key = `${regionId}::${port}`;
+    const set = faceAttachmentPaths.get(key) ?? new Set<EntityID>();
+    set.add(pathId);
+    faceAttachmentPaths.set(key, set);
+  };
+
+  const candidatesByFace = new Map<string, BusCandidate[]>();
+
+  for (const path of orderedPaths) {
+    if (path.curveType !== "orthogonal") continue;
+
+    const startTargetId = resolveEndpointTargetId(
+      path.start,
+      sceneGraph,
+      pass3.regions,
+      emptyPaths
+    );
+    const endTargetId = resolveEndpointTargetId(
+      path.end,
+      sceneGraph,
+      pass3.regions,
+      emptyPaths
+    );
+    const axial = pass2.pathAxialCoords.get(path.id);
+    const startHint = getPreliminaryTargetHintPoint(
+      startTargetId,
+      axial,
+      sceneGraph,
+      pass3.regions,
+      emptyPaths,
+      path.start.port === "auto" ? undefined : path.start.port
+    );
+    const endHint = getPreliminaryTargetHintPoint(
+      endTargetId,
+      axial,
+      sceneGraph,
+      pass3.regions,
+      emptyPaths,
+      path.end.port === "auto" ? undefined : path.end.port
+    );
+    const startAttach = resolveEndpointPointAndPort(
+      path.start,
+      startTargetId,
+      endHint,
+      axial,
+      pass3.regions,
+      emptyPaths
+    );
+    const endAttach = resolveEndpointPointAndPort(
+      path.end,
+      endTargetId,
+      startAttach.point,
+      axial,
+      pass3.regions,
+      emptyPaths
+    );
+
+    if (pass3.regions.has(startTargetId) && startAttach.port !== "center") {
+      addFaceAttachment(startTargetId, startAttach.port, path.id);
+    }
+    if (pass3.regions.has(endTargetId) && endAttach.port !== "center") {
+      addFaceAttachment(endTargetId, endAttach.port, path.id);
+    }
+
+    if (
+      path.semanticRole === "connector.sync" &&
+      isExplicitCardinalPort(path.start.port) &&
+      isExplicitCardinalPort(path.end.port) &&
+      oppositeCardinalPort(path.start.port) === path.end.port &&
+      pass3.regions.has(startTargetId)
+    ) {
+      const faceKey = `${path.fieldId}::${startTargetId}::${path.start.port}`;
+      const list = candidatesByFace.get(faceKey) ?? [];
+      list.push({
+        path,
+        startTargetId,
+        endTargetId,
+        startPort: path.start.port,
+        endPort: path.end.port,
+        startPoint: startAttach.point,
+        endPoint: endAttach.point,
+      });
+      candidatesByFace.set(faceKey, list);
+    }
+  }
+
+  if (candidatesByFace.size === 0) return { groupByPath, routes };
+
+  const anchoredPathIds = new Set<EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "anchor" && sceneGraph.entities.paths[cst.targetId]) {
+      anchoredPathIds.add(cst.targetId);
+    }
+  }
+
+  const laneDividers = collectLaneDividers(
+    sceneGraph,
+    pass1,
+    pass3,
+    stretchRegionIds
+  );
+
+  for (const [faceKey, group] of [...candidatesByFace.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0])
+  )) {
+    if (group.length < 2) continue;
+
+    const [, startRegionId, startPortRaw] = faceKey.split("::");
+    if (!startRegionId) continue;
+    const startPort = startPortRaw as "top" | "bottom" | "left" | "right";
+    const startRegion = sceneGraph.entities.regions[startRegionId];
+    if (!startRegion) continue;
+
+    // Bus owns the face: no orthogonal path outside the group attaches here.
+    const groupIds = new Set(group.map((c) => c.path.id));
+    const attached = faceAttachmentPaths.get(`${startRegionId}::${startPort}`) ?? new Set();
+    let ownsFace = true;
+    for (const pid of attached) {
+      if (!groupIds.has(pid)) {
+        ownsFace = false;
+        break;
+      }
+    }
+    if (!ownsFace) continue;
+
+    // No sibling has authored waypoints, an explicit start.t, a path-anchored
+    // AnchorConstraint, or a Pass-2 axial lock.
+    let eligible = true;
+    for (const c of group) {
+      if (
+        (c.path.waypoints && c.path.waypoints.length > 0) ||
+        c.path.start.t !== undefined ||
+        anchoredPathIds.has(c.path.id) ||
+        pass2.pathAxialCoords.has(c.path.id)
+      ) {
+        eligible = false;
+        break;
+      }
+    }
+    if (!eligible) continue;
+
+    // Every target region lies >= 48px strictly forward of the start face.
+    const startBounds = pass3.regions.get(startRegionId)!.bounds;
+    for (const c of group) {
+      const endReg = pass3.regions.get(c.endTargetId);
+      if (!endReg) {
+        eligible = false;
+        break;
+      }
+      if (
+        forwardClearanceFromFace(startPort, startBounds, endReg.bounds) <
+        MIN_CONNECTOR_SEGMENT_PX
+      ) {
+        eligible = false;
+        break;
+      }
+    }
+    if (!eligible) continue;
+
+    const isVertical = startPort === "bottom" || startPort === "top";
+    const crossOf = (p: Point2D): number => (isVertical ? p.x : p.y);
+    const normalOf = (p: Point2D): number => (isVertical ? p.y : p.x);
+
+    // Sort members deterministically by opposite cross-axis coordinate then path id.
+    group.sort((a, b) => {
+      const diff = crossOf(a.endPoint) - crossOf(b.endPoint);
+      if (Math.abs(diff) > 1e-6) return diff;
+      return a.path.id.localeCompare(b.path.id);
+    });
+
+    const trunkStart = group[0]!.startPoint;
+    const childEnds = group.map((c) => c.endPoint);
+    const parentEdge = normalOf(trunkStart);
+    const childIsHigh = startPort === "bottom" || startPort === "right";
+    const childEdge = childIsHigh
+      ? Math.min(...childEnds.map(normalOf))
+      : Math.max(...childEnds.map(normalOf));
+    const corridorLo = Math.min(parentEdge, childEdge);
+    const corridorHi = Math.max(parentEdge, childEdge);
+
+    const crossVals = [crossOf(trunkStart), ...childEnds.map(crossOf)];
+    const crossMin = Math.min(...crossVals);
+    const crossMax = Math.max(...crossVals);
+
+    // Perpendicular dividers inside the corridor whose span covers the cross range.
+    const dividerCoords: number[] = [];
+    for (const d of laneDividers) {
+      const isHorizontalDivider = Math.abs(d.y0 - d.y1) <= 1e-4;
+      if (isVertical !== isHorizontalDivider) continue;
+      if (!d.regionIds.every((rid) => sceneGraph.entities.regions[rid]?.fieldId === group[0]!.path.fieldId)) {
+        continue;
+      }
+      const c = isVertical ? d.y0 : d.x0;
+      if (!(c > corridorLo + 1e-6 && c < corridorHi - 1e-6)) continue;
+      const dLo = isVertical ? Math.min(d.x0, d.x1) : Math.min(d.y0, d.y1);
+      const dHi = isVertical ? Math.max(d.x0, d.x1) : Math.max(d.y0, d.y1);
+      if (!(dLo <= crossMin + 1e-6 && dHi >= crossMax - 1e-6)) continue;
+      dividerCoords.push(c);
+    }
+
+    // Bisect the widest divider-free sub-corridor (ties toward the child side).
+    const cuts = [corridorLo, ...uniqueSortedNumbers(dividerCoords), corridorHi];
+    let bestLo = corridorLo;
+    let bestHi = corridorHi;
+    let bestWidth = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i]!;
+      const b = cuts[i + 1]!;
+      const w = b - a;
+      if (w > bestWidth + 1e-9) {
+        bestWidth = w;
+        bestLo = a;
+        bestHi = b;
+      } else if (Math.abs(w - bestWidth) <= 1e-9) {
+        const subChildDist = childIsHigh ? corridorHi - b : a - corridorLo;
+        const bestChildDist = childIsHigh ? corridorHi - bestHi : bestLo - corridorLo;
+        if (subChildDist < bestChildDist - 1e-9) {
+          bestWidth = w;
+          bestLo = a;
+          bestHi = b;
+        }
+      }
+    }
+    const busCoord = (bestLo + bestHi) / 2;
+    const trunkSplit: Point2D = isVertical
+      ? { x: trunkStart.x, y: busCoord }
+      : { x: busCoord, y: trunkStart.y };
+
+    // Build candidate routes.
+    const candidateRoutes = new Map<EntityID, SharedTrunkRoute>();
+    for (const c of group) {
+      const childTurn: Point2D = isVertical
+        ? { x: c.endPoint.x, y: busCoord }
+        : { x: busCoord, y: c.endPoint.y };
+      const aligned =
+        Math.abs(crossOf(c.endPoint) - crossOf(trunkStart)) <= 0.5;
+      const points = aligned
+        ? [{ ...trunkStart }, { ...c.endPoint }]
+        : [
+            { ...trunkStart },
+            { ...trunkSplit },
+            { ...childTurn },
+            { ...c.endPoint },
+          ];
+      candidateRoutes.set(c.path.id, {
+        pathId: c.path.id,
+        startTargetId: c.startTargetId,
+        endTargetId: c.endTargetId,
+        startPort: c.startPort,
+        endPort: c.endPort,
+        points,
+      });
+    }
+
+    // Obstacle validation: shared stem + each member's crossbar/drop must clear
+    // every member's inflated obstacle set (space.xs).
+    let valid = true;
+    for (const c of group) {
+      const obstacles = collectObstaclesForPath(
+        c.startTargetId,
+        c.endTargetId,
+        trunkStart,
+        c.endPoint,
+        sceneGraph,
+        pass3.regions,
+        freeWrapperIds,
+        stretchRegionIds,
+        childFieldsByRegion
+      );
+      const inflated = obstacles.map((o) => ({
+        x: o.x - spaceXs,
+        y: o.y - spaceXs,
+        width: o.width + 2 * spaceXs,
+        height: o.height + 2 * spaceXs,
+      }));
+      const pts = candidateRoutes.get(c.path.id)!.points;
+      for (let i = 0; i + 1 < pts.length && valid; i++) {
+        for (const obs of inflated) {
+          if (segmentIntersectsBoxInterior(pts[i]!, pts[i + 1]!, obs, 0.05)) {
+            valid = false;
+            break;
+          }
+        }
+      }
+      if (!valid) break;
+    }
+    if (!valid) continue;
+
+    for (const [pid, route] of candidateRoutes) {
+      groupByPath.set(pid, faceKey);
+      routes.set(pid, route);
+    }
+  }
+
+  return { groupByPath, routes };
+}
+
+// ============================================================================
 // PASS 4 ENTRY POINT
 // ============================================================================
 
@@ -2994,11 +3404,27 @@ export function runPass4Routing(
     ...topoPaths.filter((p) => p.semanticRole !== "connector.async"),
     ...topoPaths.filter((p) => p.semanticRole === "connector.async"),
   ];
+
+  // Milestone-15 §3: detect eligible multi-child fan-outs and unify their stems
+  // into a shared orthogonal trunk (validated groups bypass per-edge routing).
+  const sharedTrunk = computeSharedTrunkGroups(
+    orderedPaths,
+    sceneGraph,
+    pass1,
+    pass2,
+    pass3,
+    resolver,
+    freeWrapperIds,
+    stretchRegionIds,
+    childFieldsByRegion
+  );
+
   const faceSlotAssignments = computeMultiPortFaceSlots(
     orderedPaths,
     sceneGraph,
     pass2,
-    pass3.regions
+    pass3.regions,
+    new Set(sharedTrunk.routes.keys())
   );
 
   // 1. Route Paths in topological wave order
@@ -3015,6 +3441,27 @@ export function runPass4Routing(
       pass3.regions,
       routedPaths
     );
+
+    // Milestone-15 §3: emit the precomputed shared-trunk bus route verbatim.
+    const busRoute = sharedTrunk.routes.get(path.id);
+    if (busRoute) {
+      const points = removeReversalSpikes(
+        dedupeConsecutivePoints(busRoute.points)
+      );
+      routedPaths.set(path.id, {
+        id: path.id,
+        resolvedStartTargetId: busRoute.startTargetId,
+        resolvedEndTargetId: busRoute.endTargetId,
+        startPort: busRoute.startPort,
+        endPort: busRoute.endPort,
+        points,
+        curveGeometry: { kind: "polyline" },
+        svgPathData: formatCurveSvgPath(points, { kind: "polyline" }),
+        totalLength: computePolylineLength(points),
+        bounds: computePointsBounds(points),
+      });
+      continue;
+    }
 
     const axial = pass2.pathAxialCoords.get(path.id);
     const startHint = getTargetHintPoint(
@@ -3303,5 +3750,6 @@ export function runPass4Routing(
     paths: routedPaths,
     glyphBounds,
     warnings,
+    sharedTrunkGroups: sharedTrunk.groupByPath,
   };
 }

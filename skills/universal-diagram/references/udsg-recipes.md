@@ -1,4 +1,4 @@
-# UDSG Atomic Layout Recipes (`v1.2.4` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.2.5` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
@@ -530,3 +530,49 @@ Align stacked cards of different widths on a shared vertical axis with zero coor
 ```
 
 > **Notes:** `entityIds[0]` (`reg_card_wide`) is the reference anchor and keeps its solved position; every other member snaps its `mode` edge to the anchor's (`"start"` leading, `"center"` midpoint, `"end"` trailing). Alignment runs *after* `track` / `distribute` / `offset` / `interval` placement, so it composes cleanly with ordering constraints, and axes locked by an `IntervalConstraint` are preserved (never overwritten). `AlignConstraint` targets `Region`s only, and its `id` is optional.
+
+---
+
+## 6. Hierarchical Org Charts & Decision Trees (`tree` macro)
+
+The `tree` macro composes a **balanced hierarchy** in one call: each parent is centered over its children by a bottom-up `HierarchyConstraint` while sibling subtrees pack with `gapToken` spacing, optional `tiers[]` become `zone.lane` depth bands with margin badges, and every multi-child fan-out automatically routes as a **unified shared trunk** (one stem + one crossbar) instead of split per-edge stems. Per-branch styling (`branchSemanticRole` / `branchTokenOverrides`) is inherited by every descendant, and `orientation: "LR"` flips the whole layout left-to-right.
+
+```json
+{
+  "macro": "tree",
+  "themeId": "blueprint-light",
+  "orientation": "TB",
+  "tiers": [
+    { "id": "lead", "label": "Leadership", "size": "auto" },
+    { "id": "managers", "label": "Managers" },
+    { "id": "ic", "label": "Individual Contributors" }
+  ],
+  "root": {
+    "id": "cto",
+    "label": "CTO",
+    "semanticRole": "entity.accent",
+    "branchSemanticRole": "entity.primary",
+    "branchTokenOverrides": { "stroke": "{primitives.color.blue.500}" },
+    "children": [
+      {
+        "id": "eng_mgr",
+        "label": "Engineering Manager",
+        "children": [
+          { "id": "be_dev", "label": "Backend Engineer" },
+          { "id": "fe_dev", "label": "Frontend Engineer" }
+        ]
+      },
+      {
+        "id": "ops_mgr",
+        "label": "Operations Manager",
+        "children": [
+          { "id": "sre", "label": "Site Reliability Engineer" },
+          { "id": "sec", "label": "Security Engineer" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+> **Notes:** Omit `tiers` to place depths by the per-edge depth `DistributeConstraint` alone (no lane bands/badges). `branchTokenOverrides` on a node restyle that node's **outgoing connectors and all descendant regions** (own `tokenOverrides` apply to the node's own region only). See `references/macros-catalog.md` for the full `tree` schema and generated IDs.

@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
+import {
+  compileMacro,
+  isMacroInput,
+  type TreeMacroInput,
+  type TreeNode,
+} from "@udsg/compiler";
+import { solveSceneGraph, type SolvedSceneGraph } from "@udsg/solver";
+
+function createResolver(): DesignTokenResolver {
+  return new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+}
+
+const orgChart: TreeMacroInput = {
+  macro: "tree",
+  themeId: "blueprint-light",
+  orientation: "TB",
+  tiers: [
+    { id: "exec", label: "Executive", size: "auto" },
+    { id: "directors", label: "Directors" },
+    { id: "leads", label: "Squad Leads" },
+  ],
+  root: {
+    id: "ceo",
+    label: "CEO",
+    subtitle: "Chief Executive Officer",
+    semanticRole: "entity.accent",
+    branchSemanticRole: "entity.primary",
+    branchTokenOverrides: { stroke: "{primitives.color.blue.500}" },
+    children: [
+      {
+        id: "vp_eng",
+        label: "VP Engineering",
+        branchTokenOverrides: { stroke: "{primitives.color.blue.500}" },
+        children: [
+          { id: "core_lead", label: "Core Engine Lead" },
+          { id: "ds_lead", label: "Design Systems Lead" },
+        ],
+      },
+      {
+        id: "vp_prod",
+        label: "VP Product",
+        branchTokenOverrides: { stroke: "{primitives.color.violet.500}" },
+        children: [
+          { id: "growth_pm", label: "Growth PM" },
+          { id: "ent_pm", label: "Enterprise PM" },
+        ],
+      },
+    ],
+  },
+};
+
+function collectNodes(node: TreeNode): TreeNode[] {
+  return [node, ...(node.children ?? []).flatMap(collectNodes)];
+}
+
+function descendantIds(node: TreeNode): string[] {
+  return (node.children ?? []).flatMap((c) => [c.id, ...descendantIds(c)]);
+}
+
+function axisCenter(
+  solved: SolvedSceneGraph,
+  id: string,
+  axis: "x" | "y"
+): number {
+  const b = solved.regions[`reg_node_${id}`]!.bounds;
+  return axis === "x" ? b.x + b.width / 2 : b.y + b.height / 2;
+}
+
+describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 §4)", () => {
+  it("is recognized as a macro input", () => {
+    expect(isMacroInput({ macro: "tree", root: { id: "a", label: "A" } })).toBe(true);
+  });
+
+  it("compiles a 3-tier org chart with centered parents, unified trunks and clean layout", () => {
+    const graph = compileMacro(orgChart);
+
+    // Deterministic IDs & wiring.
+    expect(graph.rootFieldId).toBe("field_tree");
+    expect(graph.entities.fields.field_tree!.mode).toBe("track");
+    expect(graph.entities.fields.field_tree!.direction).toBe("TB");
+    expect(graph.entities.fields.field_tree!.tracks?.map((t) => t.id)).toEqual([
+      "track_tier_exec",
+      "track_tier_directors",
+      "track_tier_leads",
+    ]);
+
+    const solved = solveSceneGraph(graph, createResolver());
+
+    // Parent centers align with their children subtree-span midpoint.
+    const allNodes = collectNodes(orgChart.root);
+    for (const node of allNodes) {
+      const desc = descendantIds(node);
+      if (desc.length === 0) continue;
+      const lo = Math.min(...desc.map((d) => solved.regions[`reg_node_${d}`]!.bounds.x));
+      const hi = Math.max(
+        ...desc.map(
+          (d) =>
+            solved.regions[`reg_node_${d}`]!.bounds.x +
+            solved.regions[`reg_node_${d}`]!.bounds.width
+        )
+      );
+      expect(axisCenter(solved, node.id, "x")).toBeCloseTo((lo + hi) / 2, 2);
+    }
+
+    // Same-tier nodes share a row; inter-tier corridors are >= 48px.
+    const directors = ["vp_eng", "vp_prod"].map(
+      (id) => solved.regions[`reg_node_${id}`]!.bounds
+    );
+    expect(directors[0]!.y).toBeCloseTo(directors[1]!.y, 6);
+    for (const [parentId, childId] of [
+      ["ceo", "vp_eng"],
+      ["ceo", "vp_prod"],
+      ["vp_eng", "core_lead"],
+      ["vp_prod", "ent_pm"],
+    ] as const) {
+      const p = solved.regions[`reg_node_${parentId}`]!.bounds;
+      const c = solved.regions[`reg_node_${childId}`]!.bounds;
+      expect(c.y - (p.y + p.height)).toBeGreaterThanOrEqual(48 - 1e-6);
+    }
+
+    // Multi-child fan-outs unify their trunks (identical [p0, p1] stem).
+    for (const node of allNodes) {
+      const children = node.children ?? [];
+      if (children.length < 2) continue;
+      const stems = children.map((c) => {
+        const p = solved.paths[`path_${node.id}_to_${c.id}`]!;
+        return `${p.points[0]!.x.toFixed(4)},${p.points[0]!.y.toFixed(4)}->${p.points[1]!.x.toFixed(4)},${p.points[1]!.y.toFixed(4)}`;
+      });
+      expect(new Set(stems).size).toBe(1);
+    }
+
+    // Tier badges sit in the left margin, clear of the node columns.
+    const nodeMinX = Math.min(
+      ...allNodes.map((n) => solved.regions[`reg_node_${n.id}`]!.bounds.x)
+    );
+    for (const tierId of ["exec", "directors", "leads"]) {
+      const badge = solved.glyphs[`glyph_tier_${tierId}`]!.bounds;
+      expect(badge.x + badge.width).toBeLessThanOrEqual(nodeMinX + 1e-6);
+    }
+
+    expect(solved.warnings).toEqual([]);
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
+
+  it("compiles an LR variant with vertical trunks unified", () => {
+    const graph = compileMacro({ ...orgChart, orientation: "LR" });
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+
+    const paths = Object.values(solved.paths);
+    for (const p of paths) {
+      expect(p.startPort).toBe("right");
+      expect(p.endPort).toBe("left");
+    }
+    // Unified trunk stems for each multi-child parent.
+    const ceoStems = ["vp_eng", "vp_prod"].map((id) => {
+      const p = solved.paths[`path_ceo_to_${id}`]!;
+      return `${p.points[0]!.x.toFixed(4)},${p.points[0]!.y.toFixed(4)}->${p.points[1]!.x.toFixed(4)},${p.points[1]!.y.toFixed(4)}`;
+    });
+    expect(new Set(ceoStems).size).toBe(1);
+
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
+
+  it("keeps a single-child chain warning-free without a bus", () => {
+    const chain: TreeMacroInput = {
+      macro: "tree",
+      orientation: "TB",
+      tiers: [{ id: "t0" }, { id: "t1" }, { id: "t2" }],
+      root: {
+        id: "a",
+        label: "Alpha",
+        children: [
+          { id: "b", label: "Beta", children: [{ id: "c", label: "Gamma" }] },
+        ],
+      },
+    };
+    const solved = solveSceneGraph(compileMacro(chain), createResolver());
+    expect(solved.warnings).toEqual([]);
+    // Single-child parents are not bus-eligible: each connector routes independently.
+    expect(solved.paths.path_a_to_b).toBeDefined();
+    expect(solved.paths.path_b_to_c).toBeDefined();
+  });
+
+  it("rejects duplicate ids and a tier depth mismatch", () => {
+    expect(() =>
+      compileMacro({
+        macro: "tree",
+        root: {
+          id: "a",
+          label: "A",
+          children: [
+            { id: "a", label: "Dup" },
+          ],
+        },
+      })
+    ).toThrow(/Duplicate node id/);
+
+    expect(() =>
+      compileMacro({
+        ...orgChart,
+        tiers: [{ id: "only", label: "Only" }],
+      })
+    ).toThrow(/exactly one entry per depth level/);
+
+    expect(() =>
+      compileMacro({ ...orgChart, orientation: "diagonal" as "TB" })
+    ).toThrow(/Invalid orientation/);
+  });
+});

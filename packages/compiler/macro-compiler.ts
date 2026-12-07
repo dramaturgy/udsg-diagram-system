@@ -14,9 +14,17 @@ import {
   compileRingMacro,
   type RingMacroInput,
 } from "./macros/ring.macro.js";
+import {
+  compileTreeMacro,
+  type TreeMacroInput,
+} from "./macros/tree.macro.js";
 import { assertReferentialIntegrity } from "./patch-engine.js";
 
-export type MacroInput = FlowchartMacroInput | SequenceMacroInput | RingMacroInput;
+export type MacroInput =
+  | FlowchartMacroInput
+  | SequenceMacroInput
+  | RingMacroInput
+  | TreeMacroInput;
 
 /**
  * Type guard checking whether an input payload is a high-level UDSG Macro.
@@ -24,7 +32,12 @@ export type MacroInput = FlowchartMacroInput | SequenceMacroInput | RingMacroInp
 export function isMacroInput(value: unknown): value is MacroInput {
   if (typeof value !== "object" || value === null) return false;
   const macro = (value as { macro?: unknown }).macro;
-  return macro === "flowchart" || macro === "sequence" || macro === "ring";
+  return (
+    macro === "flowchart" ||
+    macro === "sequence" ||
+    macro === "ring" ||
+    macro === "tree"
+  );
 }
 
 /**
@@ -46,6 +59,10 @@ export function compileMacro(input: MacroInput): UniversalDiagramSceneGraph {
     }
     case "ring": {
       graph = compileRingMacro(input);
+      break;
+    }
+    case "tree": {
+      graph = compileTreeMacro(input);
       break;
     }
     default: {

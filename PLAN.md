@@ -708,7 +708,17 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ---
 
-## Milestone-15 — `v1.2.5` Shared-Trunk Orthogonal Bus Routing, `HierarchyConstraint` & Universal `tree` Macro | status: PLANNED
+## Milestone-15 — `v1.2.5` Shared-Trunk Orthogonal Bus Routing, `HierarchyConstraint` & Universal `tree` Macro | status: DONE
+
+**Commit:** `TBD`
+
+### Verification (executor)
+
+- **Pre-verified findings re-confirmed** against the built `v1.2.4` packages (read-only probes): (1) `AlignConstraint` collapses every member to `entityIds[0]` (all three centers solved to the same `x`); (2) a 3-child explicit-port `bottom → top` fan-out routes with split per-path stems (`x = 178.6 / 203.5 / 228.5`) and per-path Z-jogs; (3) no committed golden contains a `connector.sync` multi-path **opposite-explicit-port** face (auth `path_msg_m2_self_validate` is `right → right`, `path_msg_m3_self_done` and the MLOps callouts are `connector.async`), so bus grouping cannot alter them; (4) same-group bus collinear overlaps are exactly `(0,0)` shared stems and `(1,1)` crossbars; (5) flush `zone.lane` bands sized to `maxMember + 2 × space.md` give `32px` clearance, while a per-edge depth `DistributeConstraint(gapToken: "space.xxl")` forces `≥48px` between tier bands — the tiered corridor contains the `48px` band gap between two lane dividers, and the widest-sub-corridor bisection lands `busCoord` in it.
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **22 files / 180 tests** (baseline 19/160), `npm run test:schema` **15 tests** (baseline 14), `npm run test:golden` **5 fixtures** (baseline 4).
+- **Golden byte-parity:** `examples/auth-sequence.*`, `examples/live-test.*`, `examples/self-improving-loop.*`, and `examples/mlops-delivery-loop.*` remain **byte-identical** — never regenerated. `examples/org-chart.{macro.json,udsg.json,svg,png}` is the **newly committed** 5th golden, rendered from the `tree` macro with `warnings: []` and visually verified (three `zone.lane` tier bands with margin badges, unified fan-out trunks with a single stem + crossbar per parent, branch-colored connectors, no overlaps/clipping, no title/footer chrome).
+- **Determinism:** hierarchy solves, bus routes, the `tree` macro, and the golden render re-run byte-identically (`JSON.stringify` / `Buffer.compare`).
+- **Note (test triage):** the pre-existing `geometry-routing-determinism` "multi-port face slots" fixture was made bus-ineligible (auto start ports) so it keeps exercising the legacy `[0.2, 0.8]` spreading; its explicit-port sibling test (auto end ports) is unchanged and still covers explicit face locking. No golden or detector was weakened.
 
 ### Scope (`packages/schema/`, `packages/compiler/`, `packages/solver/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`)
 
@@ -725,14 +735,14 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ### Implementation Plan
 
-#### 1. `HierarchyConstraint` — Schema & Referential Integrity (`packages/schema/udsg.types.ts`, `packages/schema/udsg.schema.json`, `packages/compiler/patch-engine.ts`) | status: TODO
+#### 1. `HierarchyConstraint` — Schema & Referential Integrity (`packages/schema/udsg.types.ts`, `packages/schema/udsg.schema.json`, `packages/compiler/patch-engine.ts`) | status: DONE
 
 - **Types (`udsg.types.ts`):** add `HierarchyConstraint` (`id?: ConstraintID` — optional, does not participate in `derived` Region source references; `type: "hierarchy"`; `parentId: EntityID`; `childIds: EntityID[]`; `axis: "x" | "y"`; `gapToken: string`) and add it to the `SpatialConstraint` union.
 - **Schema (`udsg.schema.json`):** mirror 1:1 as a new `SpatialConstraint.oneOf` branch — `required: ["type", "parentId", "childIds", "axis", "gapToken"]`, `additionalProperties: false`, optional `id` (`#/$defs/EntityID`), `childIds` `minItems: 1`, `axis` enum, `gapToken` `minLength: 1`.
 - **Referential integrity (`patch-engine.ts`, constraint switch ~line 335):** new `case "hierarchy"` — `parentId` must exist in `entities.regions`; every `childIds[i]` must exist in `entities.regions`; reject `parentId ∈ childIds` and duplicate `childIds` entries with actionable `location`/`reason` diagnostics (mirror the `align`/`offset` style).
 - Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"` (purely additive).
 
-#### 2. Bottom-Up Hierarchy Layout (`packages/solver/pass2-fields.ts`) | status: TODO
+#### 2. Bottom-Up Hierarchy Layout (`packages/solver/pass2-fields.ts`) | status: DONE
 
 - **New private evaluator `evaluateFieldHierarchies(hierarchies, regionBounds, intervalLockedAxes, skipRegionIds, startOrigin)`** called in `solveTrackField` immediately before `evaluateFieldAlignments` (~line 1400, before `wrapFreeGroupContainers`) and in `solveCartesianField` immediately before its `evaluateFieldAlignments` call (~line 1619); in the cartesian solver also add every hierarchy member region to `constrainedIds` so the free grid-pack never repositions them. `startOrigin = fieldPad + (axis === "x" ? xStartGutter : yStartGutter)` in `solveTrackField` (the cartesian solver has no gutter machinery — pass `fieldPad` there).
 - **Graph build (per field):** collect constraints whose `parentId` resolves to a region of this field, in array order; build `childrenOf` (first parent wins on duplicate child claims); roots = parents never appearing as a child, sorted by `parentId` ASC; guard cycles with a visited set (back edges ignored deterministically; cyclic nodes keep their track/distribute position).
@@ -754,7 +764,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
   `span(n)` = box width (`axis: "x"`) / height (`axis: "y"`); `center()` moves only the `axis` coordinate (the cross-axis stays owned by tier tracks). Post-order guarantees children are final before the parent moves; the parent and children block always share one center, and `extent = max(span, childrenTotal)` guarantees sibling subtrees cannot overlap.
 - **Determinism:** pure arithmetic over solved boxes + resolved tokens; fixed iteration orders (constraint array order, roots id-sorted, `childIds` order preserved); no randomness; no mutation of `pathAxialCoords`/glyph bounds; byte-identical repeated solves. Fields without hierarchy constraints are unchanged.
 
-#### 3. Shared-Trunk Orthogonal Bus Routing (`packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`) | status: TODO
+#### 3. Shared-Trunk Orthogonal Bus Routing (`packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`) | status: DONE
 
 - **Fan-out group detection (pre-routing, per `fieldId`; new `computeSharedTrunkGroups` helper called from `runPass4Routing` before `computeMultiPortFaceSlots`):** group `orthogonal` `connector.sync` paths sharing the exact same `(resolvedStartRegionId, explicit startPort)` where **all** of:
   - `path.start.port` is an explicit cardinal face (`top|bottom|left|right`) and every sibling's `path.end.port` is the explicit opposite face;
@@ -769,7 +779,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 - **`Pass4State.sharedTrunkGroups: Map<EntityID, string>`** (pathId → group key) recording only **emitted** bus paths; returned from `runPass4Routing`.
 - **`PATH_COLLINEAR_OVERLAP` exemption (`diagnostics.ts`):** in `detectPathCollinearOverlap`, skip a segment pair when both paths share the same `sharedTrunkGroups` group and `(a.index === 0 && b.index === 0) || (a.index === 1 && b.index === 1)`. `PATH_CROSSING`, `SEGMENT_ON_BORDER`, `SHORT_SEGMENT`, and cross-group collinear overlaps stay strict.
 
-#### 4. `tree` Macro — Universal Hierarchy & Org-Chart Composer (`packages/compiler/macros/tree.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`) | status: TODO
+#### 4. `tree` Macro — Universal Hierarchy & Org-Chart Composer (`packages/compiler/macros/tree.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`) | status: DONE
 
 - **Input (`TreeMacroInput`):**
 
@@ -825,7 +835,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 - **Node content:** `glyph_node_<id>` (`glyph.label.node`, center) plus optional `subtitle` → `glyph_sub_<id>`, wrapped in `cst_contain_node_<id>` (`stack_v`, `align: "center"`, `paddingToken: "space.md"`, `gapToken: "space.xs"`).
 - **Validation & deterministic IDs:** root required; duplicate node ids throw; `orientation ∈ {TB, LR}`; `tiers` (when present) must provide exactly one entry per depth level (`maxDepth + 1`) with unique ids and `size` number|`"auto"`; errors prefixed `[UDSG TreeMacro]`. IDs: `field_tree`, `track_tier_<tierId>`, `reg_tier_<tierId>`, `glyph_tier_<tierId>`, `reg_node_<id>`, `glyph_node_<id>`, `glyph_sub_<id>`, `path_<parent>_to_<child>`, `cst_*` as above; `meta: { sourceMacro: "tree", … }` throughout. Wire `"tree"` into `MacroInput`, `isMacroInput`, `compileMacro`, and `packages/compiler/index.ts`.
 
-#### 5. Skill Docs & Recipes (`skills/universal-diagram/`) | status: TODO
+#### 5. Skill Docs & Recipes (`skills/universal-diagram/`) | status: DONE
 
 - `references/macros-catalog.md` (`v1.2.5`): document the `tree` macro schema (`orientation`, `gapToken`, `tiers[].size`, `branchSemanticRole`/`branchTokenOverrides`, `subtitle`), generated IDs, and the shared-trunk bus behavior.
 - `references/udsg-spec.md` (`v1.2.5`): document `HierarchyConstraint` (bottom-up subtree spans, centering + packing, guardrails) and shared-trunk bus routing (face ownership, `busCoord` sub-corridor bisection, 48px threshold, fallback re-spread, the `(0,0)/(1,1)` `PATH_COLLINEAR_OVERLAP` exemption, and the explicit note that plain auto-port flowcharts are unaffected).
@@ -833,7 +843,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 - `SKILL.md` (`v1.2.5`): add `"tree"` to `### Stage 1` (structured hierarchies) and `### Stage 2` Step 1; short note on unified fan-out trunks.
 - `references/semantic-roles.md`: version header bump `v1.2.4` → `v1.2.5`.
 
-#### 6. Tests & `org-chart` Demo (`packages/schema/__tests__/`, `packages/solver/__tests__/`, `packages/compiler/__tests__/`, `packages/renderer/__tests__/`, `examples/`) | status: TODO
+#### 6. Tests & `org-chart` Demo (`packages/schema/__tests__/`, `packages/solver/__tests__/`, `packages/compiler/__tests__/`, `packages/renderer/__tests__/`, `examples/`) | status: DONE
 
 - **Schema tests (`packages/schema/__tests__/udsg.schema.test.ts`):** valid `hierarchy` constraint accepted; rejected: missing `gapToken`, empty `childIds`, unknown `type`, `additionalProperties` violation.
 - **Hierarchy solver tests (`packages/solver/__tests__/hierarchy-layout.test.ts`):** bottom-up centering (parent center == children subtree-span midpoint); wide-parent packing (a parent wider than its children span never overlaps the adjacent sibling subtree); single-child chains; LR (`axis: "y"`); cycle guard; interval-locked/skip no-op; byte-identical repeated solves.
@@ -850,7 +860,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 - **`packages/renderer/__tests__/skill-recipes.test.ts`:** add the `expect(recipesMd).toContain('"macro": "tree"')` assertion; the new recipe block is automatically validated warning-free by the existing loop.
 - **New `examples/org-chart.{macro.json,udsg.json,svg,png}` & 5th golden block (`examples/__tests__/golden.test.ts`):** generate from the `tree` macro, verify `warnings: []`, visually inspect the PNG for continuous T-junctions and clean lane clearance, and keep the existing 4 goldens (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`) strictly byte-identical.
 
-#### 7. Release Version Bump (`1.2.4` → `1.2.5`) & Standalone Plugin Re-bundle | status: TODO
+#### 7. Release Version Bump (`1.2.4` → `1.2.5`) & Standalone Plugin Re-bundle | status: DONE
 
 - Bump `1.2.4` → `1.2.5` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`. Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Rebuild `packages/opencode-plugin/` (`npm run build` re-bundles `dist/mcp-server.js` / `dist/cli.js` and re-copies `fonts/` + `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (`npm run test:golden` now covers **five** fixtures), then mark Milestone-15 and all status markers `DONE` in `PLAN.md` with the commit hash and record the verification results. Never weaken goldens to pass.

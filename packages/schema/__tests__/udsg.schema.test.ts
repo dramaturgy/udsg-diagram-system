@@ -429,7 +429,7 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       Array.isArray(udsgSchema.$defs.Glyph.allOf[1]?.properties?.content.oneOf)
     ).toBe(true);
     expect(Array.isArray(udsgSchema.$defs.SpatialConstraint.oneOf)).toBe(true);
-    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(7);
+    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(8);
 
     const validator = createSceneGraphValidator();
     expect(typeof validator).toBe("function");
@@ -652,6 +652,65 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       operators: { constraints: Array<Record<string, unknown>> };
     };
     unknownProp.operators.constraints[0]!.gapToken = "space.md";
+    expect(isValidSceneGraph(unknownProp)).toBe(false);
+  });
+
+  it("validates HierarchyConstraint with optional id while enforcing parentId/childIds/axis/gapToken", () => {
+    const graph = createMinimalSceneGraph();
+    for (const id of ["reg_parent", "reg_c1", "reg_c2"]) {
+      graph.entities.regions[id] = {
+        id,
+        kind: "region",
+        zIndex: 1,
+        semanticRole: "entity.primary",
+        fieldId: "field_root",
+        clipChildren: false,
+        definition: { mode: "parametric", shape: "rectangle" },
+      };
+    }
+    graph.operators.constraints.push({
+      id: "cst_hierarchy",
+      type: "hierarchy",
+      parentId: "reg_parent",
+      childIds: ["reg_c1", "reg_c2"],
+      axis: "x",
+      gapToken: "space.xxl",
+    });
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // `id` is optional on HierarchyConstraint
+    const withoutId = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    delete withoutId.operators.constraints[0]!.id;
+    expect(isValidSceneGraph(withoutId)).toBe(true);
+
+    // `childIds` requires at least 1 entry
+    const emptyChildren = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    emptyChildren.operators.constraints[0]!.childIds = [];
+    expect(isValidSceneGraph(emptyChildren)).toBe(false);
+
+    // Missing required `gapToken`
+    const missingGap = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    delete missingGap.operators.constraints[0]!.gapToken;
+    expect(isValidSceneGraph(missingGap)).toBe(false);
+
+    // `axis` is limited to "x" | "y"
+    const badAxis = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badAxis.operators.constraints[0]!.axis = "angular";
+    expect(isValidSceneGraph(badAxis)).toBe(false);
+
+    // Unknown properties are rejected on the hierarchy branch
+    const unknownProp = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    unknownProp.operators.constraints[0]!.mode = "center";
     expect(isValidSceneGraph(unknownProp)).toBe(false);
   });
 

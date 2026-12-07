@@ -330,6 +330,22 @@ function detectPathCollinearOverlap(
       const b = segments[j]!;
       if (a.orientation !== b.orientation) continue;
       if (Math.abs(a.cross - b.cross) > COLLINEAR_EPS) continue;
+
+      // Milestone-15 §3: same-group shared-trunk bus pairs legitimately overlap on
+      // their shared stem (index 0) and crossbar (index 1); everything else stays strict.
+      if (a.pathId !== b.pathId) {
+        const groupA = pass4.sharedTrunkGroups.get(a.pathId);
+        const groupB = pass4.sharedTrunkGroups.get(b.pathId);
+        if (
+          groupA !== undefined &&
+          groupA === groupB &&
+          ((a.index === 0 && b.index === 0) ||
+            (a.index === 1 && b.index === 1))
+        ) {
+          continue;
+        }
+      }
+
       const overlap = Math.min(a.hi, b.hi) - Math.max(a.lo, b.lo);
       if (overlap <= minOverlap) continue;
 

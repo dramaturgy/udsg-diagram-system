@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1301.41 423.2" width="1301.41" height="423.2">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_3B82F6" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#3B82F6" stroke="none"/></marker>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_8B5CF6" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#8B5CF6" stroke="none"/></marker>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_F43F5E" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#F43F5E" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="1301.41" height="423.2" fill="#F8FAFC"/>
+  <rect id="reg_tier_directors" x="32" y="181.6" width="1237.41" height="80.8" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_tier_exec" x="32" y="32" width="1237.41" height="101.6" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_tier_leads" x="32" y="310.4" width="1237.41" height="80.8" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <text id="glyph_tier_directors" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="72.37" y="226.55">Directors</tspan></text>
+  <text id="glyph_tier_exec" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="72.37" y="87.35">Executive</tspan></text>
+  <text id="glyph_tier_leads" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="80.43" y="355.35">Squad Leads</tspan></text>
+  <path id="path_ceo_to_vp_design" d="M 691.14 117.6 L 691.14 157.6 L 1038.04 157.6 L 1038.04 197.6" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_ceo_to_vp_eng" d="M 691.14 117.6 L 691.14 157.6 L 291.69 157.6 L 291.69 197.6" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_ceo_to_vp_prod" d="M 691.14 117.6 L 691.14 157.6 L 638.6 157.6 L 638.6 197.6" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_vp_design_to_ds_lead" d="M 1038.04 246.4 L 1038.04 286.4 L 932.11 286.4 L 932.11 326.4" fill="none" stroke="#F43F5E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_F43F5E)"/>
+  <path id="path_vp_design_to_ux_lead" d="M 1038.04 246.4 L 1038.04 286.4 L 1155.48 286.4 L 1155.48 326.4" fill="none" stroke="#F43F5E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_F43F5E)"/>
+  <path id="path_vp_eng_to_data_lead" d="M 291.69 246.4 L 291.69 286.4 L 385.48 286.4 L 385.48 326.4" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_vp_eng_to_platform_lead" d="M 291.69 246.4 L 291.69 286.4 L 214.65 286.4 L 214.65 326.4" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_vp_prod_to_ent_pm" d="M 638.6 246.4 L 638.6 286.4 L 720.3 286.4 L 720.3 326.4" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_8B5CF6)"/>
+  <path id="path_vp_prod_to_growth_pm" d="M 638.6 246.4 L 638.6 286.4 L 544.23 286.4 L 544.23 326.4" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_8B5CF6)"/>
+  <rect id="reg_node_ceo" x="586.63" y="48" width="209" height="69.6" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_node_data_lead" x="332.44" y="326.4" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+  <rect id="reg_node_ds_lead" x="838.67" y="326.4" width="186.87" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#F43F5E" stroke-width="1.5"/>
+  <rect id="reg_node_ent_pm" x="649.93" y="326.4" width="140.74" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5"/>
+  <rect id="reg_node_growth_pm" x="486.52" y="326.4" width="115.41" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#8B5CF6" stroke-width="1.5"/>
+  <rect id="reg_node_platform_lead" x="144.86" y="326.4" width="139.58" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+  <rect id="reg_node_ux_lead" x="1073.54" y="326.4" width="163.87" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#F43F5E" stroke-width="1.5"/>
+  <rect id="reg_node_vp_design" x="985.44" y="197.6" width="105.21" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+  <rect id="reg_node_vp_eng" x="220.3" y="197.6" width="142.78" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+  <rect id="reg_node_vp_prod" x="580.31" y="197.6" width="116.57" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#3B82F6" stroke-width="1.5"/>
+  <text id="glyph_node_ceo" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="691.14" y="77.3">CEO</tspan></text>
+  <text id="glyph_node_data_lead" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="385.49" y="355.7">Data Lead</tspan></text>
+  <text id="glyph_node_ds_lead" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="932.11" y="355.7">Design Systems Lead</tspan></text>
+  <text id="glyph_node_ent_pm" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="720.3" y="355.7">Enterprise PM</tspan></text>
+  <text id="glyph_node_growth_pm" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="544.23" y="355.7">Growth PM</tspan></text>
+  <text id="glyph_node_platform_lead" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="214.65" y="355.7">Platform Lead</tspan></text>
+  <text id="glyph_node_ux_lead" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1155.47" y="355.7">UX Research Lead</tspan></text>
+  <text id="glyph_node_vp_design" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1038.05" y="226.9">VP Design</tspan></text>
+  <text id="glyph_node_vp_eng" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="291.69" y="226.9">VP Engineering</tspan></text>
+  <text id="glyph_node_vp_prod" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="638.59" y="226.9">VP Product</tspan></text>
+  <text id="glyph_sub_ceo" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="691.13" y="98.1">Chief Executive Officer</tspan></text>
+</svg>

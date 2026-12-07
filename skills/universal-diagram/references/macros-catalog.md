@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.2.4`)
+# UDSG Macros & Domain Composition Catalog (`v1.2.5`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -128,7 +128,57 @@ Composes a `mode: "polar"` field of stage cards whose connectors are **co-circul
 
 ---
 
-## 3. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
+## 3. Built-In Macro: `"tree"` (Hierarchies, Org Charts & Decision Trees)
+
+Composes a balanced hierarchy in a `mode: "track"` field: depth tiers become flush `zone.lane` bands, each parent is centered over its children by a generated `HierarchyConstraint`, sibling subtrees pack with `gapToken` spacing, and every multi-child fan-out routes as a **unified shared trunk** (one stem + one crossbar) via Pass 4's shared-trunk bus routing.
+
+### Schema (`TreeMacroInput`)
+
+```json
+{
+  "macro": "tree",
+  "themeId": "blueprint-light",
+  "orientation": "TB",
+  "gapToken": "space.xxl",
+  "tiers": [
+    { "id": "exec", "label": "Executive", "size": "auto" },
+    { "id": "directors", "label": "Directors" },
+    { "id": "leads", "label": "Squad Leads" }
+  ],
+  "root": {
+    "id": "ceo",
+    "label": "CEO",
+    "subtitle": "Chief Executive Officer",
+    "semanticRole": "entity.accent",
+    "branchSemanticRole": "entity.primary",
+    "branchTokenOverrides": { "stroke": "{primitives.color.blue.500}" },
+    "children": [
+      { "id": "vp_eng", "label": "VP Engineering", "children": [
+        { "id": "core_lead", "label": "Core Engine Lead" },
+        { "id": "ds_lead", "label": "Design Systems Lead" }
+      ] }
+    ]
+  }
+}
+```
+
+### Key Field Rules & Generated Entity IDs
+- **`orientation`:** `"TB"` (default, top→bottom) | `"LR"` (left→right). Sets the depth axis and connector ports (`bottom→top` for TB, `right→left` for LR).
+- **`gapToken`** *(optional)*: sibling-subtree gap token (default `space.xxl`).
+- **`tiers`** *(optional)*: exactly one entry per depth level (`maxDepth + 1`) with unique ids; each becomes a flush `zone.lane` band (`alignInTrack: "stretch"`) with an optional `label` margin badge. `tiers[].size` (`number | "auto"`, default `"auto"`) forwards onto the tier track. Omit `tiers` to place depths by the per-edge depth `DistributeConstraint` alone.
+- **`root` / `children`:** recursive node tree; duplicate ids throw. Each node renders a label `Glyph` plus an optional `subtitle` line.
+- **Branch style inheritance:** each node's **effective** branch style = own `branchSemanticRole` / `branchTokenOverrides` merged over the inherited parent style. It is applied to (a) every **descendant** region (`semanticRole` fallback `node.semanticRole ?? inherited.branchSemanticRole ?? "entity.primary"`; `tokenOverrides` `{ ...inherited.branchTokenOverrides, ...node.tokenOverrides }`) and (b) the node's **outgoing** connectors (each edge styled by its parent's effective branch style; paths keep `semanticRole: "connector.sync"`). A node's own region uses node-level style plus the *inherited* (parent) branch style.
+- **Per-edge depth `DistributeConstraint`:** one per parent→child edge (`gapToken: "space.xxl"`) guarantees a `>= 48px` inter-tier corridor so the shared-trunk bus stays eligible.
+- **Shared-trunk bus:** a multi-child parent's connectors share one `t = 0.5` stem + crossbar (see `references/udsg-spec.md` → *Shared-trunk orthogonal bus routing*); the crossbar bisects the widest divider-free sub-corridor so it never straddles a `zone.lane` hairline.
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Field / tiers: `field_tree`, `track_tier_<tierId>`, `reg_tier_<tierId>`, `glyph_tier_<tierId>`
+  - Node region / label / subtitle: `reg_node_<id>`, `glyph_node_<id>`, `glyph_sub_<id>`
+  - Connector: `path_<parent>_to_<child>`
+  - Constraints: `cst_contain_node_<id>`, `cst_track_node_<id>`, `cst_distribute_depth_<parent>_<child>`, `cst_hierarchy_<parentId>`
+
+---
+
+## 4. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
 
 Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant headers at `Y = 0`, dashed lifelines, `IntervalConstraint`-derived activation bars, ordered fallback `targetIds`, and `+Δx` nested self-call activation bars.
 
@@ -203,9 +253,9 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 
 ---
 
-## 4. Atomic Scene Graph Compositions (Non-Macro Domains)
+## 5. Atomic Scene Graph Compositions (Non-Macro Domains)
 
-Diagrams outside `"flowchart"`, `"ring"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
+Diagrams outside `"flowchart"`, `"ring"`, `"tree"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

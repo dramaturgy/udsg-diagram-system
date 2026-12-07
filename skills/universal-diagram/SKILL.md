@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, statecharts, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.2.4`)
+# Universal Diagram Skill (UDSG) (`v1.2.5`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically. Instead of guessing ambiguous design choices in a single shot, you collaborate with the user as a **structured co-designer**: aligning on key structural or data choices first, rendering a warning-free baseline, and refining incrementally until the user signs off.
 
@@ -48,12 +48,12 @@ Present:
    - **Flow & Topology** *(flowcharts, swimlanes, statecharts, cyclic stage rings, architecture hybrids)*: Reading direction (`LR` vs. `TB`), lane/boundary grouping, loop shortcuts vs. explicit intermediate steps, and—for cyclic pipelines—the `ring` macro (evenly spaced co-circular stage cards with `spacingMode: "equal-gap"` for even rhythm + optional outer satellite zones rendered as standard orthogonal callouts).
    - **Temporal Interactions** *(UML sequence diagrams)*: Left-to-right participant order (`P1`..`Pn`), sync vs. async calls (`M1`..`Mn`), and `alt` / `opt` / `loop` blocks.
    - **Quantitative & Set Visuals** *(Sankey, radar charts, Venn diagrams)*: Exact numeric weights/scores, axis scale bounds, or set count and intersection labels (`S1`..`Sn`).
-   - **Structured Hierarchies & Grids** *(pyramids, matrices, mindmaps)*: Variant choice (upright pyramid vs. inverted funnel, 2×2 vs. N×M matrix), tier/quadrant labels (`T1`..`Tn`), and focal `entity.accent` highlights.
+   - **Structured Hierarchies & Grids** *(org charts, decision trees, pyramids, matrices, mindmaps)*: For balanced parent-over-children hierarchies and org charts, use the `tree` macro (`orientation` `TB`/`LR`, optional `tiers[]`, per-branch `branchTokenOverrides`, `subtitle`); for pyramids/matrices/mindmaps, choose the variant (upright pyramid vs. inverted funnel, 2×2 vs. N×M matrix), tier/quadrant labels (`T1`..`Tn`), and focal `entity.accent` highlights.
 
 ### Stage 2: Render Clean Baseline (`create_diagram` + Silent Warning Cleanup)
 Once the user confirms or adjusts Stage 1:
 1. **Select Input Format & Roles:**
-   - Use a **Macro JSON** payload (`flowchart`, `sequence`, or `ring`) per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` and `references/udsg-spec.md`, preserving the Stage 1 IDs (`L1`, `N1`, `E1`, etc.).
+   - Use a **Macro JSON** payload (`flowchart`, `sequence`, `ring`, or `tree`) per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` and `references/udsg-spec.md`, preserving the Stage 1 IDs (`L1`, `N1`, `E1`, etc.).
    - Map elements to `references/semantic-roles.md` (`entity.primary` for neutral cards, `entity.accent` for focal nodes/decisions, `shape: 'circle'` for numbered badges).
 2. **Compile & Solve:**
    - Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
@@ -104,7 +104,7 @@ Load `references/semantic-roles.md` for full token definitions, `references/udsg
 
 - **Shapes:** `shape: 'circle'` (`"shape": "circle"`) for numbered step/milestone badges; `"shape": "trapezoid"` with optional `topWidthRatio` (default `0.6`; `0 <= r <= 1` → upright frustum, `r = 0` → triangle apex, `r > 1` → inverted funnel) for pyramid/funnel tiers.
 - **Container titles:** anchor a container's title `Glyph` with `position: "top"` / `"top-left"` / `"top-right"` — the solver reserves a top header band so the title never straddles the border or overlaps child regions.
-- **Solver gotchas:** `OffsetConstraint` anchors top-left → top-left; `AnchorConstraint.offset` is additive; `PathEndpoint.t` is the `0..1` face fraction (diamond cardinal ports pin to the sharp vertex at `t = 0.5`); auto-port cost = Manhattan distance + 24px per bend with 10px border clearance; prefer `port` / `AlignConstraint` / `FlowchartNode.column` (all-or-none) over `waypoints`, and read `startPort` / `endPort` / `bendCount` from the MCP `layout` summary.
+- **Solver gotchas:** `OffsetConstraint` anchors top-left → top-left; `AnchorConstraint.offset` is additive; `PathEndpoint.t` is the `0..1` face fraction (diamond cardinal ports pin to the sharp vertex at `t = 0.5`); auto-port cost = Manhattan distance + 24px per bend with 10px border clearance; prefer `port` / `AlignConstraint` / `FlowchartNode.column` (all-or-none) over `waypoints`, and read `startPort` / `endPort` / `bendCount` from the MCP `layout` summary. Multi-child explicit-port fan-outs (`tree` macro) unify into one shared trunk (single stem + crossbar) automatically; `HierarchyConstraint` (emitted by `tree`) centers each parent over its children and packs sibling subtrees.
 
 ---
 

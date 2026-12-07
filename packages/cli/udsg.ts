@@ -25,7 +25,7 @@ import { renderPng, renderSvg } from "@udsg/renderer";
 // 1. CLI TYPES & CONSTANTS
 // ============================================================================
 
-export const CLI_VERSION = "1.2.4";
+export const CLI_VERSION = "1.2.5";
 
 export type RenderFormat = "svg" | "png";
 
@@ -392,7 +392,7 @@ function compileOrValidateInputPayload(
   if ("macro" in payload && payload.macro !== undefined && !("entities" in payload)) {
     if (!isMacroInput(payload)) {
       throw new Error(
-        `[UDSG MacroCompiler] Unsupported macro type "${String(payload.macro)}" in ${sourceLabel}. Supported macros: flowchart, sequence.`
+        `[UDSG MacroCompiler] Unsupported macro type "${String(payload.macro)}" in ${sourceLabel}. Supported macros: flowchart, sequence, ring, tree.`
       );
     }
     const sceneGraph = compileMacro(payload);

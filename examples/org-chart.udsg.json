@@ -1,0 +1,1129 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_tree",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_tree": {
+        "id": "field_tree",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "direction": "TB",
+        "tracks": [
+          {
+            "id": "track_tier_exec",
+            "index": 0,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "track_tier_directors",
+            "index": 1,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "track_tier_leads",
+            "index": 2,
+            "axis": "y",
+            "size": "auto"
+          }
+        ],
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "tree"
+        }
+      }
+    },
+    "regions": {
+      "reg_tier_exec": {
+        "id": "reg_tier_exec",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "tree",
+          "role": "tier",
+          "tierId": "exec"
+        }
+      },
+      "reg_tier_directors": {
+        "id": "reg_tier_directors",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "tree",
+          "role": "tier",
+          "tierId": "directors"
+        }
+      },
+      "reg_tier_leads": {
+        "id": "reg_tier_leads",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "tree",
+          "role": "tier",
+          "tierId": "leads"
+        }
+      },
+      "reg_node_ceo": {
+        "id": "reg_node_ceo",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "ceo",
+          "depth": 0
+        }
+      },
+      "reg_node_vp_eng": {
+        "id": "reg_node_vp_eng",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "vp_eng",
+          "depth": 1
+        }
+      },
+      "reg_node_platform_lead": {
+        "id": "reg_node_platform_lead",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "platform_lead",
+          "depth": 2
+        }
+      },
+      "reg_node_data_lead": {
+        "id": "reg_node_data_lead",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "data_lead",
+          "depth": 2
+        }
+      },
+      "reg_node_vp_prod": {
+        "id": "reg_node_vp_prod",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "vp_prod",
+          "depth": 1
+        }
+      },
+      "reg_node_growth_pm": {
+        "id": "reg_node_growth_pm",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.violet.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "growth_pm",
+          "depth": 2
+        }
+      },
+      "reg_node_ent_pm": {
+        "id": "reg_node_ent_pm",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.violet.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "ent_pm",
+          "depth": 2
+        }
+      },
+      "reg_node_vp_design": {
+        "id": "reg_node_vp_design",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "vp_design",
+          "depth": 1
+        }
+      },
+      "reg_node_ds_lead": {
+        "id": "reg_node_ds_lead",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.rose.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "ds_lead",
+          "depth": 2
+        }
+      },
+      "reg_node_ux_lead": {
+        "id": "reg_node_ux_lead",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_tree",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.rose.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "nodeId": "ux_lead",
+          "depth": 2
+        }
+      }
+    },
+    "paths": {
+      "path_ceo_to_vp_eng": {
+        "id": "path_ceo_to_vp_eng",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_ceo"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_vp_eng"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "ceo",
+          "to": "vp_eng"
+        }
+      },
+      "path_ceo_to_vp_prod": {
+        "id": "path_ceo_to_vp_prod",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_ceo"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_vp_prod"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "ceo",
+          "to": "vp_prod"
+        }
+      },
+      "path_ceo_to_vp_design": {
+        "id": "path_ceo_to_vp_design",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_ceo"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_vp_design"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "ceo",
+          "to": "vp_design"
+        }
+      },
+      "path_vp_eng_to_platform_lead": {
+        "id": "path_vp_eng_to_platform_lead",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_eng"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_platform_lead"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_eng",
+          "to": "platform_lead"
+        }
+      },
+      "path_vp_eng_to_data_lead": {
+        "id": "path_vp_eng_to_data_lead",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_eng"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_data_lead"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.blue.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_eng",
+          "to": "data_lead"
+        }
+      },
+      "path_vp_prod_to_growth_pm": {
+        "id": "path_vp_prod_to_growth_pm",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_prod"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_growth_pm"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.violet.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_prod",
+          "to": "growth_pm"
+        }
+      },
+      "path_vp_prod_to_ent_pm": {
+        "id": "path_vp_prod_to_ent_pm",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_prod"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_ent_pm"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.violet.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_prod",
+          "to": "ent_pm"
+        }
+      },
+      "path_vp_design_to_ds_lead": {
+        "id": "path_vp_design_to_ds_lead",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_design"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_ds_lead"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.rose.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_design",
+          "to": "ds_lead"
+        }
+      },
+      "path_vp_design_to_ux_lead": {
+        "id": "path_vp_design_to_ux_lead",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_tree",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_vp_design"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_ux_lead"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "stroke": "{primitives.color.rose.500}"
+        },
+        "meta": {
+          "sourceMacro": "tree",
+          "from": "vp_design",
+          "to": "ux_lead"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_tier_exec": {
+        "id": "glyph_tier_exec",
+        "kind": "glyph",
+        "zIndex": 3,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Executive",
+          "align": "center"
+        }
+      },
+      "glyph_tier_directors": {
+        "id": "glyph_tier_directors",
+        "kind": "glyph",
+        "zIndex": 3,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Directors",
+          "align": "center"
+        }
+      },
+      "glyph_tier_leads": {
+        "id": "glyph_tier_leads",
+        "kind": "glyph",
+        "zIndex": 3,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Squad Leads",
+          "align": "center"
+        }
+      },
+      "glyph_node_ceo": {
+        "id": "glyph_node_ceo",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "CEO",
+          "align": "center"
+        }
+      },
+      "glyph_sub_ceo": {
+        "id": "glyph_sub_ceo",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Chief Executive Officer",
+          "align": "center"
+        }
+      },
+      "glyph_node_vp_eng": {
+        "id": "glyph_node_vp_eng",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "VP Engineering",
+          "align": "center"
+        }
+      },
+      "glyph_node_platform_lead": {
+        "id": "glyph_node_platform_lead",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Platform Lead",
+          "align": "center"
+        }
+      },
+      "glyph_node_data_lead": {
+        "id": "glyph_node_data_lead",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Data Lead",
+          "align": "center"
+        }
+      },
+      "glyph_node_vp_prod": {
+        "id": "glyph_node_vp_prod",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "VP Product",
+          "align": "center"
+        }
+      },
+      "glyph_node_growth_pm": {
+        "id": "glyph_node_growth_pm",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Growth PM",
+          "align": "center"
+        }
+      },
+      "glyph_node_ent_pm": {
+        "id": "glyph_node_ent_pm",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Enterprise PM",
+          "align": "center"
+        }
+      },
+      "glyph_node_vp_design": {
+        "id": "glyph_node_vp_design",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "VP Design",
+          "align": "center"
+        }
+      },
+      "glyph_node_ds_lead": {
+        "id": "glyph_node_ds_lead",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "Design Systems Lead",
+          "align": "center"
+        }
+      },
+      "glyph_node_ux_lead": {
+        "id": "glyph_node_ux_lead",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_tree",
+        "content": {
+          "contentType": "text",
+          "text": "UX Research Lead",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_track_tier_exec",
+        "type": "track",
+        "entityId": "reg_tier_exec",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_exec",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tier_exec",
+        "type": "anchor",
+        "entityId": "glyph_tier_exec",
+        "targetId": "reg_tier_exec",
+        "position": "left"
+      },
+      {
+        "id": "cst_track_tier_directors",
+        "type": "track",
+        "entityId": "reg_tier_directors",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_directors",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tier_directors",
+        "type": "anchor",
+        "entityId": "glyph_tier_directors",
+        "targetId": "reg_tier_directors",
+        "position": "left"
+      },
+      {
+        "id": "cst_track_tier_leads",
+        "type": "track",
+        "entityId": "reg_tier_leads",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tier_leads",
+        "type": "anchor",
+        "entityId": "glyph_tier_leads",
+        "targetId": "reg_tier_leads",
+        "position": "left"
+      },
+      {
+        "id": "cst_contain_node_ceo",
+        "type": "contain",
+        "parentRegionId": "reg_node_ceo",
+        "childIds": [
+          "glyph_node_ceo",
+          "glyph_sub_ceo"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ceo",
+        "type": "track",
+        "entityId": "reg_node_ceo",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_exec",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_vp_eng",
+        "type": "contain",
+        "parentRegionId": "reg_node_vp_eng",
+        "childIds": [
+          "glyph_node_vp_eng"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_vp_eng",
+        "type": "track",
+        "entityId": "reg_node_vp_eng",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_directors",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_platform_lead",
+        "type": "contain",
+        "parentRegionId": "reg_node_platform_lead",
+        "childIds": [
+          "glyph_node_platform_lead"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_platform_lead",
+        "type": "track",
+        "entityId": "reg_node_platform_lead",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_data_lead",
+        "type": "contain",
+        "parentRegionId": "reg_node_data_lead",
+        "childIds": [
+          "glyph_node_data_lead"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_data_lead",
+        "type": "track",
+        "entityId": "reg_node_data_lead",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_vp_prod",
+        "type": "contain",
+        "parentRegionId": "reg_node_vp_prod",
+        "childIds": [
+          "glyph_node_vp_prod"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_vp_prod",
+        "type": "track",
+        "entityId": "reg_node_vp_prod",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_directors",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_growth_pm",
+        "type": "contain",
+        "parentRegionId": "reg_node_growth_pm",
+        "childIds": [
+          "glyph_node_growth_pm"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_growth_pm",
+        "type": "track",
+        "entityId": "reg_node_growth_pm",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_ent_pm",
+        "type": "contain",
+        "parentRegionId": "reg_node_ent_pm",
+        "childIds": [
+          "glyph_node_ent_pm"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ent_pm",
+        "type": "track",
+        "entityId": "reg_node_ent_pm",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_vp_design",
+        "type": "contain",
+        "parentRegionId": "reg_node_vp_design",
+        "childIds": [
+          "glyph_node_vp_design"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_vp_design",
+        "type": "track",
+        "entityId": "reg_node_vp_design",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_directors",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_ds_lead",
+        "type": "contain",
+        "parentRegionId": "reg_node_ds_lead",
+        "childIds": [
+          "glyph_node_ds_lead"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ds_lead",
+        "type": "track",
+        "entityId": "reg_node_ds_lead",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_node_ux_lead",
+        "type": "contain",
+        "parentRegionId": "reg_node_ux_lead",
+        "childIds": [
+          "glyph_node_ux_lead"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ux_lead",
+        "type": "track",
+        "entityId": "reg_node_ux_lead",
+        "fieldId": "field_tree",
+        "trackId": "track_tier_leads",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_distribute_depth_ceo_vp_eng",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_ceo",
+          "reg_node_vp_eng"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_ceo_vp_prod",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_ceo",
+          "reg_node_vp_prod"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_ceo_vp_design",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_ceo",
+          "reg_node_vp_design"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_hierarchy_ceo",
+        "type": "hierarchy",
+        "parentId": "reg_node_ceo",
+        "childIds": [
+          "reg_node_vp_eng",
+          "reg_node_vp_prod",
+          "reg_node_vp_design"
+        ],
+        "axis": "x",
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_eng_platform_lead",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_eng",
+          "reg_node_platform_lead"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_eng_data_lead",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_eng",
+          "reg_node_data_lead"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_hierarchy_vp_eng",
+        "type": "hierarchy",
+        "parentId": "reg_node_vp_eng",
+        "childIds": [
+          "reg_node_platform_lead",
+          "reg_node_data_lead"
+        ],
+        "axis": "x",
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_prod_growth_pm",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_prod",
+          "reg_node_growth_pm"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_prod_ent_pm",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_prod",
+          "reg_node_ent_pm"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_hierarchy_vp_prod",
+        "type": "hierarchy",
+        "parentId": "reg_node_vp_prod",
+        "childIds": [
+          "reg_node_growth_pm",
+          "reg_node_ent_pm"
+        ],
+        "axis": "x",
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_design_ds_lead",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_design",
+          "reg_node_ds_lead"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_distribute_depth_vp_design_ux_lead",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_vp_design",
+          "reg_node_ux_lead"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "cst_hierarchy_vp_design",
+        "type": "hierarchy",
+        "parentId": "reg_node_vp_design",
+        "childIds": [
+          "reg_node_ds_lead",
+          "reg_node_ux_lead"
+        ],
+        "axis": "x",
+        "gapToken": "space.xxl"
+      }
+    ]
+  }
+}

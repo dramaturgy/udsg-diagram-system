@@ -400,6 +400,19 @@
             "axis": { "enum": ["x", "y"] },
             "mode": { "enum": ["center", "start", "end"] }
           }
+        },
+        {
+          "type": "object",
+          "required": ["type", "parentId", "childIds", "axis", "gapToken"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "hierarchy" },
+            "parentId": { "$ref": "#/$defs/EntityID" },
+            "childIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/EntityID" } },
+            "axis": { "enum": ["x", "y"] },
+            "gapToken": { "type": "string", "minLength": 1 }
+          }
         }
       ]
     }

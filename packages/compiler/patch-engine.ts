@@ -489,6 +489,46 @@ export function validateReferentialIntegrity(
         });
         break;
       }
+
+      case "hierarchy": {
+        if (!(constraint.parentId in regions)) {
+          issues.push({
+            location: `${loc}/parentId`,
+            referencedId: constraint.parentId,
+            reason: isRenderableEntity(constraint.parentId)
+              ? "HierarchyConstraint parentId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+              : "Dangling HierarchyConstraint parentId (not found in entities.regions)",
+          });
+        }
+        const seenChildren = new Set<EntityID>();
+        constraint.childIds.forEach((childId, childIdx) => {
+          if (!(childId in regions)) {
+            issues.push({
+              location: `${loc}/childIds/${childIdx}`,
+              referencedId: childId,
+              reason: isRenderableEntity(childId)
+                ? "HierarchyConstraint childId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+                : "Dangling HierarchyConstraint childId (not found in entities.regions)",
+            });
+          }
+          if (childId === constraint.parentId) {
+            issues.push({
+              location: `${loc}/childIds/${childIdx}`,
+              referencedId: childId,
+              reason: "HierarchyConstraint parentId cannot be its own child",
+            });
+          }
+          if (seenChildren.has(childId)) {
+            issues.push({
+              location: `${loc}/childIds/${childIdx}`,
+              referencedId: childId,
+              reason: "HierarchyConstraint childIds contains a duplicate entry",
+            });
+          }
+          seenChildren.add(childId);
+        });
+        break;
+      }
     }
   });
 

@@ -6,6 +6,7 @@ import type {
   DistributeConstraint,
   EntityID,
   Field,
+  HierarchyConstraint,
   IntervalConstraint,
   OffsetConstraint,
   Path,
@@ -374,6 +375,154 @@ function evaluateFieldAlignments(
         box[axis] = anchorCoord - box[dimension] / 2;
       }
     }
+  }
+}
+
+/**
+ * Evaluates `HierarchyConstraint`s bottom-up: each parent `Region` is centered
+ * over its children block and sibling subtrees are packed along `axis` with
+ * `gapToken` spacing. `extent = max(span, childrenTotal)` guarantees sibling
+ * subtrees never overlap (wide parents never collide with the adjacent subtree).
+ * Pure arithmetic over solved boxes + resolved tokens; deterministic and
+ * byte-identical across runs. Back edges of a cycle are ignored so cyclic nodes
+ * keep their `track`/`distribute` position.
+ */
+function evaluateFieldHierarchies(
+  hierarchies: readonly HierarchyConstraint[],
+  resolver: DesignTokenResolver,
+  regionBounds: ReadonlyMap<EntityID, BoundingBox>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>,
+  skipRegionIds: ReadonlySet<EntityID>,
+  fieldRegionIds: ReadonlySet<EntityID>,
+  startOriginX: number,
+  startOriginY: number
+): void {
+  const childrenOf = new Map<EntityID, EntityID[]>();
+  const parentOf = new Map<EntityID, EntityID>();
+  const axisOf = new Map<EntityID, "x" | "y">();
+  const gapTokenOf = new Map<EntityID, string>();
+
+  for (const cst of hierarchies) {
+    const axis = cst.axis;
+    const parentBox = regionBounds.get(cst.parentId);
+    if (
+      !parentBox ||
+      skipRegionIds.has(cst.parentId) ||
+      !fieldRegionIds.has(cst.parentId) ||
+      intervalLockedAxes.get(cst.parentId)?.has(axis)
+    ) {
+      continue;
+    }
+
+    // Every direct child must be a same-field, non-skipped, non-interval-locked Region.
+    const validChildren: EntityID[] = [];
+    let valid = true;
+    for (const childId of cst.childIds) {
+      if (
+        !regionBounds.has(childId) ||
+        skipRegionIds.has(childId) ||
+        !fieldRegionIds.has(childId) ||
+        intervalLockedAxes.get(childId)?.has(axis)
+      ) {
+        valid = false;
+        break;
+      }
+      validChildren.push(childId);
+    }
+    if (!valid || validChildren.length === 0) continue;
+
+    // First parent wins on duplicate child claims.
+    const list = childrenOf.get(cst.parentId) ?? [];
+    for (const childId of validChildren) {
+      if (parentOf.has(childId)) continue;
+      parentOf.set(childId, cst.parentId);
+      list.push(childId);
+    }
+    childrenOf.set(cst.parentId, list);
+    axisOf.set(cst.parentId, axis);
+    if (!gapTokenOf.has(cst.parentId)) {
+      gapTokenOf.set(cst.parentId, cst.gapToken);
+    }
+  }
+
+  if (childrenOf.size === 0) return;
+
+  const spanOf = (id: EntityID, axis: "x" | "y"): number => {
+    const b = regionBounds.get(id)!;
+    return axis === "x" ? b.width : b.height;
+  };
+  const setCenter = (id: EntityID, axis: "x" | "y", center: number): void => {
+    const b = regionBounds.get(id)!;
+    if (axis === "x") b.x = center - b.width / 2;
+    else b.y = center - b.height / 2;
+  };
+  const gapOf = (id: EntityID): number =>
+    resolver.resolveNumericToken(gapTokenOf.get(id) ?? "space.xxl", 24);
+
+  /** Subtree extent along `axis` (pure; never mutates positions). */
+  const measure = (
+    nodeId: EntityID,
+    axis: "x" | "y",
+    inStack: ReadonlySet<EntityID>
+  ): number => {
+    const nodeSpan = spanOf(nodeId, axis);
+    if (inStack.has(nodeId)) return nodeSpan;
+    const children = childrenOf.get(nodeId) ?? [];
+    if (children.length === 0) return nodeSpan;
+    const nextStack = new Set(inStack);
+    nextStack.add(nodeId);
+    const gap = gapOf(nodeId);
+    let total = gap * (children.length - 1);
+    for (const childId of children) {
+      total += measure(childId, axis, nextStack);
+    }
+    return Math.max(nodeSpan, total);
+  };
+
+  const place = (
+    nodeId: EntityID,
+    left: number,
+    axis: "x" | "y",
+    inStack: ReadonlySet<EntityID>
+  ): void => {
+    const nodeSpan = spanOf(nodeId, axis);
+    if (inStack.has(nodeId)) return; // back edge: keep the node's solved position
+    const children = childrenOf.get(nodeId) ?? [];
+    if (children.length === 0) {
+      setCenter(nodeId, axis, left + nodeSpan / 2);
+      return;
+    }
+
+    const nextStack = new Set(inStack);
+    nextStack.add(nodeId);
+    const gap = gapOf(nodeId);
+    const extents = children.map((childId) => measure(childId, axis, nextStack));
+    const childrenTotal =
+      extents.reduce((sum, extent) => sum + extent, 0) +
+      gap * (children.length - 1);
+    const extent = Math.max(nodeSpan, childrenTotal);
+    let childLeft = left + (extent - childrenTotal) / 2;
+    for (let i = 0; i < children.length; i++) {
+      place(children[i]!, childLeft, axis, nextStack);
+      childLeft += extents[i]! + gap;
+    }
+    setCenter(nodeId, axis, left + extent / 2);
+  };
+
+  const roots = [...childrenOf.keys()]
+    .filter((id) => !parentOf.has(id))
+    .sort((a, b) => a.localeCompare(b));
+
+  const leftByAxis: Record<"x" | "y", number> = {
+    x: startOriginX,
+    y: startOriginY,
+  };
+  const emptyStack: ReadonlySet<EntityID> = new Set();
+  for (const root of roots) {
+    const axis = axisOf.get(root)!;
+    const extent = measure(root, axis, emptyStack);
+    place(root, leftByAxis[axis], axis, emptyStack);
+    leftByAxis[axis] += extent + gapOf(root);
   }
 }
 
@@ -819,6 +968,17 @@ function solveTrackField(
 
   const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
 
+  // Hierarchy-managed Regions are spread along their hierarchy axis by
+  // `evaluateFieldHierarchies` (which runs after the track solve), so their
+  // pre-hierarchy orthogonal spans all coincide at the start origin. Exclude
+  // them from parallel sub-row stacking so same-tier nodes stay on one row.
+  const hierarchyMemberRegionIds = new Set<EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "hierarchy") continue;
+    hierarchyMemberRegionIds.add(cst.parentId);
+    for (const childId of cst.childIds) hierarchyMemberRegionIds.add(childId);
+  }
+
   const freeContainers = sceneGraph.operators.constraints.filter(
     (c): c is ContainConstraint =>
       c.type === "contain" &&
@@ -1036,7 +1196,8 @@ function solveTrackField(
             return (
               r.definition.mode === "parametric" &&
               box.width > 0 &&
-              box.height > 0
+              box.height > 0 &&
+              !hierarchyMemberRegionIds.has(r.id)
             );
           })
         : [];
@@ -1397,6 +1558,22 @@ function solveTrackField(
     intervalLockedAxes
   );
 
+  // Evaluate HierarchyConstraints bottom-up (parent-over-children centering + sibling packing)
+  const fieldRegionIdSet = new Set(fieldRegions.map((r) => r.id));
+  const hierarchies = sceneGraph.operators.constraints.filter(
+    (c): c is HierarchyConstraint => c.type === "hierarchy"
+  );
+  evaluateFieldHierarchies(
+    hierarchies,
+    resolver,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds,
+    fieldRegionIdSet,
+    fieldPad + xStartGutter,
+    fieldPad + yStartGutter
+  );
+
   // Evaluate AlignConstraints after Track/Distribute placement (`entityIds[0]` anchors each group)
   evaluateFieldAlignments(
     aligns,
@@ -1621,6 +1798,29 @@ function solveCartesianField(
     regionBounds,
     intervalLockedAxes,
     nonFreeContainedRegionIds
+  );
+
+  // Evaluate HierarchyConstraints bottom-up (cartesian has no gutter machinery -> fieldPad origin).
+  // Hierarchy members are pass-2-positioned: keep them out of the free grid-pack.
+  const cartesianRegionIdSet = new Set(fieldRegions.map((r) => r.id));
+  const cartesianHierarchies = sceneGraph.operators.constraints.filter(
+    (c): c is HierarchyConstraint => c.type === "hierarchy"
+  );
+  for (const cst of cartesianHierarchies) {
+    if (regionBounds.has(cst.parentId)) constrainedIds.add(cst.parentId);
+    for (const childId of cst.childIds) {
+      if (regionBounds.has(childId)) constrainedIds.add(childId);
+    }
+  }
+  evaluateFieldHierarchies(
+    cartesianHierarchies,
+    resolver,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds,
+    cartesianRegionIdSet,
+    fieldPad,
+    fieldPad
   );
 
   // Deterministically grid-pack any independent unconstrained Regions (excluding children inside non-free ContainConstraints)

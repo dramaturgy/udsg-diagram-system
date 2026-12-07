@@ -100,6 +100,37 @@ describe("Golden Visual Fixtures (examples/)", () => {
     expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
   });
 
+  it("compiles, solves, and renders examples/org-chart.macro.json byte-identically to golden artifacts", () => {
+    const macroRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "org-chart.macro.json"), "utf8")
+    ) as MacroInput;
+    const expectedUdsgRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "org-chart.udsg.json"), "utf8")
+    );
+    const expectedSvg = readFileSync(
+      resolve(EXAMPLES_DIR, "org-chart.svg"),
+      "utf8"
+    );
+    const expectedPng = readFileSync(resolve(EXAMPLES_DIR, "org-chart.png"));
+
+    const compiled = compileDiagramInput(macroRaw);
+    expect(compiled).toEqual(expectedUdsgRaw);
+
+    const resolver = new DesignTokenResolver(
+      loadThemeDictionary(compiled.themeId)
+    );
+    const solved = solveSceneGraph(compiled, resolver);
+
+    // The tree macro composes centered hierarchies with unified fan-out trunks.
+    expect(solved.warnings).toEqual([]);
+
+    const actualSvg = renderSvg(solved);
+    expect(actualSvg).toBe(expectedSvg);
+
+    const actualPng = renderPng(solved);
+    expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
+  });
+
   it("compiles, solves, and renders examples/mlops-delivery-loop.macro.json byte-identically to golden artifacts", () => {
     const macroRaw = JSON.parse(
       readFileSync(resolve(EXAMPLES_DIR, "mlops-delivery-loop.macro.json"), "utf8")

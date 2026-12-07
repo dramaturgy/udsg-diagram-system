@@ -1,0 +1,48 @@
+{
+  "macro": "tree",
+  "themeId": "blueprint-light",
+  "orientation": "TB",
+  "gapToken": "space.xxl",
+  "tiers": [
+    { "id": "exec", "label": "Executive", "size": "auto" },
+    { "id": "directors", "label": "Directors" },
+    { "id": "leads", "label": "Squad Leads" }
+  ],
+  "root": {
+    "id": "ceo",
+    "label": "CEO",
+    "subtitle": "Chief Executive Officer",
+    "semanticRole": "entity.accent",
+    "branchSemanticRole": "entity.primary",
+    "branchTokenOverrides": { "stroke": "{primitives.color.blue.500}" },
+    "children": [
+      {
+        "id": "vp_eng",
+        "label": "VP Engineering",
+        "branchTokenOverrides": { "stroke": "{primitives.color.blue.500}" },
+        "children": [
+          { "id": "platform_lead", "label": "Platform Lead" },
+          { "id": "data_lead", "label": "Data Lead" }
+        ]
+      },
+      {
+        "id": "vp_prod",
+        "label": "VP Product",
+        "branchTokenOverrides": { "stroke": "{primitives.color.violet.500}" },
+        "children": [
+          { "id": "growth_pm", "label": "Growth PM" },
+          { "id": "ent_pm", "label": "Enterprise PM" }
+        ]
+      },
+      {
+        "id": "vp_design",
+        "label": "VP Design",
+        "branchTokenOverrides": { "stroke": "{primitives.color.rose.500}" },
+        "children": [
+          { "id": "ds_lead", "label": "Design Systems Lead" },
+          { "id": "ux_lead", "label": "UX Research Lead" }
+        ]
+      }
+    ]
+  }
+}

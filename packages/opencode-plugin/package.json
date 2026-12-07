@@ -1,6 +1,6 @@
 {
   "name": "opencode-plugin-udsg",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Self-contained OpenCode plugin bundling the UDSG diagram engine MCP server, CLI, OFL fonts, and universal-diagram skill.",
   "license": "MIT",
   "type": "module",

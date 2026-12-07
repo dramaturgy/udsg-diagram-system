@@ -204,7 +204,8 @@ export type SpatialConstraint =
   | IntervalConstraint
   | OffsetConstraint
   | DistributeConstraint
-  | AlignConstraint;
+  | AlignConstraint
+  | HierarchyConstraint;
 
 export interface ContainConstraint {
   id: EntityID;
@@ -302,4 +303,27 @@ export interface AlignConstraint {
   entityIds: EntityID[];
   axis: "x" | "y";
   mode: "center" | "start" | "end";
+}
+
+/**
+ * Declarative bottom-up hierarchy: centers `parentId` over its `childIds[]` and
+ * packs sibling subtrees along `axis` (sibling subtree gap = `gapToken`).
+ * Unlike `AlignConstraint` (which snaps every member to `entityIds[0]`), this
+ * composes balanced parent-over-children trees (org charts, decision trees).
+ */
+export interface HierarchyConstraint {
+  /**
+   * Optional constraint identity: `HierarchyConstraint` does not participate in
+   * `derived` Region source references, so the id can be omitted.
+   */
+  id?: ConstraintID;
+  type: "hierarchy";
+  /** The parent `Region` centered over its `childIds[]`. */
+  parentId: EntityID;
+  /** Ordered child `Region` IDs packed left-to-right (increasing `axis`). */
+  childIds: EntityID[];
+  /** Axis the subtree spans are packed/centered along. */
+  axis: "x" | "y";
+  /** Token key for the sibling-subtree gap (e.g., "space.xxl"). */
+  gapToken: string;
 }

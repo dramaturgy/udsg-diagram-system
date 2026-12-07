@@ -1308,7 +1308,9 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
           },
         },
         paths: {
-          // Intentionally unordered IDs relative to Y so oppositeHint.y sorting is proven
+          // Intentionally unordered IDs relative to Y so oppositeHint.y sorting is proven.
+          // Start ports are auto-resolved (not explicit) so this face stays
+          // bus-ineligible and exercises the legacy [0.2, 0.8] slot spreading.
           path_z_to_top: {
             id: "path_z_to_top",
             kind: "path",
@@ -1316,7 +1318,7 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
             semanticRole: "connector.sync",
             fieldId: "field_root",
             curveType: "orthogonal",
-            start: { targetIds: ["reg_hub"], port: "right" },
+            start: { targetIds: ["reg_hub"] },
             end: { targetIds: ["reg_top"], port: "left" },
             startMarker: "none",
             endMarker: "arrow_filled",
@@ -1328,7 +1330,7 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
             semanticRole: "connector.sync",
             fieldId: "field_root",
             curveType: "orthogonal",
-            start: { targetIds: ["reg_hub"], port: "right" },
+            start: { targetIds: ["reg_hub"] },
             end: { targetIds: ["reg_mid"], port: "left" },
             startMarker: "none",
             endMarker: "arrow_filled",
@@ -1340,7 +1342,7 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
             semanticRole: "connector.sync",
             fieldId: "field_root",
             curveType: "orthogonal",
-            start: { targetIds: ["reg_hub"], port: "right" },
+            start: { targetIds: ["reg_hub"] },
             end: { targetIds: ["reg_bot"], port: "left" },
             startMarker: "none",
             endMarker: "arrow_filled",
