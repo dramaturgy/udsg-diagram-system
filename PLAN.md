@@ -461,7 +461,7 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-14 — `v1.2.4` Co-Circular Polar Arcs, `REGION_OVERLAP` Guardrail & Universal `ring` Macro | status: DONE
 
-**Commit:** `TBD`
+**Commit:** `28470c7`
 
 ### Verification (executor)
 
