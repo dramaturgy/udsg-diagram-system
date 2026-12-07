@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, statecharts, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.2.3`)
+# Universal Diagram Skill (UDSG) (`v1.2.4`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically. Instead of guessing ambiguous design choices in a single shot, you collaborate with the user as a **structured co-designer**: aligning on key structural or data choices first, rendering a warning-free baseline, and refining incrementally until the user signs off.
 
@@ -28,6 +28,7 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
    - `PATH_COLLINEAR_OVERLAP` — paths share collinear overlapping segments; re-target a port so the routes diverge.
    - `PATH_CROSSING` — two connectors properly cross (their segments intersect in their interiors); swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge.
    - `SHORT_SEGMENT` — a routed non-UML connector spans `< 48px` between its endpoints; widen node/lane spacing or adjust `start.port` / `end.port`.
+   - `REGION_OVERLAP` — two peer `Region`s intersect (true polygon overlap `> 1px²`); widen container padding/gaps, reduce card widths/labels, or switch to a `ring` / polar layout so cards separate. Containment (`contain`, nested `Field`s), `derived` / `boundary_driven` (Venn) Regions, and exactly-one-zone groupings are exempt.
 9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First:** Prefer adding/adjusting `AlignConstraint`s and explicit `start.port` / `end.port` locks in `patch_diagram` before resorting to `waypoints`.
 
 ---
@@ -44,7 +45,7 @@ Before calling `create_diagram`, establish a **shared vocabulary** using short, 
 Present:
 1. **Proposed Element Table:** Two compact Markdown tables (**Nodes & Containers** with `ID | Element | Lane/Group | Role/Shape`, and **Connections / Metrics** with `ID | From -> To (or Metric) | Label | Style`) so the user can refer to any item by ID.
 2. **1–3 Focused Trade-Off Questions:** Each with concrete **Options** and a bold **Recommended** default, tailored to the diagram family:
-   - **Flow & Topology** *(flowcharts, swimlanes, statecharts, architecture hybrids)*: Reading direction (`LR` vs. `TB`), lane/boundary grouping, and loop shortcuts vs. explicit intermediate steps.
+   - **Flow & Topology** *(flowcharts, swimlanes, statecharts, cyclic stage rings, architecture hybrids)*: Reading direction (`LR` vs. `TB`), lane/boundary grouping, loop shortcuts vs. explicit intermediate steps, and—for cyclic pipelines—the `ring` macro (evenly spaced co-circular stage cards + optional outer satellite zones).
    - **Temporal Interactions** *(UML sequence diagrams)*: Left-to-right participant order (`P1`..`Pn`), sync vs. async calls (`M1`..`Mn`), and `alt` / `opt` / `loop` blocks.
    - **Quantitative & Set Visuals** *(Sankey, radar charts, Venn diagrams)*: Exact numeric weights/scores, axis scale bounds, or set count and intersection labels (`S1`..`Sn`).
    - **Structured Hierarchies & Grids** *(pyramids, matrices, mindmaps)*: Variant choice (upright pyramid vs. inverted funnel, 2×2 vs. N×M matrix), tier/quadrant labels (`T1`..`Tn`), and focal `entity.accent` highlights.
@@ -52,12 +53,12 @@ Present:
 ### Stage 2: Render Clean Baseline (`create_diagram` + Silent Warning Cleanup)
 Once the user confirms or adjusts Stage 1:
 1. **Select Input Format & Roles:**
-   - Use a **Macro JSON** payload (`flowchart` or `sequence`) per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` and `references/udsg-spec.md`, preserving the Stage 1 IDs (`L1`, `N1`, `E1`, etc.).
+   - Use a **Macro JSON** payload (`flowchart`, `sequence`, or `ring`) per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` and `references/udsg-spec.md`, preserving the Stage 1 IDs (`L1`, `N1`, `E1`, etc.).
    - Map elements to `references/semantic-roles.md` (`entity.primary` for neutral cards, `entity.accent` for focal nodes/decisions, `shape: 'circle'` for numbered badges).
 2. **Compile & Solve:**
    - Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
 3. **Silent Telemetry & Bend Cleanup:**
-   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `SHORT_SEGMENT`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
+   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `SHORT_SEGMENT`, `REGION_OVERLAP`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
 4. **Present Baseline + Updated Reference Table:**
    - Show the rendered PNG alongside the updated **Connections / Layout** table (including resolved `Ports` and `Bends` from `layout`), and offer 2–3 ID-referenced polish options (e.g., *"Highlight `N5` with `entity.accent`"* or *"Make `E8` dashed async"*).
 
@@ -112,5 +113,5 @@ Load `references/semantic-roles.md` for full token definitions, `references/udsg
 Before presenting a rendered diagram in Stage 2 or Stage 3:
 
 1. **Confirm Artifacts Exist:** Verify `create_diagram` / `patch_diagram` succeeded without schema validation errors and wrote `<name>.svg`, `<name>.png`, and `<name>.udsg.json`.
-2. **Telemetry First, PNG Second:** Inspect the returned `layout` summary and top-level `warnings[]` (Invariant 8) to verify geometry and catch stale routes—never read or grep the rendered `.svg` file. Confirm `warnings: []` and check the `image/png` block for zero text clipping, clean connector routing, no unsolicited title/footer chrome, and `shape: 'circle'` on numbered badges.
+2. **Telemetry First, PNG Second:** Inspect the returned `layout` summary and top-level `warnings[]` (Invariant 8) to verify geometry and catch stale routes—never read or grep the rendered `.svg` file. Confirm `warnings: []` and check the `image/png` block for zero text clipping, clean connector routing, no unsolicited title/footer chrome, and `shape: 'circle'` on numbered badges. **Verify visual composition, not just the warning count:** cyclic `ring` diagrams must show evenly spaced cards joined by co-circular arcs, satellites sitting clear of the ring, and peer cards that never overlap.
 3. **Present Progress & Options:** Share the rendered diagram path, highlight any key layout choices made, and either propose 2–3 next-step refinements or ask the user to confirm completion.

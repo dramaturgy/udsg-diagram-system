@@ -9,9 +9,22 @@
 
 import type { EntityID, UniversalDiagramSceneGraph } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
-import { roundCoord, type BoundingBox, type Point2D } from "./geometry.js";
+import * as polygonClippingNs from "polygon-clipping";
+import {
+  roundCoord,
+  type BoundingBox,
+  type MultiPolygonGeometry,
+  type Point2D,
+  type PolygonRing,
+} from "./geometry.js";
 import type { Pass3State } from "./pass3-booleans.js";
 import type { Pass4State, RoutedPathResult } from "./pass4-routing.js";
+
+type PolygonClippingModule = typeof polygonClippingNs;
+const polygonClipping: PolygonClippingModule =
+  "default" in polygonClippingNs && polygonClippingNs.default
+    ? (polygonClippingNs.default as PolygonClippingModule)
+    : polygonClippingNs;
 
 export type LayoutWarningCode =
   | "LABEL_OVERLAP"
@@ -20,7 +33,8 @@ export type LayoutWarningCode =
   | "SEGMENT_ON_BORDER"
   | "PATH_COLLINEAR_OVERLAP"
   | "PATH_CROSSING"
-  | "SHORT_SEGMENT";
+  | "SHORT_SEGMENT"
+  | "REGION_OVERLAP";
 
 export interface LayoutWarning {
   code: LayoutWarningCode;
@@ -539,6 +553,164 @@ function detectShortSegments(
   return warnings;
 }
 
+// ============================================================================
+// REGION_OVERLAP: LAYOUT-INTEGRITY DIAGNOSTIC (Milestone-14 §2)
+// ============================================================================
+
+/** Signed-area sum of a closed ring (shoelace). */
+function ringArea(ring: PolygonRing): number {
+  let area = 0;
+  for (let i = 0; i + 1 < ring.length; i++) {
+    const [x0, y0] = ring[i]!;
+    const [x1, y1] = ring[i + 1]!;
+    area += x0 * y1 - x1 * y0;
+  }
+  return area / 2;
+}
+
+/** Net area (outer rings minus holes) of a `MultiPolygonGeometry`. */
+function multiPolygonArea(multiPoly: MultiPolygonGeometry): number {
+  let total = 0;
+  for (const poly of multiPoly) {
+    if (poly.length === 0) continue;
+    total += Math.abs(ringArea(poly[0]!));
+    for (let r = 1; r < poly.length; r++) {
+      total -= Math.abs(ringArea(poly[r]!));
+    }
+  }
+  return Math.max(0, total);
+}
+
+/**
+ * Builds a transitive ancestry map (`Region` -> ancestor `Region` IDs) across
+ * `ContainConstraint` parent/child links and nested `Field.parentRegionId` hosting.
+ */
+function buildRegionAncestors(
+  sceneGraph: UniversalDiagramSceneGraph
+): Map<EntityID, Set<EntityID>> {
+  const parentOf = new Map<EntityID, EntityID>();
+
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "contain") continue;
+    for (const childId of cst.childIds) {
+      if (!sceneGraph.entities.regions[childId]) continue;
+      if (!parentOf.has(childId)) {
+        parentOf.set(childId, cst.parentRegionId);
+      }
+    }
+  }
+
+  // Nested composite Fields host all of their member Regions inside `parentRegionId`.
+  for (const field of Object.values(sceneGraph.entities.fields)) {
+    if (!field.parentRegionId) continue;
+    for (const region of Object.values(sceneGraph.entities.regions)) {
+      if (region.fieldId !== field.id) continue;
+      if (!parentOf.has(region.id)) {
+        parentOf.set(region.id, field.parentRegionId);
+      }
+    }
+  }
+
+  const ancestorsOf = new Map<EntityID, Set<EntityID>>();
+  for (const regionId of Object.keys(sceneGraph.entities.regions)) {
+    const chain = new Set<EntityID>();
+    const seen = new Set<EntityID>([regionId]);
+    let cursor = parentOf.get(regionId);
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      chain.add(cursor);
+      cursor = parentOf.get(cursor);
+    }
+    ancestorsOf.set(regionId, chain);
+  }
+  return ancestorsOf;
+}
+
+/**
+ * Flags pairs of `Region`s in the same `Field` whose true polygon intersection area
+ * exceeds `1px²`. Direct/transitive containment (`ContainConstraint` + nested `Field`
+ * hosting) is exempt, as are `derived` / `boundary_driven` (Venn) Regions and
+ * `zone.overlap.*` semantic roles. A zone (`zone.*`) overlapping a non-zone is treated
+ * as grouping/containment (exempt); two zones overlapping still warn.
+ */
+function detectRegionOverlaps(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3: Pass3State,
+  regionIds: readonly EntityID[]
+): LayoutWarning[] {
+  const warnings: LayoutWarning[] = [];
+  const ancestorsOf = buildRegionAncestors(sceneGraph);
+
+  const isExemptRole = (rid: EntityID): boolean => {
+    const reg = sceneGraph.entities.regions[rid];
+    if (!reg) return true;
+    if (reg.definition.mode === "derived") return true;
+    if (reg.definition.mode === "boundary_driven") return true;
+    if (reg.semanticRole.startsWith("zone.overlap.")) return true;
+    return false;
+  };
+
+  const isZone = (rid: EntityID): boolean =>
+    (sceneGraph.entities.regions[rid]?.semanticRole ?? "").startsWith("zone.");
+
+  const byField = new Map<EntityID, EntityID[]>();
+  for (const rid of regionIds) {
+    const reg = sceneGraph.entities.regions[rid];
+    if (!reg) continue;
+    const list = byField.get(reg.fieldId) ?? [];
+    list.push(rid);
+    byField.set(reg.fieldId, list);
+  }
+
+  for (const fieldRegionIds of byField.values()) {
+    const ids = [...fieldRegionIds].sort((a, b) => a.localeCompare(b));
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = ids[i]!;
+        const b = ids[j]!;
+        if (isExemptRole(a) || isExemptRole(b)) continue;
+        if (isZone(a) !== isZone(b)) continue;
+        if (ancestorsOf.get(a)?.has(b) || ancestorsOf.get(b)?.has(a)) continue;
+
+        const ga = pass3.regions.get(a);
+        const gb = pass3.regions.get(b);
+        if (!ga || !gb || ga.polygons.length === 0 || gb.polygons.length === 0) {
+          continue;
+        }
+
+        const ab = ga.bounds;
+        const bb = gb.bounds;
+        const overlapX =
+          Math.min(ab.x + ab.width, bb.x + bb.width) - Math.max(ab.x, bb.x);
+        const overlapY =
+          Math.min(ab.y + ab.height, bb.y + bb.height) - Math.max(ab.y, bb.y);
+        if (overlapX <= 0.5 || overlapY <= 0.5) continue;
+
+        let area = 0;
+        try {
+          area = multiPolygonArea(
+            polygonClipping.intersection(ga.polygons, gb.polygons)
+          );
+        } catch {
+          area = 0;
+        }
+
+        if (area > 1) {
+          warnings.push(
+            createLayoutWarning(
+              "REGION_OVERLAP",
+              `Regions "${a}" and "${b}" overlap by ~${roundCoord(area)}px².`,
+              [a, b]
+            )
+          );
+        }
+      }
+    }
+  }
+
+  return warnings;
+}
+
 /**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
  * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
@@ -567,5 +739,6 @@ export function detectPostLayoutWarnings(
     ...detectPathCollinearOverlap(pass4, minOverlap, pathIds),
     ...detectPathCrossings(pass4, pathIds),
     ...detectShortSegments(sceneGraph, pass4, pathIds),
+    ...detectRegionOverlaps(sceneGraph, pass3, regionIds),
   ];
 }

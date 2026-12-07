@@ -4,6 +4,7 @@ import type {
   Field,
   Path,
   PathEndpoint,
+  Region,
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver } from "@udsg/tokens";
@@ -16,6 +17,7 @@ import {
   computePointsBounds,
   computePolylineLength,
   pointAndTangentAtFraction,
+  pointInMultiPolygon,
   roundCoord,
   sampleCubicBezier,
   simplifyPolyline,
@@ -51,6 +53,12 @@ export type PathCurveGeometry =
       ry: number;
       largeArcFlag: 0 | 1;
       sweepFlag: 0 | 1;
+      /**
+       * Exact circle center / radius for co-circular polar arcs (Milestone-14 §1).
+       * Carried for tests/telemetry; `formatCurveSvgPath` emits from `start`/`end`/`rx`/`ry`.
+       */
+      center?: Point2D;
+      radius?: number;
     };
 
 export interface RoutedPathResult {
@@ -1430,6 +1438,222 @@ function routePolarArc(
   };
 }
 
+// ============================================================================
+// §1: CO-CIRCULAR POLAR ARC ROUTING (Milestone-14)
+// ============================================================================
+
+const TAU = Math.PI * 2;
+/** Same-radius tolerance for co-circular arc activation (`|rStart - rEnd|`). */
+const CO_CIRCULAR_RADIUS_EPS = 0.01;
+
+/**
+ * Intersects a circle (`origin`, `R`) with a line segment `[p0, p1]`, returning the
+ * (0..2) intersection points.
+ */
+function intersectSegmentCircle(
+  p0: Point2D,
+  p1: Point2D,
+  origin: Point2D,
+  R: number
+): Point2D[] {
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const fx = p0.x - origin.x;
+  const fy = p0.y - origin.y;
+  const a = dx * dx + dy * dy;
+  if (a <= 1e-12) return [];
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - R * R;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return [];
+  const sq = Math.sqrt(disc);
+  const out: Point2D[] = [];
+  for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
+    if (t >= -1e-9 && t <= 1 + 1e-9) {
+      out.push({ x: p0.x + dx * t, y: p0.y + dy * t });
+    }
+  }
+  return out;
+}
+
+/** Sweep-direction angular parameter (`[0, 2π)`) of `pt` relative to `thetaStart`. */
+function sweepParamOf(
+  pt: Point2D,
+  origin: Point2D,
+  thetaStart: number,
+  sweepSign: 1 | -1
+): number {
+  const theta = Math.atan2(pt.y - origin.y, pt.x - origin.x);
+  const delta = sweepSign > 0 ? theta - thetaStart : thetaStart - theta;
+  return ((delta % TAU) + TAU) % TAU;
+}
+
+/** Point on the circle at sweep parameter `s` (advancing from `thetaStart`). */
+function pointAtSweep(
+  s: number,
+  origin: Point2D,
+  R: number,
+  thetaStart: number,
+  sweepSign: 1 | -1
+): Point2D {
+  const theta = thetaStart + sweepSign * s;
+  return {
+    x: origin.x + R * Math.cos(theta),
+    y: origin.y + R * Math.sin(theta),
+  };
+}
+
+interface CircleCrossing {
+  s: number;
+  point: Point2D;
+}
+
+/** Collects all circle-vs-region-perimeter crossings with their sweep parameters. */
+function collectCircleCrossings(
+  reg: Pass3RegionGeometry,
+  origin: Point2D,
+  R: number,
+  thetaStart: number,
+  sweepSign: 1 | -1
+): CircleCrossing[] {
+  const crossings: CircleCrossing[] = [];
+  for (const poly of reg.polygons) {
+    for (const ring of poly) {
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const p0 = { x: ring[i]![0], y: ring[i]![1] };
+        const p1 = { x: ring[i + 1]![0], y: ring[i + 1]![1] };
+        for (const hit of intersectSegmentCircle(p0, p1, origin, R)) {
+          crossings.push({
+            s: sweepParamOf(hit, origin, thetaStart, sweepSign),
+            point: hit,
+          });
+        }
+      }
+    }
+  }
+  return crossings;
+}
+
+/**
+ * §1: resolves a true co-circular polar `arc` between two same-radius `Region`s by
+ * intersecting the shared solved circle directly against each card's solved perimeter.
+ * Returns `null` when the arc is not eligible (explicit port lock, authored `waypoints`,
+ * unequal radii, inverted sweep, or a sibling-card graze) so the caller falls back to
+ * standard chord-bulge routing.
+ */
+function resolveCoCircularArc(
+  path: Path,
+  startTargetId: EntityID,
+  endTargetId: EntityID,
+  origin: Point2D,
+  field: Field | undefined,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
+  regionEntities: Readonly<Record<EntityID, Region>>
+): PolarArcResult | null {
+  if (path.waypoints && path.waypoints.length > 0) return null;
+  if (path.start.port && path.start.port !== "auto") return null;
+  if (path.end.port && path.end.port !== "auto") return null;
+
+  const A = pass3Regions.get(startTargetId);
+  const B = pass3Regions.get(endTargetId);
+  if (!A || !B || A.polygons.length === 0 || B.polygons.length === 0) return null;
+
+  const rStart = Math.hypot(A.centroid.x - origin.x, A.centroid.y - origin.y);
+  const rEnd = Math.hypot(B.centroid.x - origin.x, B.centroid.y - origin.y);
+  if (rStart <= 1e-6 || Math.abs(rStart - rEnd) > CO_CIRCULAR_RADIUS_EPS) {
+    return null;
+  }
+  const R = (rStart + rEnd) / 2;
+
+  const startAngleDeg = field?.polarConfig?.startAngleDeg ?? 0;
+  const endAngleDeg = field?.polarConfig?.endAngleDeg ?? 360;
+  const sweepSign: 1 | -1 = endAngleDeg >= startAngleDeg ? 1 : -1;
+
+  const thetaA = Math.atan2(A.centroid.y - origin.y, A.centroid.x - origin.x);
+
+  const isInsideAt = (
+    s: number,
+    reg: Pass3RegionGeometry,
+    eps: number
+  ): boolean => {
+    const pt = pointAtSweep(s + eps, origin, R, thetaA, sweepSign);
+    return pointInMultiPolygon(pt, reg.polygons);
+  };
+
+  // P_end: the first crossing that enters B along the sweep direction (near edge of B).
+  const bCrossings = collectCircleCrossings(
+    B,
+    origin,
+    R,
+    thetaA,
+    sweepSign
+  ).sort((a, b) => a.s - b.s);
+  let endCrossing: CircleCrossing | null = null;
+  for (const c of bCrossings) {
+    if (!isInsideAt(c.s, B, -1e-3) && isInsideAt(c.s, B, 1e-3)) {
+      endCrossing = c;
+      break;
+    }
+  }
+  if (!endCrossing) return null;
+
+  // P_start: the last exit crossing of A encountered before entering B (far edge of A).
+  const aCrossings = collectCircleCrossings(A, origin, R, thetaA, sweepSign)
+    .filter((c) => c.s < endCrossing!.s - 1e-6)
+    .sort((a, b) => a.s - b.s);
+  let startCrossing: CircleCrossing | null = null;
+  for (const c of aCrossings) {
+    if (isInsideAt(c.s, A, -1e-3) && !isInsideAt(c.s, A, 1e-3)) {
+      startCrossing = c;
+    }
+  }
+  if (!startCrossing) return null;
+
+  const arcDelta = endCrossing.s - startCrossing.s;
+  if (arcDelta <= 1e-6) return null;
+
+  const largeArcFlag: 0 | 1 = arcDelta > Math.PI ? 1 : 0;
+  const sweepFlag: 0 | 1 = sweepSign > 0 ? 1 : 0;
+
+  const segs = Math.max(12, Math.ceil(arcDelta / (Math.PI / 16)));
+  const points: Point2D[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const s = startCrossing.s + arcDelta * (i / segs);
+    points.push(pointAtSweep(s, origin, R, thetaA, sweepSign));
+  }
+  points[0] = { ...startCrossing.point };
+  points[points.length - 1] = { ...endCrossing.point };
+
+  // Sibling-card graze fallback: only same-ring Regions ("the same ring") count.
+  for (const [rid, reg] of pass3Regions) {
+    if (rid === startTargetId || rid === endTargetId) continue;
+    if (regionEntities[rid]?.fieldId !== path.fieldId) continue;
+    if (reg.polygons.length === 0) continue;
+    const r = Math.hypot(reg.centroid.x - origin.x, reg.centroid.y - origin.y);
+    if (Math.abs(r - R) > CO_CIRCULAR_RADIUS_EPS) continue;
+    for (const pt of points) {
+      if (pointInMultiPolygon(pt, reg.polygons)) {
+        return null;
+      }
+    }
+  }
+
+  return {
+    points,
+    curveGeometry: {
+      kind: "arc",
+      start: { ...startCrossing.point },
+      end: { ...endCrossing.point },
+      rx: R,
+      ry: R,
+      largeArcFlag,
+      sweepFlag,
+      center: { x: origin.x, y: origin.y },
+      radius: R,
+    },
+  };
+}
+
 function routeOrthogonalPath(
   path: Path,
   startPt: Point2D,
@@ -2783,6 +3007,20 @@ export function runPass4Routing(
       }
     }
 
+    // §1: co-circular polar arc — same-radius auto `arc`s route along the exact shared circle.
+    const coCircularArc =
+      arcOrigin && path.curveType === "arc"
+        ? resolveCoCircularArc(
+            path,
+            startTargetId,
+            endTargetId,
+            arcOrigin,
+            sceneGraph.entities.fields[path.fieldId],
+            pass3.regions,
+            sceneGraph.entities.regions
+          )
+        : null;
+
     const startAttach = resolveEndpointPointAndPort(
       path.start,
       startTargetId,
@@ -2842,7 +3080,11 @@ export function runPass4Routing(
       const fieldLayout = pass2.fields.get(path.fieldId);
       const origin = fieldLayout?.polarOrigin;
 
-      if (origin) {
+      if (coCircularArc) {
+        // §1: exact co-circular trajectory on the shared solved circle.
+        points = coCircularArc.points;
+        curveGeometry = coCircularArc.curveGeometry;
+      } else if (origin) {
         const adjacentIds = Object.keys(sceneGraph.entities.regions)
           .filter(
             (rid) =>

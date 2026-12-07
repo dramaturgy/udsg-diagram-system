@@ -58,7 +58,7 @@ export interface CreateDiagramParams {
 export interface CreateDiagramMetadata extends DiagramArtifactMetadata {
   operation: "create_diagram";
   inputKind: "macro" | "scene_graph";
-  macro?: "flowchart" | "sequence";
+  macro?: "flowchart" | "sequence" | "ring";
 }
 
 export function executeCreateDiagram(

@@ -80,6 +80,8 @@ export interface SolvedPath {
   /** Direction-changing interior vertices (`0` for straight runs and non-polyline curves) */
   bendCount: number;
   points: Point2D[];
+  /** Emitted curve geometry (co-circular polar arcs carry exact `center`/`radius`). */
+  curveGeometry: PathCurveGeometry;
   svgPathData: string;
   totalLength: number;
   bounds: BoundingBox;
@@ -136,6 +138,9 @@ function shiftCurveGeometry(
       ...curve,
       start: { x: curve.start.x + dx, y: curve.start.y + dy },
       end: { x: curve.end.x + dx, y: curve.end.y + dy },
+      ...(curve.center
+        ? { center: { x: curve.center.x + dx, y: curve.center.y + dy } }
+        : {}),
     };
   }
   return curve;
@@ -376,6 +381,7 @@ export function solveSceneGraph(
       bendCount:
         rp.curveGeometry.kind === "polyline" ? countPolylineBends(rp.points) : 0,
       points: shiftedPoints,
+      curveGeometry: shiftedCurve,
       svgPathData,
       totalLength: roundCoord(rp.totalLength),
       bounds: pathBounds,

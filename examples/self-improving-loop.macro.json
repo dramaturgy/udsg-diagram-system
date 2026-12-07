@@ -1,0 +1,59 @@
+{
+  "macro": "ring",
+  "themeId": "blueprint-light",
+  "startAngleDeg": -90,
+  "nodes": [
+    {
+      "id": "execute",
+      "label": "Execute Task",
+      "badge": "1",
+      "semanticRole": "entity.accent",
+      "icon": "activity",
+      "maxLabelWidth": 120,
+      "edgeLabel": "run traces + eval"
+    },
+    {
+      "id": "collect",
+      "label": "Collect Traces",
+      "badge": "2",
+      "icon": "file",
+      "maxLabelWidth": 120
+    },
+    {
+      "id": "analyze",
+      "label": "Analyze Failures",
+      "badge": "3",
+      "icon": "search",
+      "maxLabelWidth": 120
+    },
+    {
+      "id": "propose",
+      "label": "Propose Patch",
+      "badge": "4",
+      "icon": "code",
+      "maxLabelWidth": 120
+    },
+    {
+      "id": "validate",
+      "label": "Validate on Golden Dataset",
+      "badge": "5",
+      "semanticRole": "entity.status.success",
+      "icon": "check",
+      "maxLabelWidth": 130
+    }
+  ],
+  "satellites": [
+    {
+      "id": "guardrail",
+      "label": "Human-in-the-Loop Guardrail",
+      "semanticRole": "entity.status.warning",
+      "attachedTo": [
+        { "node": "execute" },
+        { "node": "validate" }
+      ],
+      "angleDeg": -90,
+      "ringRadius": 300,
+      "maxLabelWidth": 150
+    }
+  ]
+}

@@ -10,9 +10,13 @@ import {
   compileSequenceMacro,
   type SequenceMacroInput,
 } from "./macros/sequence.macro.js";
+import {
+  compileRingMacro,
+  type RingMacroInput,
+} from "./macros/ring.macro.js";
 import { assertReferentialIntegrity } from "./patch-engine.js";
 
-export type MacroInput = FlowchartMacroInput | SequenceMacroInput;
+export type MacroInput = FlowchartMacroInput | SequenceMacroInput | RingMacroInput;
 
 /**
  * Type guard checking whether an input payload is a high-level UDSG Macro.
@@ -20,7 +24,7 @@ export type MacroInput = FlowchartMacroInput | SequenceMacroInput;
 export function isMacroInput(value: unknown): value is MacroInput {
   if (typeof value !== "object" || value === null) return false;
   const macro = (value as { macro?: unknown }).macro;
-  return macro === "flowchart" || macro === "sequence";
+  return macro === "flowchart" || macro === "sequence" || macro === "ring";
 }
 
 /**
@@ -38,6 +42,10 @@ export function compileMacro(input: MacroInput): UniversalDiagramSceneGraph {
     }
     case "sequence": {
       graph = compileSequenceMacro(input);
+      break;
+    }
+    case "ring": {
+      graph = compileRingMacro(input);
       break;
     }
     default: {

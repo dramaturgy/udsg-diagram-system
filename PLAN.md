@@ -456,3 +456,108 @@ This document tracks completed engineering milestones and the active implementat
 - Update guardrail assertions: `packages/renderer/__tests__/skill-recipes.test.ts` (version-header test → `v1.2.3`; add `SHORT_SEGMENT` to both warning-code lists) and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.2.2` assertions → `1.2.3`).
 - Rebuild `packages/opencode-plugin/` (`npm run build` re-bundles `dist/mcp-server.js` / `dist/cli.js` and re-copies `fonts/` + `skills/universal-diagram/`), then run the full gate: `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`.
 - **Milestone bookkeeping (executor):** set this heading and every `| status:` marker to `DONE`, add `**Commit:** <hash>` under the heading (matching Milestone-1–7 style), record the verification results, and never weaken goldens to pass.
+
+---
+
+## Milestone-14 — `v1.2.4` Co-Circular Polar Arcs, `REGION_OVERLAP` Guardrail & Universal `ring` Macro | status: DONE
+
+**Commit:** `TBD`
+
+### Verification (executor)
+
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **18 files / 144 tests**, `npm run test:schema` **13 tests**, `npm run test:golden` **3 fixtures**.
+- **Golden byte-parity:** `examples/auth-sequence.*` and `examples/live-test.*` remain **byte-identical** (`.udsg.json` / `.svg` / `.png`) — never regenerated. `examples/self-improving-loop.{macro.json,udsg.json,svg,png}` is a **newly committed** golden, rendered from the `ring` macro with `warnings: []` and visually verified.
+- **Determinism:** co-circular arc tests, the `ring` macro test, and the golden render re-run byte-identically across repeated solves (`JSON.stringify` / `Buffer.compare`).
+- **Sanity baseline:** the pre-implementation gate also passed (15 files / 131 tests, 13 schema, 2 golden), confirming no pre-existing breakage was masked.
+
+### Scope (`packages/schema/`, `packages/compiler/`, `packages/solver/`, `packages/mcp-server/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`)
+
+> **Renderer is out of scope:** `packages/renderer/` source requires **zero changes** — `svg-renderer.ts` renders the solver-provided `svgPathData` (`M … A …`) verbatim (`svg-renderer.ts:373–383`) and its `<marker>` defs already set `orient="auto"` (`svg-renderer.ts:152–186`), so arc trajectories and arrowhead tangents follow the solved circle automatically. Only `packages/renderer/__tests__/` (recipe/guardrail assertions) changes.
+
+**Why:** Standard `curveType: "arc"` routes each connector using an independent local chord bulge, turning cyclic polar diagrams into scalloped polygons whose arrows miss their siblings' trajectories instead of forming a true circle. In addition, overlapping cards on tight rings ship with `warnings: []`, and agents lack a first-class macro for cyclic rings with outer satellites. Milestone-14 makes same-radius `polar` arcs truly co-circular (clipped dynamically at each card's solved perimeter), adds transitive `REGION_OVERLAP` detection, honors polar `gapToken` / auto-sizing, and introduces the `ring` macro.
+
+### Implementation Plan
+
+#### 1. Co-Circular Polar Arc Routing & Exact Perimeter Clipping (`packages/solver/pass4-routing.ts`, `packages/solver/solver.ts`) | status: DONE
+- **Activation criteria (default — no opt-in flag):** When a `Path` has `curveType: "arc"`, lives in a `mode: "polar"` field with solved center $(cx, cy)$, has no explicit `start.port` / `end.port` override (`"auto"` or omitted), has no authored `waypoints[]`, and its `start` and `end` `Region` **centers** sit at the same radius $R$ from $(cx, cy)$ within `1e-2` tolerance (`|rStart - rEnd| <= 0.01`, `R > 0`). This is the default for **every** same-radius auto `arc` in a `polar` field; hub-and-spoke (`rStart != rEnd`) and port-locked arcs keep existing chord-bulge routing.
+- **Sweep direction & `largeArcFlag` (cyclic node order — never shortest-arc):** Drive angular progression from the field's `polarConfig` direction (`endAngleDeg >= startAngleDeg` → clockwise in screen coordinates; `<` → counter-clockwise) so ring connectors always follow stage order (N1 → N2 → N3 → N1). Take the **cycle-consistent** angular step $\Delta\theta \in (0, 2\pi)$ from $\theta_{\text{start}}$ to $\theta_{\text{end}}$ (do **not** collapse to the shorter arc) and set `largeArcFlag = Δθ > π ? 1 : 0`.
+- **Exact circle-vs-perimeter intersection:** Intersect the circle $C = (cx, cy, R)$ directly against the solved boundary polygon/segments (`pass3.regions[id]`) of the source region $A$ and target region $B$ (accounting for dynamic card width, height, corner radius, or circular shape):
+  - $P_{\text{start}}$: the **last** boundary crossing encountered while **exiting** region $A$ along the sweep direction (the far edge of $A$).
+  - $P_{\text{end}}$: the **first** boundary crossing encountered while **entering** region $B$ along the sweep direction (the near edge of $B$).
+  - Resolve coincident/rounded-corner multi-crossings deterministically by sweep parameter (monotonic, non-decreasing angular order).
+- **Emit exact circular arc geometry:** Output `curveGeometry` / SVG arc parameters (`radius: R`, `center: { x: cx, y: cy }`, `largeArcFlag`, `sweepFlag`, `start: P_start`, `end: P_end`) so `formatCurveSvgPath` emits `M P_start.x P_start.y A R R 0 largeArc sweep P_end.x P_end.y`—guaranteeing every arc lies on the exact same circle $(cx, cy, R)$ and arrow tips follow the exact tangent trajectory into the next card.
+- **Arc endpoints on the circle:** Set `start`/`end` from $P_{\text{start}}$ / $P_{\text{end}}$ (both on $C$ and on their card's solved perimeter) so `SolvedPath.points`, `SolvedPath.bounds`, and `svgPathData` agree 1:1.
+- **No renderer change required:** `svg-renderer.ts` renders the solved `svgPathData` (`M … A …`) verbatim and its `<marker>` defs already use `orient="auto"` (`svg-renderer.ts:152–186`), so arrowheads auto-orient to the arc tangent at $P_{\text{end}}$ with zero renderer source edits.
+- **Translate `center` in `shiftCurveGeometry` (`packages/solver/solver.ts`):** `PathCurveGeometry`'s `arc` variant gains `center: { x, y }` (and `radius`); the post-Pass-4 canvas-margin shift (`shiftCurveGeometry`, `solver.ts:119–142`) currently translates only `start`/`end`, so it **must also translate `center`** by `(dx, dy)` to keep the circle consistent with the shifted endpoints. `formatCurveSvgPath` continues to emit from `start`/`end`/`rx`/`ry` (the `center`/`radius` fields are carried for tests/telemetry and future consumers).
+- **Overlap / inversion fallback:** If $A$ and $B$ overlap such that the swept arc angle from $P_{\text{start}}$ to $P_{\text{end}}$ inverts ($\le 0$ along the sweep direction), **or** the straight co-circular arc would graze a sibling card in the same ring (verified against adjacent `pass3.regions`), fall back to standard chord-bulge routing while `REGION_OVERLAP` (§2) flags any genuine card collision.
+- **Preserve existing non-concentric / port-locked arcs:** Hub-and-spoke arcs (`rStart != rEnd`, e.g. recipe §1B) and arcs with explicit `port` locks continue using existing chord-bulge routing unchanged.
+
+#### 2. `REGION_OVERLAP` Layout-Integrity Diagnostic (`packages/solver/diagnostics.ts`, `packages/solver/solver.ts`, `packages/mcp-server/`) | status: DONE
+- Add `"REGION_OVERLAP"` to `LayoutWarningCode`; add `detectRegionOverlaps(sceneGraph, pass3, regionIds)` and invoke it from `detectPostLayoutWarnings`.
+- **Detection:** Group `Region`s by `fieldId`; for each id-sorted pair with a `> 0.5px` AABB overlap on both axes, compute true polygon-intersection area via `polygon-clipping` `intersection()` on `pass3.regions[id].polygons`. Flag when intersection area `> 1px²`.
+- **Transitive containment exclusion:** Build a parent/ancestor map across all `ContainConstraint.parentRegionId -> childIds` and nested `Field.parentRegionId` links. Exempt any pair where one region is a direct or transitive ancestor of the other (e.g., `zone.boundary -> card -> circular badge` exempts `(zone, badge)`).
+- **Non-containment exemptions:** Exempt pairs where either region has `definition.mode` `"derived"` or `"boundary_driven"` (Venn intersections) or `semanticRole` starting with `"zone.overlap."`. Do not exempt `zone.boundary` / `zone.lane` wholesale so genuine zone-vs-zone collisions still warn.
+- **Emission:** `createLayoutWarning("REGION_OVERLAP", 'Regions "A" and "B" overlap by ~<area>px².', [A, B])`; verify `examples/auth-sequence.udsg.json` and `examples/live-test.udsg.json` remain at `warnings: []`.
+- **Propagate the new code:** `REGION_OVERLAP` must also be added to the `SKILL.md` (Invariant 8) and `references/udsg-spec.md` (§5 warning table) docs **and** to the `skill-recipes.test.ts` warning-code allowlists (see §6); warnings otherwise flow to MCP responses unchanged.
+
+#### 3. Polar Composition Correctness (`packages/solver/pass2-fields.ts`) | status: DONE
+- **Honor `DistributeConstraint.gapToken` on `axis: "angular"`:** Replace hardcoded `chordGap` with the angular ring's declared `gapToken` (fallback `space.lg`) across both `circumferenceRadius` and `pairwiseMinRadius`.
+- **Fix `"auto"` `radial` track sizing:** When the first radial track has `size: "auto"` and ring-sizing members exist, size it to `max(autoSize, 2 * (baseRingRadius - innerRadius))` — equivalently `max(autoSize, 2 * baseRingRadius * (1 - innerRadiusRatio))` — so a `center`-aligned node's band midpoint (`band.start + band.size / 2`, bands stack from `innerRadius`) lands at `>= baseRingRadius` and cards never collapse into overlap. The naive `2 * baseRingRadius` is only correct when `innerRadius === 0`.
+- Keep `radius spread = 0` (true circle) and keep `warnings[]` objective (no subjective hole-ratio warning).
+
+#### 4. `ring` Macro — Universal Polar Cycle Composer (`packages/compiler/macros/ring.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`) | status: DONE
+- **Input (`RingMacroInput`):**
+  ```jsonc
+  {
+    "macro": "ring",
+    "themeId": "blueprint-light",
+    "direction": "cw",              // "cw" | "ccw", default "cw"
+    "startAngleDeg": -90,           // default top
+    "ringRadius": 180,              // optional; omit -> auto tight non-overlapping ring
+    "nodes": [
+      { "id": "execute", "label": "Execute Task", "badge": "1",
+        "semanticRole": "entity.accent", "icon": "activity", "maxLabelWidth": 130,
+        "edgeLabel": "run traces + eval" }
+    ],
+    "satellites": [
+      { "id": "guardrail", "label": "Human-in-the-Loop Guardrail",
+        "semanticRole": "entity.status.warning",
+        "attachedTo": [{ "node": "execute" }, { "node": "validate" }],
+        "angleDeg": -90, "ringRadius": 320 }
+    ]
+  }
+
+  ```
+
+(`attachedTo` accepts bare node IDs `"execute"` or `{ node, label? }` objects.)
+
+- **Tracks & constraints:** Emit `radial` tracks `rad_ring` (index 0) and `rad_satellite` (index 1) plus per-item `angular` tracks and `DistributeConstraint(axis: "angular", gapToken)`. Emit `polarConfig.innerRadiusRatio: 0` so `size: 2 * ringRadius` places ring-node centers exactly on `ringRadius` (bands stack from `innerRadius = 0`). When `ringRadius` is omitted, set `rad_ring` / `rad_satellite` to `size: "auto"`; when `ringRadius` is supplied, set `rad_ring` `size: 2 * ringRadius` and default `rad_satellite` to `2 * (satelliteRadius - ringRadius)` when satellite `ringRadius` is provided, or `"auto"` when omitted. Never emit `AlignConstraint(axis: "radial")` (the schema only supports `"x" | "y"`); radial placement uses `track` constraints exclusively.
+- **Co-circular ring arcs & satellite arcs:**
+  - Ring connectors (`connector.sync`, `curveType: "arc"`): **omit `start.port` and `end.port`** so §1's co-circular perimeter intersection routes every ring segment along the exact shared circle $(cx, cy, R)$.
+  - Satellite connectors (`connector.async`, `curveType: "arc"`): assign angle-driven cardinal ports from the satellite's inner face toward the target ring node's outer face so satellite arrows never bow through the inner ring.
+  - Optional `edgeLabel` / attachment `label` compiles to `glyph.label.edge` + `AnchorConstraint(targetId: pathId, position: 0.5)`.
+- **Deterministic IDs & wiring:** `field_ring`, `reg_node_<id>`, `reg_badge_<id>`, `glyph_node_<id>`, `glyph_icon_<id>`, `reg_sat_<id>`, `glyph_sat_<id>`, `path_<from>_to_<to>`, `glyph_edge_<from>_<to>`. Wire `"ring"` into `MacroInput`, `isMacroInput`, `compileMacro`, and `packages/compiler/index.ts`.
+
+#### 5. Skill Docs & Recipes (`skills/universal-diagram/`) | status: DONE
+
+- `references/udsg-recipes.md` (`v1.2.4`): Rewrite §1A ("Circular Process Ring & Outer Satellite") to lead with `"macro": "ring"`, followed by a compact raw-UDSG fallback (omitting cardinal ports on same-radius `arc` connectors so they route co-circularly, with `maxWidth` labels and honored `gapToken`). **Keep Recipe §1B (hub-and-spoke) numerically at `warnings: []`** — co-circular routing must not activate there (`rStart != rEnd`).
+- `references/macros-catalog.md` (`v1.2.4`): Document the `"ring"` macro schema, co-circular arc behavior, generated IDs, and satellites.
+- `references/udsg-spec.md` (`v1.2.4`): Document co-circular `arc` intersection behavior in `polar` fields (cyclic-order sweep, `largeArcFlag = Δθ > π`, exit/enter crossing selection), angular `gapToken`, and the `REGION_OVERLAP` warning row + transitive containment exemptions.
+- `SKILL.md` (`v1.2.4`): Add `REGION_OVERLAP` to Invariant 8 and `### Stage 2` silent cleanup; add `ring` macro to `### Stage 1` (Flow & Topology) and `### Stage 2` Step 1; strengthen `## Pre-Delivery Verification Checklist` to verify visual composition alongside `warnings: []`.
+- `references/semantic-roles.md`: Version header bump `v1.2.3` → `v1.2.4`.
+- **Guardrail:** add `REGION_OVERLAP` to the warning-code allowlists asserted in `skill-recipes.test.ts` for both `SKILL.md` and `udsg-spec.md` (see §6), mirroring the Milestone-13 `SHORT_SEGMENT` pattern.
+
+#### 6. Tests & `self-improving-loop` Demo (`packages/solver/__tests__/`, `packages/compiler/__tests__/`, `packages/renderer/__tests__/`, `examples/`) | status: DONE
+
+- **Co-circular arc geometry tests (`packages/solver/__tests__/`):** Compile a 5-node ring with varying card widths (`width` 110–180px) and assert: (a) every arc's solved start and end points lie on the circle $(cx, cy, R)$ within `0.5px` **and** on each card's solved perimeter; (b) every arc emits circular `curveGeometry` centered at $(cx, cy)$ with radius $R$, `largeArcFlag = Δθ > π`, and a `sweepFlag` matching `polarConfig` cyclic order; (c) ring connectors traverse nodes in **stage order** (N1 → N2 → N3 → N1), never shortest-arc backwards; (d) hub-and-spoke unequal-radius arcs (`rStart != rEnd`) continue using chord-bulge routing.
+- **`REGION_OVERLAP` & auto-ring tests (`packages/solver/__tests__/region-overlap-diagnostics.test.ts`):** Overlapping peer cards fire `REGION_OVERLAP`; direct `contain`, transitive `zone -> card -> badge`, `zone.overlap.*`, `derived` regions, and both golden fixtures stay exempt; auto `rad_ring` with 5 wide cards produces zero overlaps and `warnings: []`.
+- **`ring` macro & recipe tests (`packages/compiler/__tests__/ring.macro.test.ts`, `packages/renderer/__tests__/skill-recipes.test.ts`):** Verify equidistant node centers, co-circular perimeter-clipped arcs, circular badges (`width == height`), satellite attachments, no `AlignConstraint(axis: "radial")`, and `warnings: []`.
+- **Warning-code allowlists (`packages/renderer/__tests__/skill-recipes.test.ts`):** Add `"REGION_OVERLAP"` to **both** hard-coded warning-code assertion lists — the `SKILL.md` guardrail list (Invariant 8, ~lines 208–217) and the `udsg-spec.md` §5 list (~lines 296–305) — so the docs and their tests stay in lockstep (same pattern Milestone-13 used for `SHORT_SEGMENT`).
+- **Regenerate `examples/self-improving-loop.{udsg.json,svg,png}`:** Build from the `ring` macro (5 numbered stage cards with co-circular arcs + outer `Human-in-the-Loop Guardrail` satellite attached to `Execute Task` and `Validate on Golden Dataset`), verify `warnings: []`, and visually inspect the PNG.
+- **Third golden block (`examples/__tests__/golden.test.ts`):** Add a new `it("compiles, solves, and renders examples/self-improving-loop … byte-identically")` block (mirroring the existing `auth-sequence` / `live-test` blocks) that compiles the `ring` macro, solves, renders `renderSvg`/`renderPng`, and byte-compares against the committed `.svg`/`.png` fixtures.
+- **Golden verification (mandatory):** `examples/auth-sequence.*` and `examples/live-test.*` must remain byte-identical; never regenerate those two fixtures — fix the solver change instead.
+
+#### 7. Release Version Bump (`1.2.3` → `1.2.4`) & Standalone Plugin Re-bundle | status: DONE
+
+- Bump `1.2.3` → `1.2.4` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`. Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
+- Mark Milestone-14 and all status markers `DONE` in `PLAN.md` with the commit hash, rebuild `packages/opencode-plugin/`, and run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`. Note `npm run test:golden` now covers **three** fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`); the first two must stay byte-identical while `self-improving-loop.*` is a newly committed golden.

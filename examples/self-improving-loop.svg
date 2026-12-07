@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 614.99 756.81" width="614.99" height="756.81">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+    <marker id="marker_arrow_open_end_8_1p5_hex_3B82F6" viewBox="0 0 8 8" refX="7.1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="614.99" height="756.81" fill="#F8FAFC"/>
+  <path id="path_analyze_to_propose" d="M 337.81 722.69 A 179.78 179.78 0 0 1 293.31 724.01" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_collect_to_analyze" d="M 488.67 523.01 A 179.78 179.78 0 0 1 450.95 656.94" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_execute_to_collect" d="M 407.06 393.54 A 179.78 179.78 0 0 1 466.4 455.94" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_propose_to_validate" d="M 169.54 656.94 A 179.78 179.78 0 0 1 131.82 523.01" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_validate_to_execute" d="M 154.09 455.94 A 179.78 179.78 0 0 1 213.44 393.54" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_guardrail_to_execute" d="M 360.99 97.6 A 331.81 331.81 0 0 0 310.25 331.71" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_guardrail_to_validate" d="M 259.5 97.6 A 365.11 365.11 0 0 0 35.9 489.48" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <rect id="reg_node_analyze" x="337.81" y="656.94" width="156.22" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_collect" x="379.47" y="455.94" width="203.52" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_execute" x="213.44" y="331.71" width="193.62" height="67.07" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_node_propose" x="103.68" y="656.94" width="201.77" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_validate" x="35.9" y="455.94" width="206.73" height="67.07" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_sat_guardrail" x="225.67" y="32" width="169.16" height="65.6" rx="8" ry="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <circle id="reg_badge_analyze" cx="395.35" cy="690.48" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_collect" cx="437.01" cy="489.48" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_execute" cx="270.98" cy="365.25" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_propose" cx="161.22" cy="690.48" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_validate" cx="93.44" cy="489.48" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <text id="glyph_badge_analyze" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="395.34" y="695.38">3</tspan></text>
+  <text id="glyph_badge_collect" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="437" y="494.38">2</tspan></text>
+  <text id="glyph_badge_execute" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="270.98" y="370.15">1</tspan></text>
+  <text id="glyph_badge_propose" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="161.22" y="695.38">4</tspan></text>
+  <text id="glyph_badge_validate" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="93.43" y="494.38">5</tspan></text>
+  <g id="glyph_icon_analyze" data-icon-key="search" transform="translate(353.81 680.48) scale(0.83 0.83)" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="16.5" y1="16.5" x2="21.5" y2="21.5"/></g>
+  <g id="glyph_icon_collect" data-icon-key="file" transform="translate(395.47 479.48) scale(0.83 0.83)" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5L14 2.5z"/><polyline points="14 2.5 14 8.5 20 8.5"/></g>
+  <g id="glyph_icon_execute" data-icon-key="activity" transform="translate(229.44 355.25) scale(0.83 0.83)" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></g>
+  <g id="glyph_icon_propose" data-icon-key="code" transform="translate(119.68 680.48) scale(0.83 0.83)" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></g>
+  <g id="glyph_icon_validate" data-icon-key="check" transform="translate(51.9 479.48) scale(0.83 0.83)" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><polyline points="8 12.5 10.8 15.3 16.5 9.2"/></g>
+  <text id="glyph_node_analyze" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="447.46" y="686.98">Analyze</tspan><tspan x="447.46" y="703.78">Failures</tspan></text>
+  <text id="glyph_node_collect" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="512.77" y="494.38">Collect Traces</tspan></text>
+  <text id="glyph_node_execute" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="341.79" y="370.15">Execute Task</tspan></text>
+  <text id="glyph_node_propose" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="236.11" y="695.38">Propose Patch</tspan></text>
+  <text id="glyph_node_validate" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="170.8" y="485.98">Validate on</tspan><tspan x="170.8" y="502.78">Golden Dataset</tspan></text>
+  <text id="glyph_sat_guardrail" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="310.25" y="61.3">Human-in-the-Loop</tspan><tspan x="310.25" y="78.1">Guardrail</tspan></text>
+  <g id="glyph_edge_execute_collect" data-glyph="edge-label"><rect x="449.52" y="412.53" width="122.07" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="510.55" y="424.98">run traces + eval</tspan></text></g>
+</svg>

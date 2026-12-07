@@ -3449,7 +3449,7 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     expect(leftStart.y).toBeCloseTo(cy, 1);
   });
 
-  it("produces tight symmetric bounds for an embedded odd-node polar ring with outward arcs clearing all card corners", () => {
+  it("produces tight symmetric bounds for an embedded odd-node polar ring with co-circular perimeter-clipped arcs", () => {
     const n = 5;
     const ids = Array.from({ length: n }, (_, i) => `reg_r${i}`);
     const regions: Record<string, unknown> = {
@@ -3535,7 +3535,6 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
 
     assertValidSceneGraph(scene);
     const resolver = createResolver();
-    const clearance = resolver.resolveNumericToken("space.xs", 6);
     const solved = solveSceneGraph(scene, resolver);
     const f = solved.fields.field_polar!;
     const origin = f.polarOrigin!;
@@ -3555,39 +3554,82 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     expect(f.bounds.width).toBeCloseTo(maxR - minL + 2 * fieldPad, 1);
     expect(f.bounds.height).toBeCloseTo(maxB - minT + 2 * fieldPad, 1);
 
-    const cornerPoints = (id: string): Point2D[] => {
+    // All same-radius cards sit on the shared solved ring.
+    const radii = ids.map((id) => {
       const b = solved.regions[id]!.bounds;
-      return [
-        { x: b.x, y: b.y },
-        { x: b.x + b.width, y: b.y },
-        { x: b.x, y: b.y + b.height },
-        { x: b.x + b.width, y: b.y + b.height },
-      ];
+      return Math.hypot(b.x + b.width / 2 - origin.x, b.y + b.height / 2 - origin.y);
+    });
+    const ringR = radii[0]!;
+    for (const r of radii) {
+      expect(r).toBeCloseTo(ringR, 1);
+    }
+
+    // Distance from a point to a solved Region polygon boundary.
+    const distanceToPerimeter = (pt: Point2D, id: string): number => {
+      let best = Number.POSITIVE_INFINITY;
+      for (const poly of solved.regions[id]!.polygons) {
+        for (const ring of poly) {
+          for (let k = 0; k + 1 < ring.length; k++) {
+            const ax = ring[k]![0];
+            const ay = ring[k]![1];
+            const bx = ring[k + 1]![0];
+            const by = ring[k + 1]![1];
+            const dx = bx - ax;
+            const dy = by - ay;
+            const len2 = dx * dx + dy * dy;
+            const t =
+              len2 > 0
+                ? Math.max(
+                    0,
+                    Math.min(1, ((pt.x - ax) * dx + (pt.y - ay) * dy) / len2)
+                  )
+                : 0;
+            best = Math.min(
+              best,
+              Math.hypot(pt.x - (ax + dx * t), pt.y - (ay + dy * t))
+            );
+          }
+        }
+      }
+      return best;
     };
 
+    // §1: same-radius auto `arc`s route co-circularly, clipped at each card perimeter.
     for (let i = 0; i < n; i++) {
       const sp = solved.paths[`arc_${i}`]!;
       const pts = sp.points;
       expect(pts.length).toBeGreaterThan(4);
 
+      // Every sampled point lies on the shared circle within 0.5px.
+      for (const q of pts) {
+        expect(
+          Math.abs(Math.hypot(q.x - origin.x, q.y - origin.y) - ringR)
+        ).toBeLessThanOrEqual(0.5);
+      }
+
+      const cg = sp.curveGeometry;
+      expect(cg.kind).toBe("arc");
+      if (cg.kind === "arc") {
+        expect(cg.radius).toBeCloseTo(ringR, 1);
+        expect(cg.rx).toBeCloseTo(ringR, 1);
+        expect(cg.center?.x).toBeCloseTo(origin.x, 1);
+        expect(cg.center?.y).toBeCloseTo(origin.y, 1);
+      }
+
+      // Endpoints sit on the source/target cards' solved perimeters.
+      expect(distanceToPerimeter(pts[0]!, ids[i]!)).toBeLessThanOrEqual(0.5);
+      expect(
+        distanceToPerimeter(pts[pts.length - 1]!, ids[(i + 1) % n]!)
+      ).toBeLessThanOrEqual(0.5);
+
+      // Outward bow: the arc mid-point is farther from the origin than the chord midpoint.
       const start = pts[0]!;
       const end = pts[pts.length - 1]!;
       const mid = pts[Math.floor(pts.length / 2)]!;
       const chordMid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-      const midDist = Math.hypot(mid.x - origin.x, mid.y - origin.y);
-      const chordDist = Math.hypot(chordMid.x - origin.x, chordMid.y - origin.y);
-      expect(midDist).toBeGreaterThan(chordDist);
-
-      // Every sampled point clears EVERY card corner (start, end, and adjacent) by >= space.xs
-      for (const rid of ids) {
-        for (const c of cornerPoints(rid)) {
-          let minDist = Number.POSITIVE_INFINITY;
-          for (const q of pts) {
-            minDist = Math.min(minDist, Math.hypot(q.x - c.x, q.y - c.y));
-          }
-          expect(minDist).toBeGreaterThanOrEqual(clearance - 0.5);
-        }
-      }
+      expect(Math.hypot(mid.x - origin.x, mid.y - origin.y)).toBeGreaterThan(
+        Math.hypot(chordMid.x - origin.x, chordMid.y - origin.y)
+      );
     }
   });
 

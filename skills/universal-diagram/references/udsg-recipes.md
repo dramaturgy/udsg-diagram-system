@@ -1,12 +1,34 @@
-# UDSG Atomic Layout Recipes (`v1.2.3` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.2.4` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
 ---
 
-## 1. Raw `polar` Rings & Radial Mindmaps
+## 1. Polar Rings, Radial Mindmaps & Cyclic Pipelines
 
-### 1A. Circular Process Ring (`polar` + `angular` Distribute + `shape: "circle"` Step Badges)
+### 1A. Circular Process Ring & Outer Satellite (`ring` macro; raw-`polar` fallback)
+
+**Preferred — the `ring` macro** composes an evenly spaced ring of numbered stage cards joined by **co-circular** connectors (each `arc` is clipped exactly at the shared solved circle, so arrowheads follow the ring tangent straight into the next card) plus optional outer **satellite** zones attached to one or more stages. Omit `ringRadius` for an auto tight non-overlapping ring; supply it for a fixed radius. See `references/macros-catalog.md` for the full schema.
+
+```json
+{
+  "macro": "ring",
+  "themeId": "blueprint-light",
+  "startAngleDeg": -90,
+  "nodes": [
+    { "id": "plan", "label": "Plan", "badge": "1", "semanticRole": "entity.accent", "maxLabelWidth": 120, "edgeLabel": "scope" },
+    { "id": "build", "label": "Build", "badge": "2", "maxLabelWidth": 120 },
+    { "id": "verify", "label": "Verify", "badge": "3", "semanticRole": "entity.status.success", "maxLabelWidth": 120 }
+  ],
+  "satellites": [
+    { "id": "guardrail", "label": "Human Review", "semanticRole": "entity.status.warning", "attachedTo": [{ "node": "plan" }, { "node": "verify" }], "angleDeg": -90, "ringRadius": 300, "maxLabelWidth": 140 }
+  ]
+}
+```
+
+#### Raw UDSG fallback
+
+For full manual control, emit a raw `polar` field. **Omit `start.port` / `end.port`** on same-radius `arc` connectors so the solver routes them co-circularly, bound labels with `maxWidth`, and honor the angular ring `gapToken`:
 
 ```json
 {

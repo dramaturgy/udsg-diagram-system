@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.2.3`)
+# UDSG Macros & Domain Composition Catalog (`v1.2.4`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -83,7 +83,50 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
 
 ---
 
-## 2. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
+## 2. Built-In Macro: `"ring"` (Cyclic Polar Pipelines & Satellites)
+
+Composes a `mode: "polar"` field of evenly spaced stage cards whose connectors are **co-circular** `arc`s (omitting `start.port` / `end.port` so the solver clips each arc exactly at the shared solved circle), plus optional outer **satellite** zones attached to one or more stages.
+
+### Schema (`RingMacroInput`)
+
+```json
+{
+  "macro": "ring",
+  "themeId": "blueprint-light",
+  "direction": "cw",
+  "startAngleDeg": -90,
+  "ringRadius": 180,
+  "gapToken": "space.lg",
+  "nodes": [
+    { "id": "execute", "label": "Execute Task", "badge": "1", "semanticRole": "entity.accent", "icon": "activity", "maxLabelWidth": 130, "edgeLabel": "run traces + eval" },
+    { "id": "validate", "label": "Validate on Golden Dataset", "badge": "2", "semanticRole": "entity.status.success", "maxLabelWidth": 130 }
+  ],
+  "satellites": [
+    { "id": "guardrail", "label": "Human-in-the-Loop Guardrail", "semanticRole": "entity.status.warning", "attachedTo": [{ "node": "execute" }, { "node": "validate" }], "angleDeg": -90, "ringRadius": 320, "maxLabelWidth": 150 }
+  ]
+}
+```
+
+### Key Field Rules & Generated Entity IDs
+- **`direction`:** `"cw"` (default — increasing angle) | `"ccw"`. Drives cyclic stage order and the co-circular arc sweep direction.
+- **`startAngleDeg`:** angle of the first stage card (default `-90`, i.e. top).
+- **`ringRadius`** *(optional)*: explicit ring radius; omit for an auto tight non-overlapping ring.
+- **`gapToken`** *(optional)*: angular `DistributeConstraint` spacing token (default `space.lg`).
+- **`nodes[].badge`** *(optional)*: rendered as a 1:1 circular `shape: "circle"` badge inside the card.
+- **`nodes[].edgeLabel`** *(optional)*: label anchored at `t = 0.5` on the node's outgoing ring connector.
+- **`satellites[].attachedTo`:** bare node IDs or `{ "node", "label"? }` objects; each attachment emits a `connector.async` arc with angle-driven cardinal ports (inner face → node outer face).
+- **Co-circular ring arcs:** ring connectors omit `start.port` / `end.port`, so same-radius auto `arc`s route along the exact shared circle `(cx, cy, R)` clipped at each card's solved perimeter (see `references/udsg-spec.md` → *Co-circular `arc` routing in `polar` fields*). Satellite connectors are port-locked and keep the chord-bulge route.
+- **No radial alignment:** radial placement uses `radial` + `angular` `track`s only (`AlignConstraint` supports `"x"` / `"y"` axes).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Field / tracks / distribute: `field_ring`, `rad_ring`, `rad_satellite`, `ang_sat_<id>`, `cst_distribute_ring`
+  - Node region / badge / badge number / label / icon: `reg_node_<id>`, `reg_badge_<id>`, `glyph_badge_<id>`, `glyph_node_<id>`, `glyph_icon_<id>`
+  - Satellite region / label: `reg_sat_<id>`, `glyph_sat_<id>`
+  - Ring connector / label: `path_<from>_to_<to>`, `glyph_edge_<from>_<to>`
+  - Satellite connector / label: `path_<satelliteId>_to_<nodeId>`, `glyph_edge_<satelliteId>_to_<nodeId>`
+
+---
+
+## 3. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
 
 Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant headers at `Y = 0`, dashed lifelines, `IntervalConstraint`-derived activation bars, ordered fallback `targetIds`, and `+Δx` nested self-call activation bars.
 
@@ -158,9 +201,9 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 
 ---
 
-## 3. Atomic Scene Graph Compositions (Non-Macro Domains)
+## 4. Atomic Scene Graph Compositions (Non-Macro Domains)
 
-Diagrams outside `"flowchart"` and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
+Diagrams outside `"flowchart"`, `"ring"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

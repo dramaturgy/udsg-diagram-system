@@ -6,7 +6,7 @@ import {
   type UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
-import { assertReferentialIntegrity, compileMacro } from "@udsg/compiler";
+import { assertReferentialIntegrity, compileMacro, isMacroInput } from "@udsg/compiler";
 import { pointInMultiPolygon, solveSceneGraph } from "@udsg/solver";
 import { renderSvg } from "@udsg/renderer";
 
@@ -35,6 +35,9 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     const blocks = extractJsonBlocks(recipesMd);
     expect(blocks.length).toBeGreaterThanOrEqual(5);
 
+    // Recipe 1A leads with the `ring` macro for co-circular polar cycles
+    expect(recipesMd).toContain('"macro": "ring"');
+    expect(recipesMd).toMatch(/co-circular/i);
     // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
     expect(recipesMd).toContain("trapezoid");
     expect(recipesMd).toContain("topWidthRatio");
@@ -47,9 +50,16 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       for (const rawBlock of blocks) {
-        assertValidSceneGraph(rawBlock);
-        const graph = rawBlock as UniversalDiagramSceneGraph;
-        assertReferentialIntegrity(graph);
+        const isRingMacro =
+          isMacroInput(rawBlock) && rawBlock.macro === "ring";
+        let graph: UniversalDiagramSceneGraph;
+        if (isMacroInput(rawBlock)) {
+          graph = compileMacro(rawBlock);
+        } else {
+          assertValidSceneGraph(rawBlock);
+          graph = rawBlock as UniversalDiagramSceneGraph;
+          assertReferentialIntegrity(graph);
+        }
 
         const resolver = new DesignTokenResolver(
           loadThemeDictionary(graph.themeId)
@@ -62,6 +72,49 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
         expect(solved.warnings).toEqual([]);
         expect(svg.startsWith("<svg ")).toBe(true);
         expect(svg).toContain("</svg>");
+
+        // Verify the `ring` macro composes equidistant, co-circular, circular-badged cards
+        if (isRingMacro) {
+          const origin = solved.fields.field_ring!.polarOrigin!;
+          const nodeIds = Object.keys(solved.regions)
+            .filter((id) => id.startsWith("reg_node_"))
+            .sort();
+          expect(nodeIds.length).toBeGreaterThanOrEqual(3);
+
+          const radii = nodeIds.map((id) => {
+            const b = solved.regions[id]!.bounds;
+            return Math.hypot(
+              b.x + b.width / 2 - origin.x,
+              b.y + b.height / 2 - origin.y
+            );
+          });
+          const R = radii[0]!;
+          for (const r of radii) expect(r).toBeCloseTo(R, 1);
+
+          // Every ring connector is co-circular (same center/radius) with 1:1 badges
+          const ringPaths = Object.values(solved.paths).filter((p) =>
+            p.id.startsWith("path_") && !p.id.includes("guardrail")
+          );
+          expect(ringPaths.length).toBe(nodeIds.length);
+          for (const sp of ringPaths) {
+            expect(sp.curveGeometry.kind).toBe("arc");
+            if (sp.curveGeometry.kind === "arc") {
+              expect(sp.curveGeometry.center?.x).toBeCloseTo(origin.x, 1);
+              expect(sp.curveGeometry.center?.y).toBeCloseTo(origin.y, 1);
+            }
+          }
+          for (const nid of nodeIds) {
+            const badgeId = nid.replace("reg_node_", "reg_badge_");
+            const badge = solved.regions[badgeId]!.bounds;
+            expect(badge.width).toBe(badge.height);
+          }
+
+          // The guardrail satellite attaches to at least two ring nodes
+          const satPaths = Object.values(solved.paths).filter(
+            (p) => p.resolvedStartTargetId === "reg_sat_guardrail"
+          );
+          expect(satPaths.length).toBeGreaterThanOrEqual(2);
+        }
 
         // Verify polar ring recipe places numbered glyphs inside their circular step badges
         if (graph.rootFieldId === "field_polar") {
@@ -213,6 +266,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
       "SHORT_SEGMENT",
+      "REGION_OVERLAP",
     ]) {
       expect(skillMd).toContain(warningCode);
     }
@@ -236,7 +290,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.2.3", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.2.4", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -245,7 +299,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.2.3`");
+      expect(doc).toContain("`v1.2.4`");
     }
   });
 
@@ -301,6 +355,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
       "SHORT_SEGMENT",
+      "REGION_OVERLAP",
     ]) {
       expect(specMd).toContain(warningCode);
     }

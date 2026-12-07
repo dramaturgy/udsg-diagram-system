@@ -1793,6 +1793,11 @@ function solvePolarField(
       c.entityIds.some((id) => sceneGraph.entities.regions[id]?.fieldId === field.id)
   );
 
+  // §3: the angular ring's declared `gapToken` (fallback `space.lg`) governs ring spacing so
+  // `DistributeConstraint` gap tokens are honored across circumference + pairwise clearance.
+  const ringGapToken = angularDists[0]?.gapToken ?? "space.lg";
+  const ringGap = resolver.resolveNumericToken(ringGapToken, 24);
+
   for (const dist of angularDists) {
     const ids = dist.entityIds.filter(
       (id) =>
@@ -1877,7 +1882,7 @@ function solvePolarField(
     const chord =
       m.width * Math.abs(Math.sin(theta)) + m.height * Math.abs(Math.cos(theta));
     chordById.set(r.id, chord);
-    totalChordCircumference += chord + chordGap;
+    totalChordCircumference += chord + ringGap;
   }
 
   const circumferenceRadius =
@@ -1921,7 +1926,7 @@ function solvePolarField(
         const chordA = chordById.get(a.region.id) ?? 0;
         const chordB = chordById.get(b.region.id) ?? 0;
         const needed =
-          ((chordA + chordB) / 2 + chordGap) /
+          ((chordA + chordB) / 2 + ringGap) /
           (2 * Math.sin(clampedDeltaRad / 2));
         if (needed > pairwiseMinRadius) {
           pairwiseMinRadius = needed;
@@ -1994,7 +1999,15 @@ function solvePolarField(
 
     let cursorR = innerRadius;
     for (const rt of radialTracks) {
-      const sz = typeof rt.size === "number" ? rt.size : autoSize;
+      const sz =
+        typeof rt.size === "number"
+          ? rt.size
+          : rt === radialTracks[0] && ringSizingMembers.length > 0
+            ? // §3: the inner-most auto radial band must be thick enough that a
+              // `center`-aligned ring node's band midpoint (`start + size / 2`) lands
+              // at `>= baseRingRadius` (bands stack from `innerRadius`).
+              Math.max(autoSize, 2 * (baseRingRadius - innerRadius))
+            : autoSize;
       solvedTracks[rt.id] = {
         id: rt.id,
         index: rt.index,
