@@ -269,6 +269,42 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
     expect(solved.paths.path_b_to_c).toBeDefined();
   });
 
+  it("supports an explicit tier override for skip-level reports", () => {
+    const skip: TreeMacroInput = {
+      macro: "tree",
+      orientation: "TB",
+      tiers: [{ id: "t0" }, { id: "t1" }, { id: "t2" }],
+      root: {
+        id: "root",
+        label: "Root",
+        children: [
+          { id: "mgr", label: "Manager", children: [{ id: "m1", label: "M1" }] },
+          { id: "skip_lead", label: "Skip-Level Lead", tier: 2 },
+        ],
+      },
+    };
+    const graph = compileMacro(skip);
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+
+    // The skip-level node is pinned to the deepest tier band, alongside the
+    // manager's own report, while its connector still targets its real parent.
+    const track = graph.operators.constraints.find(
+      (c) => c.type === "track" && c.entityId === "reg_node_skip_lead"
+    );
+    expect((track as { trackId?: string } | undefined)?.trackId).toBe("track_tier_t2");
+    expect(solved.regions.reg_node_skip_lead!.bounds.y).toBeCloseTo(
+      solved.regions.reg_node_m1!.bounds.y,
+      6
+    );
+    expect(solved.paths.path_root_to_skip_lead!.resolvedStartTargetId).toBe(
+      "reg_node_root"
+    );
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
+
   it("rejects duplicate ids and a tier depth mismatch", () => {
     expect(() =>
       compileMacro({
@@ -293,5 +329,19 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
     expect(() =>
       compileMacro({ ...orgChart, orientation: "diagonal" as "TB" })
     ).toThrow(/Invalid orientation/);
+
+    // `tier` must be an integer >= the node's natural tree depth.
+    expect(() =>
+      compileMacro({
+        macro: "tree",
+        root: { id: "a", label: "A", children: [{ id: "b", label: "B", tier: 0 }] },
+      })
+    ).toThrow(/invalid tier/);
+    expect(() =>
+      compileMacro({
+        macro: "tree",
+        root: { id: "a", label: "A", children: [{ id: "b", label: "B", tier: 1.5 }] },
+      })
+    ).toThrow(/invalid tier/);
   });
 });

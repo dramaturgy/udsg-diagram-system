@@ -36,6 +36,13 @@ export interface TreeNode {
   /** Node-level token overrides (own region only). */
   tokenOverrides?: Record<string, string | number>;
   maxLabelWidth?: number;
+  /**
+   * Optional explicit 0-based tier override for skip-level reports: place this
+   * node on a deeper tier band than its tree depth while keeping its connector
+   * to its actual parent (e.g. a team lead reporting directly to the root).
+   * Must be an integer `>=` the node's natural tree depth.
+   */
+  tier?: number;
   children?: TreeNode[];
 }
 
@@ -91,13 +98,30 @@ function flattenTree(root: TreeNode): FlatNode[] {
   const flat: FlatNode[] = [];
   const seen = new Set<string>();
 
-  const visit = (node: TreeNode, depth: number, parentId?: string): void => {
+  const visit = (node: TreeNode, treeDepth: number, parentId?: string): void => {
     const nodeId = assertValidMacroId(node.id, "node");
     if (seen.has(nodeId)) {
       throw new Error(`[UDSG TreeMacro] Duplicate node id "${nodeId}".`);
     }
     seen.add(nodeId);
-    flat.push({ node, depth, parentId });
+
+    // `tier` overrides the depth band (skip-level reports) but never moves a node
+    // above its natural tree depth.
+    let tier = treeDepth;
+    if (node.tier !== undefined) {
+      if (
+        !Number.isInteger(node.tier) ||
+        node.tier < treeDepth ||
+        node.tier < 0
+      ) {
+        throw new Error(
+          `[UDSG TreeMacro] Node "${nodeId}" has invalid tier ${String(node.tier)} (expected an integer >= ${treeDepth}).`
+        );
+      }
+      tier = node.tier;
+    }
+
+    flat.push({ node, depth: tier, parentId });
     if (node.children !== undefined) {
       if (!Array.isArray(node.children)) {
         throw new Error(
@@ -105,7 +129,7 @@ function flattenTree(root: TreeNode): FlatNode[] {
         );
       }
       for (const child of node.children) {
-        visit(child, depth + 1, nodeId);
+        visit(child, treeDepth + 1, nodeId);
       }
     }
   };
@@ -379,6 +403,8 @@ export function compileTreeMacro(
 
   // Effective branch style per node id (parent's effective style is what a node inherits).
   const effectiveStyleByNode = new Map<string, ResolvedBranchStyle>();
+  // Resolved (tier-aware) depth per node id, from the flattened tree.
+  const flatById = new Map<string, FlatNode>(flat.map((entry) => [entry.node.id, entry]));
 
   const walk = (entry: FlatNode, inherited: ResolvedBranchStyle): void => {
     emitNode(entry, inherited);
@@ -389,7 +415,7 @@ export function compileTreeMacro(
     if (children.length > 0) internalNodes.push(entry);
 
     for (const child of children) {
-      walk({ node: child, depth: entry.depth + 1, parentId: entry.node.id }, effective);
+      walk(flatById.get(child.id)!, effective);
     }
   };
 

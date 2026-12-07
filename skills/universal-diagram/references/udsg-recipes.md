@@ -575,4 +575,4 @@ The `tree` macro composes a **balanced hierarchy** in one call: each parent is c
 }
 ```
 
-> **Notes:** Omit `tiers` to place depths by the per-edge depth `DistributeConstraint` alone (no lane bands/badges). `branchTokenOverrides` on a node restyle that node's **outgoing connectors and all descendant regions** (own `tokenOverrides` apply to the node's own region only). See `references/macros-catalog.md` for the full `tree` schema and generated IDs.
+> **Notes:** Omit `tiers` to place depths by the per-edge depth `DistributeConstraint` alone (no lane bands/badges). `branchTokenOverrides` on a node restyle that node's **outgoing connectors and all descendant regions** (own `tokenOverrides` apply to the node's own region only). A node may set `tier` (0-based band index `>=` its tree depth) for **skip-level reports** — e.g. a lead reporting directly to the root while sitting on a deeper band. See `references/macros-catalog.md` for the full `tree` schema and generated IDs.
