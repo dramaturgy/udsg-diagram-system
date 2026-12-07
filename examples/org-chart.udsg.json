@@ -989,7 +989,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_distribute_depth_ceo_vp_prod",
@@ -1000,7 +1000,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_distribute_depth_ceo_vp_design",
@@ -1011,7 +1011,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_hierarchy_ceo",
@@ -1034,7 +1034,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_distribute_depth_vp_eng_data_lead",
@@ -1045,7 +1045,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_hierarchy_vp_eng",
@@ -1067,7 +1067,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_distribute_depth_vp_prod_ent_pm",
@@ -1078,7 +1078,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_hierarchy_vp_prod",
@@ -1100,7 +1100,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_distribute_depth_vp_design_ux_lead",
@@ -1111,7 +1111,7 @@
         ],
         "axis": "y",
         "monotonic": true,
-        "gapToken": "space.xxl"
+        "gapToken": "space.none"
       },
       {
         "id": "cst_hierarchy_vp_design",

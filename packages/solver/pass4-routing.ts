@@ -3178,7 +3178,9 @@ function computeSharedTrunkGroups(
     }
     if (!eligible) continue;
 
-    // Every target region lies >= 48px strictly forward of the start face.
+    // Every target region lies >= 48px strictly forward of the start face
+    // (a small tolerance absorbs flush-lane rounding: the shared-border clearance
+    // is exactly `2 * laneInnerPad` and can compute as 47.998…).
     const startBounds = pass3.regions.get(startRegionId)!.bounds;
     for (const c of group) {
       const endReg = pass3.regions.get(c.endTargetId);
@@ -3187,8 +3189,9 @@ function computeSharedTrunkGroups(
         break;
       }
       if (
-        forwardClearanceFromFace(startPort, startBounds, endReg.bounds) <
-        MIN_CONNECTOR_SEGMENT_PX
+        roundCoord(
+          forwardClearanceFromFace(startPort, startBounds, endReg.bounds)
+        ) < MIN_CONNECTOR_SEGMENT_PX
       ) {
         eligible = false;
         break;

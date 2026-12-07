@@ -427,7 +427,9 @@ export function compileTreeMacro(
         entityIds: [parentRegionId, `reg_node_${childId}`],
         axis: depthAxis,
         monotonic: true,
-        gapToken: "space.xxl",
+        // Tier lanes stack flush (shared borders); inter-tier clearance comes from
+        // the lane bands (`space.lg` inner padding) so the shared trunk stays eligible.
+        gapToken: tiers ? "space.none" : "space.xxl",
       });
     }
 

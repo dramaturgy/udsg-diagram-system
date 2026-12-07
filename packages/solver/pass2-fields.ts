@@ -979,6 +979,16 @@ function solveTrackField(
     for (const childId of cst.childIds) hierarchyMemberRegionIds.add(childId);
   }
 
+  // Hierarchy tier lanes stack flush (shared borders); their internal padding must
+  // therefore carry the inter-tier node clearance on its own so the shared-trunk
+  // bus stays eligible (`>= 48px`). Use `space.lg` (24px) instead of the default
+  // `space.md` (16px) for hierarchy fields only.
+  const fieldHasHierarchy = sceneGraph.operators.constraints.some(
+    (c) =>
+      c.type === "hierarchy" &&
+      sceneGraph.entities.regions[c.parentId]?.fieldId === field.id
+  );
+
   const freeContainers = sceneGraph.operators.constraints.filter(
     (c): c is ContainConstraint =>
       c.type === "contain" &&
@@ -1164,7 +1174,7 @@ function solveTrackField(
       ? roundCoord(startOrigin)
       : startOrigin;
     const laneInnerPad = hasStretchRegions
-      ? resolver.resolveNumericToken("space.md", 16)
+      ? resolver.resolveNumericToken(fieldHasHierarchy ? "space.lg" : "space.md", 16)
       : 0;
     const subStackGap = resolver.resolveNumericToken("space.md", 16);
 
