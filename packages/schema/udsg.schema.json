@@ -385,7 +385,8 @@
             "entityIds": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/EntityID" } },
             "axis": { "enum": ["x", "y", "angular"] },
             "monotonic": { "type": "boolean" },
-            "gapToken": { "type": "string", "minLength": 1 }
+            "gapToken": { "type": "string", "minLength": 1 },
+            "spacingMode": { "enum": ["equal-angle", "equal-gap"] }
           }
         },
         {

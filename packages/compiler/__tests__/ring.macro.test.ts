@@ -63,6 +63,15 @@ describe("Ring Macro — Universal Polar Cycle Composer (Milestone-14 §4)", () 
     expect(field.tracks?.some((t) => t.id === "rad_ring")).toBe(true);
     expect(field.tracks?.some((t) => t.id === "rad_satellite")).toBe(true);
 
+    // Iteration-2: the primary ring defaults to `equal-gap` angular spacing.
+    const ringDist = graph.operators.constraints.find(
+      (c) => c.id === "cst_distribute_ring"
+    );
+    expect(ringDist?.type).toBe("distribute");
+    expect((ringDist as { spacingMode?: string } | undefined)?.spacingMode).toBe(
+      "equal-gap"
+    );
+
     const solver = createResolver();
     const solved = solveSceneGraph(graph, solver);
     const origin = solved.fields.field_ring!.polarOrigin!;
@@ -143,5 +152,90 @@ describe("Ring Macro — Universal Polar Cycle Composer (Milestone-14 §4)", () 
     const b = solved.regions.reg_node_execute!.bounds;
     const r = Math.hypot(b.x + b.width / 2 - origin.x, b.y + b.height / 2 - origin.y);
     expect(r).toBeCloseTo(260, 1);
+  });
+});
+
+describe("Ring Macro — Standard Satellite Callouts (Iteration-3)", () => {
+  it("defaults satellite connectors to orthogonal with solver-resolved facing ports", () => {
+    const graph = compileMacro(ring);
+    const satPaths = Object.values(graph.entities.paths).filter(
+      (p) => p.meta?.role === "satellite"
+    );
+    expect(satPaths).toHaveLength(2);
+    for (const p of satPaths) {
+      expect(p.curveType).toBe("orthogonal");
+      expect(p.start.port).toBeUndefined();
+      expect(p.end.port).toBeUndefined();
+    }
+
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+    for (const id of ["path_guardrail_to_execute", "path_guardrail_to_validate"]) {
+      expect(solved.paths[id]!.startPort).toBe("bottom");
+      expect(solved.paths[id]!.endPort).toBe("top");
+    }
+
+    const rerun = solveSceneGraph(graph, createResolver());
+    expect(JSON.stringify(rerun)).toBe(JSON.stringify(solved));
+  });
+
+  it("orders shared guardrail.bottom slots by target x (Validate left, Execute right) without crossing", () => {
+    const graph = compileMacro(ring);
+    const solved = solveSceneGraph(graph, createResolver());
+    const left = solved.paths.path_guardrail_to_validate!.points[0]!;
+    const right = solved.paths.path_guardrail_to_execute!.points[0]!;
+    expect(left.x).toBeLessThan(right.x);
+    expect(solved.warnings.filter((w) => w.code === "PATH_CROSSING")).toEqual([]);
+  });
+
+  it("resolves satellite curveType and ports by precedence attachment > satellite > macro", () => {
+    const graph = compileMacro({
+      ...ring,
+      satelliteCurveType: "linear",
+      satelliteStartPort: "left",
+      satelliteEndPort: "right",
+      satellites: [
+        {
+          ...ring.satellites![0]!,
+          curveType: "orthogonal",
+          startPort: "top",
+          endPort: "bottom",
+          attachedTo: [
+            { node: "execute", startPort: "right", endPort: "left" },
+            { node: "validate" },
+          ],
+        },
+      ],
+    });
+
+    // Attachment-level overrides win over satellite + macro defaults.
+    const exec = graph.entities.paths.path_guardrail_to_execute!;
+    expect(exec.curveType).toBe("orthogonal");
+    expect(exec.start.port).toBe("right");
+    expect(exec.end.port).toBe("left");
+
+    // Satellite-level overrides win over the macro default.
+    const validate = graph.entities.paths.path_guardrail_to_validate!;
+    expect(validate.curveType).toBe("orthogonal");
+    expect(validate.start.port).toBe("top");
+    expect(validate.end.port).toBe("bottom");
+  });
+
+  it("still supports satelliteCurveType: 'arc' (polar outward ports), warning-free and deterministic", () => {
+    const graph = compileMacro({ ...ring, satelliteCurveType: "arc" });
+    const satPaths = Object.values(graph.entities.paths).filter(
+      (p) => p.meta?.role === "satellite"
+    );
+    expect(satPaths).toHaveLength(2);
+    for (const p of satPaths) {
+      expect(p.curveType).toBe("arc");
+      expect(p.start.port).toBeDefined();
+      expect(p.end.port).toBeDefined();
+    }
+
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+    const rerun = solveSceneGraph(graph, createResolver());
+    expect(JSON.stringify(rerun)).toBe(JSON.stringify(solved));
   });
 });

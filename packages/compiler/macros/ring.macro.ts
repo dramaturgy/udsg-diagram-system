@@ -2,12 +2,22 @@ import type {
   EntityID,
   Field,
   Glyph,
+  PathCurveType,
   PathEndpoint,
   Region,
   SpatialConstraint,
   TrackDefinition,
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
+
+/** Cardinal / auto port value accepted on satellite connector overrides. */
+type SatellitePort = NonNullable<PathEndpoint["port"]>;
+/** Per-attachment overrides for a satellite connector. */
+interface RingAttachmentOverrides {
+  curveType?: PathCurveType;
+  startPort?: SatellitePort;
+  endPort?: SatellitePort;
+}
 
 // ============================================================================
 // 1. RING MACRO INPUT TYPES
@@ -28,8 +38,19 @@ export interface RingNode {
   meta?: Record<string, unknown>;
 }
 
-/** A satellite attaches to one or more ring nodes via bare IDs or `{ node, label? }`. */
-export type RingSatelliteAttachment = string | { node: string; label?: string };
+/**
+ * A satellite attaches to one or more ring nodes via bare IDs or an object form
+ * `{ node, label?, curveType?, startPort?, endPort? }`.
+ */
+export type RingSatelliteAttachment =
+  | string
+  | {
+      node: string;
+      label?: string;
+      curveType?: PathCurveType;
+      startPort?: SatellitePort;
+      endPort?: SatellitePort;
+    };
 
 /** An outer satellite zone (e.g. a cross-cutting guardrail) attached to ring nodes. */
 export interface RingSatellite {
@@ -43,6 +64,10 @@ export interface RingSatellite {
   ringRadius?: number;
   maxLabelWidth?: number;
   icon?: string;
+  /** Per-satellite connector overrides (fall back to the macro-level defaults). */
+  curveType?: PathCurveType;
+  startPort?: SatellitePort;
+  endPort?: SatellitePort;
   tokenOverrides?: Record<string, string | number>;
   meta?: Record<string, unknown>;
 }
@@ -59,6 +84,21 @@ export interface RingMacroInput {
   ringRadius?: number;
   /** Angular spacing token for the ring `DistributeConstraint` (default `space.lg`). */
   gapToken?: string;
+  /**
+   * Angular member placement strategy for the primary ring (default `"equal-gap"`).
+   * `"equal-gap"` solves card angles so the residual arc gaps between
+   * consecutive cards are equal; `"equal-angle"` uses uniform `360° / n` slices.
+   */
+  spacingMode?: "equal-angle" | "equal-gap";
+  /**
+   * Satellite connector curve geometry (default `"orthogonal"`). Satellite
+   * connectors are annotation callouts and are rendered as conventional H/V
+   * callouts; pass `"arc"` to restore polar-bowed arrows.
+   */
+  satelliteCurveType?: PathCurveType;
+  /** Macro-level satellite start/end port (default `"auto"` → solver picks the facing cardinal). */
+  satelliteStartPort?: SatellitePort;
+  satelliteEndPort?: SatellitePort;
   nodes: RingNode[];
   satellites?: RingSatellite[];
   meta?: Record<string, unknown>;
@@ -114,7 +154,7 @@ function cardinalPortForDirection(
 
 function normalizeAttachments(
   attachedTo: RingSatelliteAttachment[]
-): Array<{ node: string; label?: string }> {
+): Array<{ node: string; label?: string } & RingAttachmentOverrides> {
   return attachedTo.map((entry) => {
     if (typeof entry === "string") {
       return { node: entry };
@@ -123,6 +163,9 @@ function normalizeAttachments(
       return {
         node: entry.node,
         ...(entry.label !== undefined ? { label: entry.label } : {}),
+        ...(entry.curveType !== undefined ? { curveType: entry.curveType } : {}),
+        ...(entry.startPort !== undefined ? { startPort: entry.startPort } : {}),
+        ...(entry.endPort !== undefined ? { endPort: entry.endPort } : {}),
       };
     }
     throw new Error(
@@ -381,6 +424,7 @@ export function compileRingMacro(
     axis: "angular",
     monotonic: true,
     gapToken,
+    spacingMode: input.spacingMode ?? "equal-gap",
   });
 
   // --- Satellites (outer zones with angle-driven arcs into attached nodes) ---
@@ -462,8 +506,9 @@ export function compileRingMacro(
     });
 
     const satUnit = degToUnit(angleDeg);
-    // The satellite's inner face points back toward the polar origin.
-    const startPort = cardinalPortForDirection(-satUnit.x, -satUnit.y);
+    // The satellite's inner face points back toward the polar origin. Used only
+    // as the `"arc"` default port (arcs bow outward from the polar origin).
+    const arcStartPort = cardinalPortForDirection(-satUnit.x, -satUnit.y);
 
     for (const attachment of normalizeAttachments(sat.attachedTo)) {
       if (!seenNodeIds.has(attachment.node)) {
@@ -475,7 +520,31 @@ export function compileRingMacro(
       const nodeAngle = nodeAngleById.get(nodeId) ?? startAngleDeg;
       const nodeUnit = degToUnit(nodeAngle);
       // The node's outer face points away from the polar origin, toward the satellite.
-      const endPort = cardinalPortForDirection(nodeUnit.x, nodeUnit.y);
+      const arcEndPort = cardinalPortForDirection(nodeUnit.x, nodeUnit.y);
+
+      // Precedence: attachment > satellite > macro default.
+      const curveType: PathCurveType =
+        attachment.curveType ??
+        sat.curveType ??
+        input.satelliteCurveType ??
+        "orthogonal";
+      // Orthogonal (and other polyline) callouts default to `"auto"` so the
+      // solver auto-picks the target face looking toward the source; `"arc"`
+      // retains the legacy polar outward port unless explicitly overridden.
+      const defaultStartPort: SatellitePort =
+        curveType === "arc" ? arcStartPort : "auto";
+      const defaultEndPort: SatellitePort =
+        curveType === "arc" ? arcEndPort : "auto";
+      const resolvedStartPort: SatellitePort =
+        attachment.startPort ??
+        sat.startPort ??
+        input.satelliteStartPort ??
+        defaultStartPort;
+      const resolvedEndPort: SatellitePort =
+        attachment.endPort ??
+        sat.endPort ??
+        input.satelliteEndPort ??
+        defaultEndPort;
 
       const pathId = `path_${satId}_to_${nodeId}`;
       paths[pathId] = {
@@ -484,9 +553,15 @@ export function compileRingMacro(
         zIndex: 6,
         semanticRole: "connector.async",
         fieldId,
-        curveType: "arc",
-        start: { targetIds: [satRegionId], port: startPort },
-        end: { targetIds: [`reg_node_${nodeId}`], port: endPort },
+        curveType,
+        start: {
+          targetIds: [satRegionId],
+          ...(resolvedStartPort !== "auto" ? { port: resolvedStartPort } : {}),
+        },
+        end: {
+          targetIds: [`reg_node_${nodeId}`],
+          ...(resolvedEndPort !== "auto" ? { port: resolvedEndPort } : {}),
+        },
         startMarker: "none",
         endMarker: "arrow_open",
         meta: { sourceMacro: "ring", from: satId, to: nodeId, role: "satellite" },

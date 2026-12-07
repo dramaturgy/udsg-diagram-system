@@ -358,18 +358,16 @@
         "zIndex": 6,
         "semanticRole": "connector.async",
         "fieldId": "field_ring",
-        "curveType": "arc",
+        "curveType": "orthogonal",
         "start": {
           "targetIds": [
             "reg_sat_guardrail"
-          ],
-          "port": "bottom"
+          ]
         },
         "end": {
           "targetIds": [
             "reg_node_execute"
-          ],
-          "port": "top"
+          ]
         },
         "startMarker": "none",
         "endMarker": "arrow_open",
@@ -386,18 +384,16 @@
         "zIndex": 6,
         "semanticRole": "connector.async",
         "fieldId": "field_ring",
-        "curveType": "arc",
+        "curveType": "orthogonal",
         "start": {
           "targetIds": [
             "reg_sat_guardrail"
-          ],
-          "port": "bottom"
+          ]
         },
         "end": {
           "targetIds": [
             "reg_node_validate"
-          ],
-          "port": "left"
+          ]
         },
         "startMarker": "none",
         "endMarker": "arrow_open",
@@ -809,7 +805,8 @@
         ],
         "axis": "angular",
         "monotonic": true,
-        "gapToken": "space.lg"
+        "gapToken": "space.lg",
+        "spacingMode": "equal-gap"
       },
       {
         "id": "cst_contain_sat_guardrail",

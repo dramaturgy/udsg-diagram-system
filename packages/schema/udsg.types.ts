@@ -277,6 +277,15 @@ export interface DistributeConstraint {
   /** Enforces strict monotonic ordering along the axis */
   monotonic: boolean;
   gapToken: string;
+  /**
+   * Angular member placement strategy (only meaningful on `axis: "angular"`).
+   * `"equal-angle"` (default) preserves uniform angular slices (`360° / n`);
+   * `"equal-gap"` solves member angles so the residual arc gaps between
+   * consecutive members are equal, compensating for each member's tangential
+   * footprint. Falls back to `"equal-angle"` when the residual gap would be
+   * non-positive.
+   */
+  spacingMode?: "equal-angle" | "equal-gap";
 }
 
 export interface AlignConstraint {

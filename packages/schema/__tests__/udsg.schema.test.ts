@@ -655,6 +655,32 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(unknownProp)).toBe(false);
   });
 
+  it("validates DistributeConstraint.spacingMode enum (equal-angle | equal-gap) and rejects unknown values", () => {
+    const withMode = (spacingMode: unknown): UniversalDiagramSceneGraph => {
+      const g = createMinimalSceneGraph();
+      g.operators.constraints.push({
+        id: "cst_distribute_ring",
+        type: "distribute",
+        entityIds: ["reg_align_a", "reg_align_b"],
+        axis: "angular",
+        monotonic: true,
+        gapToken: "space.lg",
+        ...(spacingMode !== undefined
+          ? { spacingMode: spacingMode as "equal-angle" | "equal-gap" }
+          : {}),
+      });
+      return g;
+    };
+
+    // Omitted is valid (defaults to "equal-angle").
+    expect(isValidSceneGraph(withMode(undefined))).toBe(true);
+    // Both enum values are accepted.
+    expect(isValidSceneGraph(withMode("equal-angle"))).toBe(true);
+    expect(isValidSceneGraph(withMode("equal-gap"))).toBe(true);
+    // Unknown values are rejected.
+    expect(isValidSceneGraph(withMode("equal-spacing"))).toBe(false);
+  });
+
   describe("rejects payloads that violate udsg.types.ts invariants", () => {
     it("rejects unsupported schema versions and missing root fields", () => {
       const wrongVersion = { ...createMinimalSceneGraph(), version: "2.0.0" };

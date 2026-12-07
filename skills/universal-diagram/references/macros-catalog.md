@@ -85,7 +85,7 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
 
 ## 2. Built-In Macro: `"ring"` (Cyclic Polar Pipelines & Satellites)
 
-Composes a `mode: "polar"` field of evenly spaced stage cards whose connectors are **co-circular** `arc`s (omitting `start.port` / `end.port` so the solver clips each arc exactly at the shared solved circle), plus optional outer **satellite** zones attached to one or more stages.
+Composes a `mode: "polar"` field of stage cards whose connectors are **co-circular** `arc`s (omitting `start.port` / `end.port` so the solver clips each arc exactly at the shared solved circle), plus optional outer **satellite** zones rendered as conventional **orthogonal** callouts. Ring cards default to `spacingMode: "equal-gap"` so the whitespace between neighbours is even despite differing card widths.
 
 ### Schema (`RingMacroInput`)
 
@@ -112,10 +112,12 @@ Composes a `mode: "polar"` field of evenly spaced stage cards whose connectors a
 - **`startAngleDeg`:** angle of the first stage card (default `-90`, i.e. top).
 - **`ringRadius`** *(optional)*: explicit ring radius; omit for an auto tight non-overlapping ring.
 - **`gapToken`** *(optional)*: angular `DistributeConstraint` spacing token (default `space.lg`).
+- **`spacingMode`** *(optional)*: `"equal-gap"` (default) | `"equal-angle"`. `"equal-gap"` solves card angles so the residual connector **arc spans** between consecutive cards are equal (compensating each card's exact circle-occlusion footprint at its width/orientation); `"equal-angle"` uses uniform `360° / n` slices. Falls back to uniform slices when the residual gap would be non-positive. See `references/udsg-spec.md` §6.
 - **`nodes[].badge`** *(optional)*: rendered as a 1:1 circular `shape: "circle"` badge inside the card.
 - **`nodes[].edgeLabel`** *(optional)*: label anchored at `t = 0.5` on the node's outgoing ring connector.
-- **`satellites[].attachedTo`:** bare node IDs or `{ "node", "label"? }` objects; each attachment emits a `connector.async` arc with angle-driven cardinal ports (inner face → node outer face).
-- **Co-circular ring arcs:** ring connectors omit `start.port` / `end.port`, so same-radius auto `arc`s route along the exact shared circle `(cx, cy, R)` clipped at each card's solved perimeter (see `references/udsg-spec.md` → *Co-circular `arc` routing in `polar` fields*). Satellite connectors are port-locked and keep the chord-bulge route.
+- **`satellites[].attachedTo`:** bare node IDs or `{ "node", "label"? , "curveType"?, "startPort"?, "endPort"? }` objects; each attachment emits a `connector.async` callout from the satellite to the target node.
+- **Satellite connectors:** default `satelliteCurveType: "orthogonal"` with **auto facing ports** (solver picks the target face looking toward the source) — override with `satelliteStartPort` / `satelliteEndPort`, per-`satellites[]` `curveType` / `startPort` / `endPort`, or per-attachment object overrides (precedence **attachment > satellite > macro**). A resolved `"auto"` port is omitted so the solver decides. `satelliteCurveType: "arc"` retains the legacy polar outward port (inner face → node outer face).
+- **Co-circular ring arcs:** ring connectors omit `start.port` / `end.port`, so same-radius auto `arc`s route along the exact shared circle `(cx, cy, R)` clipped at each card's solved perimeter (see `references/udsg-spec.md` → *Co-circular `arc` routing in `polar` fields*). Satellite connectors are orthogonal by default; their `"arc"` option keeps the chord-bulge route.
 - **No radial alignment:** radial placement uses `radial` + `angular` `track`s only (`AlignConstraint` supports `"x"` / `"y"` axes).
 - **Deterministic Sidecar IDs (for later JSON Patches):**
   - Field / tracks / distribute: `field_ring`, `rad_ring`, `rad_satellite`, `ang_sat_<id>`, `cst_distribute_ring`
