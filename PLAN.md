@@ -710,7 +710,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ## Milestone-15 — `v1.2.5` Shared-Trunk Orthogonal Bus Routing, `HierarchyConstraint` & Universal `tree` Macro | status: DONE
 
-**Commit:** `TBD`
+**Commit:** `932140a`
 
 ### Verification (executor)
 
