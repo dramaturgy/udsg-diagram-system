@@ -208,4 +208,23 @@ describe("4-Pass Solver — Equal-Gap Polar Angular Distribution (Iteration-2)",
     const spread = Math.max(...gaps) - Math.min(...gaps);
     expect(spread).toBeLessThanOrEqual(0.5);
   });
+
+  it("stays even across randomized widths and counts (property)", () => {
+    for (const n of [2, 3, 4, 5, 7, 10]) {
+      for (let seed = 0; seed < 6; seed++) {
+        // Deterministic pseudo-random widths in [90, 220]px.
+        const widths = Array.from(
+          { length: n },
+          (_, i) => 90 + ((seed * 37 + i * 53) % 131)
+        );
+        const scene = buildPolarRingScene(widths, 60, { spacingMode: "equal-gap" });
+        assertValidSceneGraph(scene);
+        const solved = solveSceneGraph(scene, createResolver());
+        const origin = solved.fields.field_polar!.polarOrigin!;
+        const spans = renderedArcSpansDeg(solved, n, origin, n);
+        const spread = Math.max(...spans) - Math.min(...spans);
+        expect(spread).toBeLessThanOrEqual(0.5);
+      }
+    }
+  });
 });

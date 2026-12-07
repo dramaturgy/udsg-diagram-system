@@ -1761,17 +1761,24 @@ function ringArcCoverage(
       uniq.push(p);
     }
   }
-  if (uniq.length !== 2) return { near: fallback, far: fallback };
+  if (uniq.length < 2) return { near: fallback, far: fallback };
 
+  // The card centre is on the circle and inside the card, so the occluded slice
+  // is the arc *containing* the centre: bounded by the nearest crossing ahead
+  // (smallest forward distance → far half) and the nearest crossing behind
+  // (largest forward distance → near half). Extra crossings (a circle can cross
+  // up to 4 card edges) lie on the complement arc and are ignored — using
+  // min/max forward distance keeps the correct slice without an exact interval
+  // intersection.
   const norm = (a: number): number => ((a % TWO_PI) + TWO_PI) % TWO_PI;
   const dists = uniq
     .map((p) => norm(sign * (Math.atan2(p.y, p.x) - thetaRad)))
     .sort((a, b) => a - b);
   const dMin = dists[0]!;
-  const dMax = dists[1]!;
-  // Sanity: the shorter crossing must lead the centre (< π) so the arc is the
-  // occluded slice, not the complement.
-  if (dMin > Math.PI) return { near: fallback, far: fallback };
+  const dMax = dists[dists.length - 1]!;
+  // Sanity: the leading crossing must be ahead of the centre (< π) so the slice
+  // is the occluded arc, not its complement.
+  if (dMin >= Math.PI) return { near: fallback, far: fallback };
   const far = dMin;
   const near = TWO_PI - dMax;
   if (near < 0 || far < 0 || near + far >= TWO_PI) {
@@ -2055,92 +2062,6 @@ function solvePolarField(
         ? 48
         : 0;
 
-  // ---------------------------------------------------------------------------
-  // §2 (Iteration-2): equal-gap angular placement.
-  //
-  // `baseRingRadius` above is sized from the initial *uniform* angles — the
-  // tight-radius sizing is deliberately unchanged (a wide card shrinks in
-  // angular footprint as equal-gap shifts it toward the sides, so the uniform
-  // radius stays a strict upper bound on the required clearance). Here we only
-  // re-solve the member *angles* so the residual gaps between consecutive cards
-  // are equal. `spacingMode: "equal-angle"` (default) is left byte-identical.
-  // ---------------------------------------------------------------------------
-  if (baseRingRadius > 0) {
-    const minGapRad = resolver.resolveNumericToken("space.xs", 4) / baseRingRadius;
-    const sweepSign = sweepDeg >= 0 ? 1 : -1;
-
-    for (const dist of angularDists) {
-      if (dist.spacingMode !== "equal-gap") continue;
-      const ids = dist.entityIds.filter(
-        (id) =>
-          sceneGraph.entities.regions[id]?.fieldId === field.id &&
-          !nonFreeContainedRegionIds.has(id)
-      );
-      if (ids.length < 2) continue;
-
-      const denom = isFullCircle ? ids.length : Math.max(1, ids.length - 1);
-
-      // Exact circle-occlusion coverage (entry/exit half-extents) at a candidate angle.
-      const coverageAt = (
-        eid: EntityID,
-        angleDeg: number
-      ): { near: number; far: number } => {
-        const m = pass1.regions.get(eid);
-        if (!m) return { near: 0, far: 0 };
-        return ringArcCoverage(
-          m.width,
-          m.height,
-          baseRingRadius,
-          (angleDeg * Math.PI) / 180,
-          sweepSign
-        );
-      };
-
-      const uniformAngles = ids.map(
-        (_eid, idx) => startAngleDeg + (sweepDeg * idx) / denom
-      );
-      let angles = uniformAngles;
-      let coverages = ids.map((eid, idx) => coverageAt(eid, angles[idx]!));
-
-      let failed = false;
-      // The exact circle-occlusion footprint is angle-dependent and the fixed
-      // point oscillates with a ~0.5 contraction factor, so iterate to
-      // convergence (a handful of extra passes beyond the naive model).
-      const K = 48;
-      for (let k = 0; k < K; k++) {
-        const sumSpan = coverages.reduce((acc, c) => acc + c.near + c.far, 0);
-        const rawGap = (sweepRad - sumSpan) / denom;
-        // Never clamp the gap upward: clamping would make Σspan + n·gap > sweep and
-        // push the last node past 2π onto node 0. Abandon equal-gap for the
-        // whole ring and fall back to the uniform slices instead.
-        if (rawGap < minGapRad) {
-          failed = true;
-          break;
-        }
-        const nextAngles = [startAngleDeg];
-        for (let i = 1; i < ids.length; i++) {
-          const stepRad =
-            coverages[i - 1]!.far + rawGap + coverages[i]!.near;
-          const stepDeg = ((stepRad * 180) / Math.PI) * sweepSign;
-          nextAngles.push(nextAngles[i - 1]! + stepDeg);
-        }
-        let maxDelta = 0;
-        for (let i = 0; i < nextAngles.length; i++) {
-          maxDelta = Math.max(maxDelta, Math.abs(nextAngles[i]! - angles[i]!));
-        }
-        angles = nextAngles;
-        coverages = ids.map((eid, idx) => coverageAt(eid, angles[idx]!));
-        if (maxDelta < 1e-3) break;
-      }
-
-      if (!failed) {
-        ids.forEach((eid, idx) => {
-          angularByEntity.set(eid, angles[idx]!);
-          angleDegByRegion.set(eid, angles[idx]!);
-        });
-      }
-    }
-  }
 
   let innerRadius: number;
   let finalOuterRadius: number;
@@ -2208,6 +2129,112 @@ function solvePolarField(
         : baseRingRadius;
     finalOuterRadius = singleRingRadius;
     innerRadius = singleRingRadius * innerRadiusRatio;
+  }
+
+  // The radius a member is actually placed on (radial-band centre, or the
+  // single-ring radius). Equal-gap must measure its circle-occlusion footprint
+  // here, not at the auto `baseRingRadius`: an explicit `ringRadius`/radial band
+  // places cards on a different circle than the auto tight-sizing radius.
+  const memberRadius = (eid: EntityID): number => {
+    const tAssign = trackByEntityAxis.get(eid);
+    if (tAssign?.radial && solvedTracks[tAssign.radial.trackId]) {
+      const band = solvedTracks[tAssign.radial.trackId]!;
+      const align = tAssign.radial.alignInTrack ?? "center";
+      return align === "start"
+        ? band.start
+        : align === "end"
+          ? band.end
+          : band.start + band.size / 2;
+    }
+    return singleRingRadius;
+  };
+
+  // ---------------------------------------------------------------------------
+  // §2 (Iteration-2): equal-gap angular placement.
+  //
+  // `baseRingRadius` was sized from the initial *uniform* angles (tight-radius
+  // sizing unchanged). Here we only re-solve the member *angles* so the residual
+  // arc gaps between consecutive cards are equal, using each member's actual
+  // placement radius. `spacingMode: "equal-angle"` (default) is left byte-identical.
+  // ---------------------------------------------------------------------------
+  for (const dist of angularDists) {
+    if (dist.spacingMode !== "equal-gap") continue;
+    const ids = dist.entityIds.filter(
+      (id) =>
+        sceneGraph.entities.regions[id]?.fieldId === field.id &&
+        !nonFreeContainedRegionIds.has(id)
+    );
+    if (ids.length < 2) continue;
+
+    const denom = isFullCircle ? ids.length : Math.max(1, ids.length - 1);
+    const refRadius = memberRadius(ids[0]!);
+    if (refRadius <= 0) continue;
+    const minGapRad = resolver.resolveNumericToken("space.xs", 4) / refRadius;
+    const sweepSign: 1 | -1 = sweepDeg >= 0 ? 1 : -1;
+
+    // Exact circle-occlusion coverage (entry/exit half-extents) at a candidate angle.
+    const coverageAt = (
+      eid: EntityID,
+      angleDeg: number
+    ): { near: number; far: number } => {
+      const m = pass1.regions.get(eid);
+      if (!m) return { near: 0, far: 0 };
+      return ringArcCoverage(
+        m.width,
+        m.height,
+        memberRadius(eid),
+        (angleDeg * Math.PI) / 180,
+        sweepSign
+      );
+    };
+
+    const uniformAngles = ids.map(
+      (_eid, idx) => startAngleDeg + (sweepDeg * idx) / denom
+    );
+    let angles = uniformAngles;
+    let coverages = ids.map((eid, idx) => coverageAt(eid, angles[idx]!));
+
+    let failed = false;
+    // The exact circle-occlusion footprint is angle-dependent and the fixed
+    // point oscillates with a ~0.5 contraction factor, so iterate to
+    // convergence (a handful of extra passes beyond the naive model).
+    const K = 48;
+    for (let k = 0; k < K; k++) {
+      const sumSpan = coverages.reduce((acc, c) => acc + c.near + c.far, 0);
+      const rawGap = (sweepRad - sumSpan) / denom;
+      // Never clamp the gap upward: clamping would make Σspan + n·gap > sweep and
+      // push the last node past 2π onto node 0. Abandon equal-gap for the
+      // whole ring and fall back to the uniform slices instead.
+      if (rawGap < minGapRad) {
+        failed = true;
+        break;
+      }
+      const target = [startAngleDeg];
+      for (let i = 1; i < ids.length; i++) {
+        const stepRad = coverages[i - 1]!.far + rawGap + coverages[i]!.near;
+        const stepDeg = ((stepRad * 180) / Math.PI) * sweepSign;
+        target.push(target[i - 1]! + stepDeg);
+      }
+      // Damped (relaxation) update: the raw fixed-point map oscillates
+      // (period-2) when the footprint is highly sensitive to the angle (tight
+      // rings), so relax halfway toward the target each pass to converge.
+      const RELAX = 0.5;
+      const nextAngles = angles.map((a, i) => a + RELAX * (target[i]! - a));
+      let maxDelta = 0;
+      for (let i = 0; i < nextAngles.length; i++) {
+        maxDelta = Math.max(maxDelta, Math.abs(nextAngles[i]! - angles[i]!));
+      }
+      angles = nextAngles;
+      coverages = ids.map((eid, idx) => coverageAt(eid, angles[idx]!));
+      if (maxDelta < 1e-3) break;
+    }
+
+    if (!failed) {
+      ids.forEach((eid, idx) => {
+        angularByEntity.set(eid, angles[idx]!);
+        angleDegByRegion.set(eid, angles[idx]!);
+      });
+    }
   }
 
   const originX = fieldPad + finalOuterRadius + maxHalfW;

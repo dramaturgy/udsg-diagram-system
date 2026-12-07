@@ -239,3 +239,63 @@ describe("Ring Macro — Standard Satellite Callouts (Iteration-3)", () => {
     expect(JSON.stringify(rerun)).toBe(JSON.stringify(solved));
   });
 });
+
+/** Measures the rendered angular span of each ring connector arc in cyclic order. */
+function measureRingArcSpans(
+  solved: ReturnType<typeof solveSceneGraph>,
+  nodeIds: string[],
+  dirSign: 1 | -1
+): number[] {
+  const o = solved.fields.field_ring!.polarOrigin!;
+  const deg = (p: { x: number; y: number }): number =>
+    ((Math.atan2(p.y - o.y, p.x - o.x) * 180) / Math.PI + 360) % 360;
+  return nodeIds.map((from, i) => {
+    const to = nodeIds[(i + 1) % nodeIds.length]!;
+    const pts = solved.paths[`path_${from}_to_${to}`]!.points;
+    const a0 = deg(pts[0]!);
+    const a1 = deg(pts[pts.length - 1]!);
+    return (((a1 - a0) * dirSign) % 360 + 360) % 360;
+  });
+}
+
+const spreadOf = (xs: number[]): number => Math.max(...xs) - Math.min(...xs);
+
+describe("Ring Macro — Early-Review Regression Scenarios", () => {
+  const nodeIds = ring.nodes.map((n) => n.id);
+
+  it("keeps equal-gap rhythm even with an explicit top-level ringRadius", () => {
+    for (const ringRadius of [220, 260, 300, 340]) {
+      const solved = solveSceneGraph(
+        compileMacro({ ...ring, ringRadius }),
+        createResolver()
+      );
+      expect(solved.warnings).toEqual([]);
+      // Even arcs prove the footprint is measured at the *actual* placed radius,
+      // not the auto tight-sizing radius.
+      expect(spreadOf(measureRingArcSpans(solved, nodeIds, 1))).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it("keeps counter-clockwise rings warning-free with even arcs", () => {
+    const graph = compileMacro({ ...ring, direction: "ccw" });
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+    expect(spreadOf(measureRingArcSpans(solved, nodeIds, -1))).toBeLessThanOrEqual(0.5);
+    // Determinism.
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
+
+  it("keeps tight rings (small gapToken) even without a stub arc", () => {
+    const solved = solveSceneGraph(
+      compileMacro({ ...ring, gapToken: "space.sm" }),
+      createResolver()
+    );
+    expect(solved.warnings).toEqual([]);
+    const spans = measureRingArcSpans(solved, nodeIds, 1);
+    expect(spreadOf(spans)).toBeLessThanOrEqual(0.5);
+    // No collapsed stub (the pre-fix failure produced a ~5° arc).
+    expect(Math.min(...spans)).toBeGreaterThan(10);
+  });
+});

@@ -531,10 +531,20 @@ export function compileRingMacro(
       // Orthogonal (and other polyline) callouts default to `"auto"` so the
       // solver auto-picks the target face looking toward the source; `"arc"`
       // retains the legacy polar outward port unless explicitly overridden.
+      //
+      // Counter-clockwise rings are the exception: the target's own outgoing
+      // ring arc sweeps across the toward-source face, so an auto (facing) port
+      // crosses it. Entering the target's outer (radial) face keeps the callout
+      // outside the ring and warning-free. Clockwise layout is unchanged.
+      const outwardEndPort = cardinalPortForDirection(nodeUnit.x, nodeUnit.y);
       const defaultStartPort: SatellitePort =
         curveType === "arc" ? arcStartPort : "auto";
       const defaultEndPort: SatellitePort =
-        curveType === "arc" ? arcEndPort : "auto";
+        curveType === "arc"
+          ? arcEndPort
+          : direction === "ccw"
+            ? outwardEndPort
+            : "auto";
       const resolvedStartPort: SatellitePort =
         attachment.startPort ??
         sat.startPort ??
