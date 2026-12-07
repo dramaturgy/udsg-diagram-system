@@ -710,7 +710,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ## Milestone-15 — `v1.2.5` Shared-Trunk Orthogonal Bus Routing, `HierarchyConstraint` & Universal `tree` Macro | status: DONE
 
-**Commit:** `932140a` (base §§1–7) · `c488f9d` (flush tier lanes) · `7c24491` (long arrow run) · `ba33ca9` (odd-fan-out middle-child centering)
+**Commit:** `932140a` (base §§1–7) · `c488f9d` (flush tier lanes) · `7c24491` (long arrow run) · `ba33ca9` (odd-fan-out middle-child centering) · `0b6892f` (skip-level `tier` override)
 
 ### Verification (executor)
 
