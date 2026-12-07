@@ -461,7 +461,7 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-14 — `v1.2.4` Co-Circular Polar Arcs, `REGION_OVERLAP` Guardrail & Universal `ring` Macro | status: DONE
 
-**Commit:** `28470c7`
+**Commit:** `28470c7` (base §§1–7) · `f185df4` (Iteration-2 & Iteration-3)
 
 ### Verification (executor)
 
@@ -561,3 +561,104 @@ This document tracks completed engineering milestones and the active implementat
 
 - Bump `1.2.3` → `1.2.4` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`. Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Mark Milestone-14 and all status markers `DONE` in `PLAN.md` with the commit hash, rebuild `packages/opencode-plugin/`, and run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`. Note `npm run test:golden` now covers **three** fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`); the first two must stay byte-identical while `self-improving-loop.*` is a newly committed golden.
+
+---
+
+### Iteration-2 Implementation Plan — Tier-3 `polar` Visual Rhythm (Equal-Gap Angular Distribution) | status: DONE
+
+> **Confirmed decisions (do not re-litigate):** (1) stay on **`v1.2.4`** — no version bump; (2) the `ring` macro defaults to `"equal-gap"`; (3) footprint model = **AABB tangential support**; (4) equal-gap applies to the **primary ring only** (satellite angular bands unchanged). This ships under Milestone-14 / `v1.2.4`.
+
+**Why:** Milestone-14 §1 made same-radius `polar` arcs truly co-circular, but the ring still distributes stage cards on **uniform angular slices** (`360° / n`). Because each card subtends an angular footprint that depends on its width *and* its orientation, the residual **arc gaps between neighbours come out uneven**. Measured from the committed `examples/self-improving-loop.svg` (polar origin `(310.25, 545.02)`, `R = 179.78`), the five ring connectors span `27.7° / 45.5° / 14.2° / 45.5° / 27.7°` (~`87 / ~143 / ~45 / ~143 / ~87`px):
+
+| Path | Arc span | ≈ length |
+| --- | --- | --- |
+| `execute → collect` | 27.7° | ~87px |
+| `collect → analyze` | 45.5° | ~143px |
+| **`analyze → propose`** | **14.2°** | **~45px** |
+| `propose → validate` | 45.5° | ~143px |
+| `validate → execute` | 27.7° | ~87px |
+
+All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fallback difference — it is distribution. `analyze + propose` carry the largest combined tangential footprint (~369px), so after both cards eat into their 72° slice they leave only ~14°, whereas `collect + analyze` leave ~45°. Net: a ~3.2× spread and a bottom connector that reads as a stub. `DistributeConstraint(axis: "angular")` has no way to express "equal whitespace between cards". Iteration-2 adds an opt-in **`spacingMode: "equal-gap"`** that solves card centre angles so the *gaps* between consecutive cards are equal, keeping the solver pure, deterministic, and byte-identical across runs.
+
+#### 1. Schema — opt-in `spacingMode` (`packages/schema/udsg.types.ts`, `packages/schema/udsg.schema.json`) | status: DONE
+- Add `spacingMode?: "equal-angle" | "equal-gap"` to `DistributeConstraint` in `udsg.types.ts` (default `"equal-angle"` preserves today's behaviour exactly).
+- Mirror it 1:1 in `udsg.schema.json` (`"enum": ["equal-angle", "equal-gap"]`).
+- Verify `npm run test:schema`; add schema fixtures (both valid values accepted, unknown value rejected).
+
+#### 2. Solver — equal-gap angular placement (`packages/solver/pass2-fields.ts`) | status: DONE
+- Extract a pure fallback helper `angularFootprintRad(chordPx, R) = 2 * asin(clamp(chordPx / (2R), 0, 1))`, where `chord = m.width * |sin θ| + m.height * |cos θ|` (AABB tangential support).
+- **Deviation from the confirmed AABB footprint (executor, after user review):** the AABB tangential-support proxy does **not** match the arc the renderer actually clips. For a wide card the polar circle may clip only a corner, so the true occluded arc can be >2× smaller than the proxy (e.g. the `self-improving-loop` `collect` card: true `~22°` vs proxy `~42°`), which left the rendered connector spans visibly uneven (`27 / 40 / 25 / 47 / 27°`). The implemented footprint is therefore the **exact circle-occlusion coverage**: `ringArcCoverage(w, h, R, θ, sign)` intersects the ring circle `(0,0,R)` with the card's axis-aligned bounds and returns the entry ("near") and exit ("far") half-extents of the arc the card hides, forward along the sweep direction. This matches the Pass-4 co-circular clip 1:1 (verified: model near/far == rendered near/far for all five cards).
+- In `solvePolarField`, when an angular `DistributeConstraint` has `spacingMode === "equal-gap"` and `n >= 2` members:
+  - **Phase A (radius):** compute `baseRingRadius` exactly as today from the **initial uniform** angles — the tight-radius sizing is unchanged.
+  - **Phase B (angles):** deterministic fixed-point iterate: `{near_i, far_i} = ringArcCoverage(w_i, h_i, R, θ_i, sweepSign)`; `rawGap = (sweepRad − Σ(near_i + far_i)) / (isFullCircle ? n : n − 1)`; `θ_0 = startAngleRad`, `θ_i = θ_{i−1} + far_{i−1} + rawGap + near_i`; re-measure coverage at the updated `θ_i` and repeat until the angles converge (`< 1e-3°`, cap `K = 48`). The exact footprint is angle-dependent and the map oscillates with a `~0.5` contraction factor, so a small fixed pass count is insufficient.
+  - **Guard — never clamp `gap` upward (avoids `2π` overflow):** compute `minGapRad = resolver.resolveNumericToken("space.xs", 4) / R` and test `rawGap < minGapRad` **before** any clamp. If `rawGap < minGapRad` (including `rawGap <= 0`), abandon equal-gap for the whole ring and **fall back to the uniform slices** (`angle_i = startAngle + sweep · i / denom`; non-fatal, no warning). Clamping `gap` up to `minGapRad` would make `Σ span_i + n · gap > sweepRad`, pushing the last node past `2π` so it overlaps node `0`; the uniform fallback keeps `Σ span_i + n · gap = sweepRad` exactly, so no pair can overlap.
+  - **Phase A radius safety (no extra guard needed):** sizing `baseRingRadius` at the **uniform** angles stays valid under equal-gap — the exact footprint is measured against that same `baseRingRadius`, and any auto radial-band drift is absorbed by the outer canvas shift rather than the ring radius.
+- Thread the solved angles through the existing `angleDegByRegion` map, multiplied by the `polarConfig` sweep sign so `cw` / `ccw` remain correct.
+- Keep `spacingMode: "equal-angle"` (default) **byte-for-byte identical** to the current output. Equal-gap applies to the **primary ring only** (regions placed via the angular `DistributeConstraint`); satellite angular bands continue to use their per-item angular `TrackConstraint`s unchanged.
+
+#### 3. Ring Macro — emit equal-gap by default (`packages/compiler/macros/ring.macro.ts`) | status: DONE
+- Add `RingMacroInput.spacingMode?: "equal-angle" | "equal-gap"` (default `"equal-gap"`) and set it on the generated `cst_distribute_ring` `DistributeConstraint`.
+
+#### 4. Tests (`packages/solver/__tests__/`, `packages/schema/__tests__/`, `packages/compiler/__tests__/`) | status: DONE
+- New `polar-equal-gap.test.ts`: a 5-node ring with varying widths (110–200px) and `spacingMode: "equal-gap"` → assert the five arc gaps match within `±0.5°` / `±1px`; a control scene with `"equal-angle"` is demonstrably uneven; deterministic byte-identical re-runs; single-member and partial-sweep edge cases.
+- `packages/schema/__tests__/`: `spacingMode` enum validation (both valid values + rejection).
+- `ring.macro.test.ts`: assert `cst_distribute_ring.spacingMode === "equal-gap"`.
+- **Golden:** regenerate `examples/self-improving-loop.{udsg.json,svg,png}` and visually confirm even rhythm; `examples/auth-sequence.*` and `examples/live-test.*` remain byte-identical (both are non-polar).
+
+#### 5. Skill Docs (`skills/universal-diagram/`) | status: DONE
+- `references/udsg-spec.md`: document `spacingMode` on `distribute` plus the equal-gap algorithm and negative-gap fallback.
+- `references/macros-catalog.md`: note that `ring` emits `spacingMode: "equal-gap"`.
+- `SKILL.md`: mention even ring rhythm in the cyclic-ring guidance.
+- Keep all reference doc headers at `v1.2.4` (no version bump — confirmed decision 1).
+
+#### 6. Rebuild & Full Verification Gate | status: DONE
+- Rebuild `packages/opencode-plugin/` and run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`.
+- Confirm `examples/auth-sequence.*` / `examples/live-test.*` stay byte-identical and **only** `examples/self-improving-loop.*` changed.
+
+---
+
+### Iteration-3 Implementation Plan — Standard Satellite Callouts (Configurable `curveType` & Auto Facing Ports) | status: DONE
+
+> **Confirmed decisions (do not re-litigate):** (1) satellite end-port strategy = **C** — omit ports by default and let the solver auto-pick the facing cardinal; (2) keep `"arc"` selectable via `satelliteCurveType`; (3) expose explicit port overrides as an escape hatch; (4) if orthogonal satellites trip a diagnostic, **tune the routing**, never add a detector exemption. Ships under Milestone-14 / `v1.2.4` (no version bump).
+
+**Why:** The `ring` macro hardcodes satellite connectors as `curveType: "arc"` with **angle-driven explicit ports** — the node end port is derived from the node's **outward radial from the polar origin**, so `path_guardrail_to_validate` (Validate at 198°) enters the `left` edge even though `reg_sat_guardrail` sits **above** it. Combined with per-path large-radius arcs (`A 331.81` vs `A 365.11`), the two callouts read inconsistently and non-standard. The conventional annotation look is an **orthogonal H/V callout entering the target face that looks toward the source** (both `top` here); the solver's auto-port already produces exactly `bottom → top` for this layout (normalized `|dy|/height ≫ |dx|/width` for both attachments).
+
+#### 1. Ring macro — configurable satellite `curveType` & ports (`packages/compiler/macros/ring.macro.ts`) | status: DONE
+- Add `RingMacroInput.satelliteCurveType?: PathCurveType` — **default `"orthogonal"`**.
+- Add `RingMacroInput.satelliteStartPort?` / `satelliteEndPort?` (`"auto" | "top" | "bottom" | "left" | "right" | "center"`, **default `"auto"`**).
+- Per-satellite overrides on `RingSatellite` (`curveType?`, `startPort?`, `endPort?`) and per-attachment overrides on the object form `{ node, label?, curveType?, startPort?, endPort? }`; precedence **attachment > satellite > macro default**.
+- Satellite connectors: resolve `curveType` + ports by precedence and **omit `start.port` / `end.port` when the resolved value is `"auto"`** so the solver picks the facing cardinal; emit explicit ports otherwise. This turns validate's satellite attachment from `left` to `top` with no manual coordinates.
+- Ring connectors remain `curveType: "arc"` (co-circular) — unchanged, preserving the "annotation vs. flow" distinction.
+- **Shared start face:** all satellite attachments emit from `guardrail.bottom` with **no pinned start port**, so the macro must not pin it by default — Pass 4's multi-port fan-out owns the slot ordering (see §2), and only an explicit `satelliteStartPort` overrides.
+- **No schema change:** `PathCurveType` already includes all four values; these are compiler-input types only.
+
+#### 2. Routing verification & tuning gate (`packages/solver/`, `packages/compiler/`) | status: DONE
+- Solve the orthogonal ring and assert `warnings: []`. If `SHORT_SEGMENT` / `PATH_CROSSING` / `PATH_COLLINEAR_OVERLAP` / `SEGMENT_ON_BORDER` fire, **tune the macro** (satellite start-slot spread, `angleDeg`, `ringRadius`) or the solver routing — do **not** add detector exemptions.
+- Geometry to watch: guardrail→validate must clear Execute Task (which sits between them), and both callouts share the guardrail bottom face (multi-port slots `t = 0.2 / 0.8` keep their verticals disjoint; a path's own start/end target is already exempt from `SEGMENT_ON_BORDER`). No new solver code expected — orthogonal H/V routing already exists.
+- **Verify multi-port ordering on `guardrail.bottom` (`t = 0.2` vs `t = 0.8`):** Guardrail (`-90°`) sits directly above Execute Task (`-90°`) and to the upper-right of Validate (`~198°`). Pass 4 orders shared-face slots by the **opposite endpoint's cross-axis coordinate**, so the **left** slot (`t = 0.2`, x ≈ 259.5) must be assigned to **Validate** (target x ≈ 139) and the **right** slot (`t = 0.8`, x ≈ 361) to **Execute Task** (target x ≈ 310). Confirm (a) the two callouts do **not** cross each other (`PATH_CROSSING` empty), and (b) `path_guardrail_to_execute` is a clean straight / 1-bend vertical drop (guardrail and Execute share `x = 310.25`). If ordering inverts, fix it by tuning the start-slot spread / satellite `angleDeg` — not by pinning ports.
+
+#### 3. Tests (`packages/compiler/__tests__/ring.macro.test.ts`, `packages/solver/__tests__/`, `examples/__tests__/`) | status: DONE
+- Satellite connectors default to `curveType: "orthogonal"` with solver-resolved ports `start = bottom`, `end = top`; `warnings: []`; deterministic byte-identical re-runs.
+- Multi-port ordering: assert `path_guardrail_to_validate`'s start `x` `<` `path_guardrail_to_execute`'s start `x` (left slot → Validate, right slot → Execute) and that the two satellite callouts do not cross (`PATH_CROSSING` empty).
+- Precedence tests for `curveType` + `startPort` / `endPort` across macro < satellite < attachment.
+- `satelliteCurveType: "arc"` still compiles/solves warning-free (proves the selectable path).
+- **Golden:** regenerate `examples/self-improving-loop.*`; `examples/auth-sequence.*` and `examples/live-test.*` remain byte-identical (non-polar).
+
+#### 4. Skill Docs (`skills/universal-diagram/`) | status: DONE
+- `references/macros-catalog.md`: document `satelliteCurveType` + port overrides and the **auto facing-port** default.
+- `references/udsg-spec.md`: note satellite connectors omit ports by default (solver resolves the facing cardinal); `"arc"` retains the polar outward port.
+- `SKILL.md`: short note on standard orthogonal satellite callouts.
+- Keep all reference doc headers at `v1.2.4`.
+
+#### 5. Rebuild & Full Verification Gate | status: DONE
+- Rebuild `packages/opencode-plugin/` and run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`.
+- Confirm `examples/auth-sequence.*` / `examples/live-test.*` stay byte-identical and **only** `examples/self-improving-loop.*` changed.
+
+### Verification (Iteration-2 & Iteration-3, executor) — Commit `f185df4`
+
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **19 files / 154 tests** (baseline 18/144; +1 file `packages/solver/__tests__/polar-equal-gap.test.ts`, +10 tests), `npm run test:schema` **14 tests** (baseline 13; +1 `spacingMode` enum case), `npm run test:golden` **3 fixtures**.
+- **Golden byte-parity:** `examples/auth-sequence.*` and `examples/live-test.*` remain **byte-identical** (`.udsg.json` / `.svg` / `.png`) — never regenerated. **Only** `examples/self-improving-loop.{udsg.json,svg,png}` changed: regenerated from the `ring` macro with `spacingMode: "equal-gap"` and orthogonal satellite callouts, `warnings: []`, visually verified (even ring rhythm, standard H/V dashed callouts, no overlaps/clipping).
+- **Iteration-2 equal-gap:** the five **rendered connector arc spans** in `self-improving-loop` now measure `35.46 / 35.46 / 35.45 / 35.46 / 35.46°` (was `27.7 / 45.5 / 14.2 / 45.5 / 27.7°` before, then `27.0 / 40.2 / 25.1 / 46.7 / 27.1°` with the plan's AABB proxy). The `polar-equal-gap` suite measures rendered arc spans directly and asserts `spread ≤ 0.5°` across varying card widths (`110–200px`); the `"equal-angle"` control stays uneven (`spread > 1°`); deterministic byte-identical re-runs; single-member guard and partial-sweep cases pass. `"equal-angle"` (default) output is unchanged.
+- **Iteration-3 satellites:** satellite connectors default to `curveType: "orthogonal"` with omitted ports and solve `startPort: "bottom"` / `endPort: "top"`; shared `guardrail.bottom` fan-out puts the **left** slot (`t = 0.2`, x ≈ 255) on Validate and the **right** slot (`t = 0.8`, x ≈ 357) on Execute with **zero** `PATH_CROSSING`; precedence (attachment > satellite > macro) verified; `satelliteCurveType: "arc"` still compiles and solves warning-free. No solver detector exemptions were added.
+- **Determinism:** equal-gap solves, the `ring` macro cases, and the golden render re-run byte-identically (`JSON.stringify` / `Buffer.compare`).
+- **Sanity baseline:** the pre-implementation gate also passed (18 files / 144 tests, 13 schema, 3 golden), confirming no pre-existing breakage was masked.
