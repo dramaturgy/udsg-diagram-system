@@ -298,4 +298,52 @@ describe("Ring Macro — Early-Review Regression Scenarios", () => {
     // No collapsed stub (the pre-fix failure produced a ~5° arc).
     expect(Math.min(...spans)).toBeGreaterThan(10);
   });
+
+  it("routes satellite callouts around the ring arcs when they span non-adjacent stages", () => {
+    // Regression: a satellite above the ring attached to two lower non-adjacent
+    // stages used to cut straight through the ring and cross a ring arc.
+    const graph = compileMacro({
+      macro: "ring",
+      themeId: "blueprint-light",
+      direction: "ccw",
+      startAngleDeg: -90,
+      ringRadius: 250,
+      nodes: [
+        { id: "ingest", label: "Ingest Data", badge: "1", maxLabelWidth: 140 },
+        { id: "train", label: "Train Model", badge: "2", maxLabelWidth: 120 },
+        { id: "eval", label: "Evaluate on Golden Dataset", badge: "3", maxLabelWidth: 170 },
+        { id: "deploy", label: "Deploy to Production", badge: "4", maxLabelWidth: 160 },
+        { id: "monitor", label: "Monitor Drift", badge: "5", maxLabelWidth: 120 },
+        { id: "rollback", label: "Rollback", badge: "6", maxLabelWidth: 100 },
+      ],
+      satellites: [
+        {
+          id: "review",
+          label: "Human-in-the-Loop Review",
+          semanticRole: "entity.status.warning",
+          attachedTo: [{ node: "eval" }, { node: "deploy" }],
+          angleDeg: -90,
+          ringRadius: 380,
+          maxLabelWidth: 170,
+        },
+        {
+          id: "security",
+          label: "Security & Compliance Scan",
+          semanticRole: "entity.status.danger",
+          attachedTo: [{ node: "deploy" }],
+          angleDeg: -20,
+          ringRadius: 380,
+          maxLabelWidth: 170,
+        },
+      ],
+    });
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+    expect(
+      solved.warnings.some((w) => w.code === "PATH_CROSSING")
+    ).toBe(false);
+    expect(JSON.stringify(solveSceneGraph(graph, createResolver()))).toBe(
+      JSON.stringify(solved)
+    );
+  });
 });

@@ -171,6 +171,34 @@ export function dedupeConsecutivePoints(
   return deduped;
 }
 
+/**
+ * Removes collinear *reversal* spikes (`A → B → C` where `C` lies back between
+ * `A` and `B`), which obstacle-avoidance detours can introduce and which would
+ * otherwise register as `PATH_COLLINEAR_OVERLAP` self-overlaps. Genuine
+ * straight runs (where `B` is between `A` and `C`) are preserved.
+ */
+export function removeReversalSpikes(points: readonly Point2D[]): Point2D[] {
+  if (points.length < 3) return points.map((p) => ({ ...p }));
+  const out: Point2D[] = [];
+  for (const p of points) {
+    out.push({ ...p });
+    while (out.length >= 3) {
+      const a = out[out.length - 3]!;
+      const b = out[out.length - 2]!;
+      const c = out[out.length - 1]!;
+      const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+      const collinear = Math.abs(cross) <= 1e-6;
+      const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+      if (collinear && dot < 0) {
+        out.splice(out.length - 2, 1);
+      } else {
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 // ============================================================================
 // TOPOLOGICAL PATH ORDERING & FALLBACK TARGET RESOLUTION
 // ============================================================================
@@ -827,6 +855,31 @@ function collectObstaclesForPath(
   }
 
   return obstacles;
+}
+
+/**
+ * Thin AABB keep-out boxes around every already-routed connector segment.
+ * Used to make satellite callouts (`connector.async`) avoid crossing the ring
+ * arcs / other callouts placed before them.
+ */
+function routedPathSegmentObstacles(
+  routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
+  pad: number
+): BoundingBox[] {
+  const boxes: BoundingBox[] = [];
+  for (const rp of routedPaths.values()) {
+    const pts = rp.points;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      const minX = Math.min(a.x, b.x) - pad;
+      const minY = Math.min(a.y, b.y) - pad;
+      const maxX = Math.max(a.x, b.x) + pad;
+      const maxY = Math.max(a.y, b.y) + pad;
+      boxes.push({ x: minX, y: minY, width: maxX - minX, height: maxY - minY });
+    }
+  }
+  return boxes;
 }
 
 function segmentIntersectsBoxInterior(
@@ -2931,7 +2984,16 @@ export function runPass4Routing(
     a.id.localeCompare(b.id)
   );
   const pathIdSet = new Set(allPaths.map((p) => p.id));
-  const orderedPaths = sortPathsTopologically(allPaths, pathIdSet);
+  const topoPaths = sortPathsTopologically(allPaths, pathIdSet);
+  // Stable partition: route satellite/annotation callouts (`connector.async`)
+  // *last* so they can treat the already-placed flow connectors (ring arcs,
+  // other callouts) as obstacles and route around them. Non-async paths keep
+  // their topological order; async paths do not depend on routed paths, so
+  // their standalone routes are unchanged except where avoidance now applies.
+  const orderedPaths = [
+    ...topoPaths.filter((p) => p.semanticRole !== "connector.async"),
+    ...topoPaths.filter((p) => p.semanticRole === "connector.async"),
+  ];
   const faceSlotAssignments = computeMultiPortFaceSlots(
     orderedPaths,
     sceneGraph,
@@ -3141,7 +3203,7 @@ export function runPass4Routing(
       }
     } else {
       // orthogonal
-      const obstacles = collectObstaclesForPath(
+      let obstacles = collectObstaclesForPath(
         startTargetId,
         endTargetId,
         startPt,
@@ -3152,6 +3214,15 @@ export function runPass4Routing(
         stretchRegionIds,
         childFieldsByRegion
       );
+      // Satellite callouts route last and avoid crossing the connectors already
+      // placed before them (ring arcs, other callouts) by treating each routed
+      // segment as a thin keep-out obstacle.
+      if (path.semanticRole === "connector.async") {
+        obstacles = [
+          ...obstacles,
+          ...routedPathSegmentObstacles(routedPaths, arcClearance),
+        ];
+      }
 
       points = routeOrthogonalPath(
         path,
@@ -3169,8 +3240,9 @@ export function runPass4Routing(
       curveGeometry = { kind: "polyline" };
     }
 
-    // Polyline hygiene: strip consecutive duplicate vertices (`< 1e-3`) before emission
-    points = dedupeConsecutivePoints(points);
+    // Polyline hygiene: strip consecutive duplicate vertices (`< 1e-3`) and any
+    // collinear reversal spikes before emission.
+    points = removeReversalSpikes(dedupeConsecutivePoints(points));
 
     const totalLength = computePolylineLength(points);
     const bounds = computePointsBounds(points);

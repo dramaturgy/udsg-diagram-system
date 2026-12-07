@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1139.74 1063.34" width="1139.74" height="1063.34">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+    <marker id="marker_arrow_open_end_8_1p5_hex_3B82F6" viewBox="0 0 8 8" refX="7.1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="1139.74" height="1063.34" fill="#F8FAFC"/>
+  <path id="path_deploy_to_monitor" d="M 529.45 918.19 A 250 250 0 0 0 634.37 818.66" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_eval_to_deploy" d="M 200.04 818.66 A 250 250 0 0 0 304.96 918.19" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_ingest_to_train" d="M 339.24 457.27 A 250 250 0 0 0 220.75 540.19" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_monitor_to_rollback" d="M 660.67 751.58 A 250 250 0 0 0 651.38 607.26" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_rollback_to_ingest" d="M 613.66 540.19 A 250 250 0 0 0 495.17 457.27" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_train_to_eval" d="M 183.03 607.26 A 250 250 0 0 0 173.74 751.58" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_review_to_deploy" d="M 467.95 97.6 L 467.95 401.26 L 747.46 401.26 L 747.46 1026.34 L 349.86 1026.34 L 349.86 978.34" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_review_to_eval" d="M 366.46 97.6 L 366.46 401.26 L 32 401.26 L 32 785.12 L 80 785.12" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_security_to_deploy" d="M 1009.21 512.13 L 1009.21 1031.34 L 345.24 1031.34 L 345.24 972.34 L 484.55 972.34 L 484.55 978.34" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <rect id="reg_node_deploy" x="304.96" y="911.26" width="224.49" height="67.07" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_node_eval" x="80" y="751.58" width="208.18" height="67.07" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_node_ingest" x="339.24" y="411.26" width="155.93" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_monitor" x="563.18" y="751.58" width="174.28" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_rollback" x="569.82" y="540.19" width="132.22" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_train" x="119.5" y="540.19" width="157.97" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_sat_review" x="332.63" y="32" width="169.16" height="65.6" rx="8" ry="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <rect id="reg_sat_security" x="910.68" y="446.53" width="197.07" height="65.6" rx="8" ry="8" fill="#FFF1F2" stroke="#F43F5E" stroke-width="1.5"/>
+  <circle id="reg_badge_deploy" cx="338.5" cy="944.8" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_eval" cx="113.54" cy="785.12" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_ingest" cx="372.78" cy="444.8" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_monitor" cx="596.71" cy="785.12" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_rollback" cx="603.36" cy="573.73" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_train" cx="153.04" cy="573.73" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <text id="glyph_badge_deploy" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="338.49" y="949.7">4</tspan></text>
+  <text id="glyph_badge_eval" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="113.53" y="790.02">3</tspan></text>
+  <text id="glyph_badge_ingest" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="372.78" y="449.7">1</tspan></text>
+  <text id="glyph_badge_monitor" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="596.71" y="790.02">5</tspan></text>
+  <text id="glyph_badge_rollback" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="603.35" y="578.62">6</tspan></text>
+  <text id="glyph_badge_train" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="153.03" y="578.62">2</tspan></text>
+  <text id="glyph_node_deploy" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="436.74" y="949.7">Deploy to Production</tspan></text>
+  <text id="glyph_node_eval" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="203.63" y="781.62">Evaluate on Golden</tspan><tspan x="203.63" y="798.42">Dataset</tspan></text>
+  <text id="glyph_node_ingest" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="436.74" y="449.7">Ingest Data</tspan></text>
+  <text id="glyph_node_monitor" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="669.86" y="790.02">Monitor Drift</tspan></text>
+  <text id="glyph_node_rollback" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="655.47" y="578.62">Rollback</tspan></text>
+  <text id="glyph_node_train" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="218.02" y="578.62">Train Model</tspan></text>
+  <text id="glyph_sat_review" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="417.21" y="61.3">Human-in-the-Loop</tspan><tspan x="417.21" y="78.1">Review</tspan></text>
+  <text id="glyph_sat_security" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1009.21" y="475.83">Security &amp; Compliance</tspan><tspan x="1009.21" y="492.63">Scan</tspan></text>
+</svg>

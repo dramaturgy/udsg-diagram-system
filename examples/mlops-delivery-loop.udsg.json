@@ -1,0 +1,964 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_ring",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_ring": {
+        "id": "field_ring",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "polar",
+        "polarConfig": {
+          "startAngleDeg": -90,
+          "endAngleDeg": -450,
+          "innerRadiusRatio": 0
+        },
+        "tracks": [
+          {
+            "id": "rad_ring",
+            "index": 0,
+            "axis": "radial",
+            "size": 500
+          },
+          {
+            "id": "rad_satellite",
+            "index": 1,
+            "axis": "radial",
+            "size": 260
+          },
+          {
+            "id": "ang_sat_review",
+            "index": 0,
+            "axis": "angular",
+            "size": 0
+          },
+          {
+            "id": "ang_sat_security",
+            "index": 1,
+            "axis": "angular",
+            "size": 500
+          }
+        ],
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "ring"
+        }
+      }
+    },
+    "regions": {
+      "reg_node_ingest": {
+        "id": "reg_node_ingest",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "ingest"
+        }
+      },
+      "reg_badge_ingest": {
+        "id": "reg_badge_ingest",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "ingest"
+        }
+      },
+      "reg_node_train": {
+        "id": "reg_node_train",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "train"
+        }
+      },
+      "reg_badge_train": {
+        "id": "reg_badge_train",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "train"
+        }
+      },
+      "reg_node_eval": {
+        "id": "reg_node_eval",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "eval"
+        }
+      },
+      "reg_badge_eval": {
+        "id": "reg_badge_eval",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "eval"
+        }
+      },
+      "reg_node_deploy": {
+        "id": "reg_node_deploy",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "deploy"
+        }
+      },
+      "reg_badge_deploy": {
+        "id": "reg_badge_deploy",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "deploy"
+        }
+      },
+      "reg_node_monitor": {
+        "id": "reg_node_monitor",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "monitor"
+        }
+      },
+      "reg_badge_monitor": {
+        "id": "reg_badge_monitor",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "monitor"
+        }
+      },
+      "reg_node_rollback": {
+        "id": "reg_node_rollback",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "nodeId": "rollback"
+        }
+      },
+      "reg_badge_rollback": {
+        "id": "reg_badge_rollback",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "badge",
+          "nodeId": "rollback"
+        }
+      },
+      "reg_sat_review": {
+        "id": "reg_sat_review",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.warning",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "satellite",
+          "satelliteId": "review"
+        }
+      },
+      "reg_sat_security": {
+        "id": "reg_sat_security",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.danger",
+        "fieldId": "field_ring",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "ring",
+          "role": "satellite",
+          "satelliteId": "security"
+        }
+      }
+    },
+    "paths": {
+      "path_ingest_to_train": {
+        "id": "path_ingest_to_train",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_ingest"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_train"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "ingest",
+          "to": "train"
+        }
+      },
+      "path_train_to_eval": {
+        "id": "path_train_to_eval",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_train"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_eval"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "train",
+          "to": "eval"
+        }
+      },
+      "path_eval_to_deploy": {
+        "id": "path_eval_to_deploy",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_eval"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_deploy"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "eval",
+          "to": "deploy"
+        }
+      },
+      "path_deploy_to_monitor": {
+        "id": "path_deploy_to_monitor",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_deploy"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_monitor"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "deploy",
+          "to": "monitor"
+        }
+      },
+      "path_monitor_to_rollback": {
+        "id": "path_monitor_to_rollback",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_monitor"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_rollback"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "monitor",
+          "to": "rollback"
+        }
+      },
+      "path_rollback_to_ingest": {
+        "id": "path_rollback_to_ingest",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_ring",
+        "curveType": "arc",
+        "start": {
+          "targetIds": [
+            "reg_node_rollback"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_ingest"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "rollback",
+          "to": "ingest"
+        }
+      },
+      "path_review_to_eval": {
+        "id": "path_review_to_eval",
+        "kind": "path",
+        "zIndex": 6,
+        "semanticRole": "connector.async",
+        "fieldId": "field_ring",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_sat_review"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_eval"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "review",
+          "to": "eval",
+          "role": "satellite"
+        }
+      },
+      "path_review_to_deploy": {
+        "id": "path_review_to_deploy",
+        "kind": "path",
+        "zIndex": 6,
+        "semanticRole": "connector.async",
+        "fieldId": "field_ring",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_sat_review"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_deploy"
+          ],
+          "port": "bottom"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "review",
+          "to": "deploy",
+          "role": "satellite"
+        }
+      },
+      "path_security_to_deploy": {
+        "id": "path_security_to_deploy",
+        "kind": "path",
+        "zIndex": 6,
+        "semanticRole": "connector.async",
+        "fieldId": "field_ring",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_sat_security"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_deploy"
+          ],
+          "port": "bottom"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "meta": {
+          "sourceMacro": "ring",
+          "from": "security",
+          "to": "deploy",
+          "role": "satellite"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_badge_ingest": {
+        "id": "glyph_badge_ingest",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "1",
+          "align": "center"
+        }
+      },
+      "glyph_node_ingest": {
+        "id": "glyph_node_ingest",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Ingest Data",
+          "align": "center",
+          "maxWidth": 140
+        }
+      },
+      "glyph_badge_train": {
+        "id": "glyph_badge_train",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "2",
+          "align": "center"
+        }
+      },
+      "glyph_node_train": {
+        "id": "glyph_node_train",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Train Model",
+          "align": "center",
+          "maxWidth": 120
+        }
+      },
+      "glyph_badge_eval": {
+        "id": "glyph_badge_eval",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "3",
+          "align": "center"
+        }
+      },
+      "glyph_node_eval": {
+        "id": "glyph_node_eval",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Evaluate on Golden Dataset",
+          "align": "center",
+          "maxWidth": 170
+        }
+      },
+      "glyph_badge_deploy": {
+        "id": "glyph_badge_deploy",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "4",
+          "align": "center"
+        }
+      },
+      "glyph_node_deploy": {
+        "id": "glyph_node_deploy",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Deploy to Production",
+          "align": "center",
+          "maxWidth": 160
+        }
+      },
+      "glyph_badge_monitor": {
+        "id": "glyph_badge_monitor",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "5",
+          "align": "center"
+        }
+      },
+      "glyph_node_monitor": {
+        "id": "glyph_node_monitor",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Monitor Drift",
+          "align": "center",
+          "maxWidth": 120
+        }
+      },
+      "glyph_badge_rollback": {
+        "id": "glyph_badge_rollback",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "6",
+          "align": "center"
+        }
+      },
+      "glyph_node_rollback": {
+        "id": "glyph_node_rollback",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Rollback",
+          "align": "center",
+          "maxWidth": 100
+        }
+      },
+      "glyph_sat_review": {
+        "id": "glyph_sat_review",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Human-in-the-Loop Review",
+          "align": "center",
+          "maxWidth": 170
+        }
+      },
+      "glyph_sat_security": {
+        "id": "glyph_sat_security",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_ring",
+        "content": {
+          "contentType": "text",
+          "text": "Security & Compliance Scan",
+          "align": "center",
+          "maxWidth": 170
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_badge_ingest",
+        "type": "contain",
+        "parentRegionId": "reg_badge_ingest",
+        "childIds": [
+          "glyph_badge_ingest"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_ingest",
+        "type": "contain",
+        "parentRegionId": "reg_node_ingest",
+        "childIds": [
+          "reg_badge_ingest",
+          "glyph_node_ingest"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ingest",
+        "type": "track",
+        "entityId": "reg_node_ingest",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_badge_train",
+        "type": "contain",
+        "parentRegionId": "reg_badge_train",
+        "childIds": [
+          "glyph_badge_train"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_train",
+        "type": "contain",
+        "parentRegionId": "reg_node_train",
+        "childIds": [
+          "reg_badge_train",
+          "glyph_node_train"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_train",
+        "type": "track",
+        "entityId": "reg_node_train",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_badge_eval",
+        "type": "contain",
+        "parentRegionId": "reg_badge_eval",
+        "childIds": [
+          "glyph_badge_eval"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_eval",
+        "type": "contain",
+        "parentRegionId": "reg_node_eval",
+        "childIds": [
+          "reg_badge_eval",
+          "glyph_node_eval"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_eval",
+        "type": "track",
+        "entityId": "reg_node_eval",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_badge_deploy",
+        "type": "contain",
+        "parentRegionId": "reg_badge_deploy",
+        "childIds": [
+          "glyph_badge_deploy"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_deploy",
+        "type": "contain",
+        "parentRegionId": "reg_node_deploy",
+        "childIds": [
+          "reg_badge_deploy",
+          "glyph_node_deploy"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_deploy",
+        "type": "track",
+        "entityId": "reg_node_deploy",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_badge_monitor",
+        "type": "contain",
+        "parentRegionId": "reg_badge_monitor",
+        "childIds": [
+          "glyph_badge_monitor"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_monitor",
+        "type": "contain",
+        "parentRegionId": "reg_node_monitor",
+        "childIds": [
+          "reg_badge_monitor",
+          "glyph_node_monitor"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_monitor",
+        "type": "track",
+        "entityId": "reg_node_monitor",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_badge_rollback",
+        "type": "contain",
+        "parentRegionId": "reg_badge_rollback",
+        "childIds": [
+          "glyph_badge_rollback"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_rollback",
+        "type": "contain",
+        "parentRegionId": "reg_node_rollback",
+        "childIds": [
+          "reg_badge_rollback",
+          "glyph_node_rollback"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_rollback",
+        "type": "track",
+        "entityId": "reg_node_rollback",
+        "fieldId": "field_ring",
+        "trackId": "rad_ring",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_distribute_ring",
+        "type": "distribute",
+        "entityIds": [
+          "reg_node_ingest",
+          "reg_node_train",
+          "reg_node_eval",
+          "reg_node_deploy",
+          "reg_node_monitor",
+          "reg_node_rollback"
+        ],
+        "axis": "angular",
+        "monotonic": true,
+        "gapToken": "space.lg",
+        "spacingMode": "equal-gap"
+      },
+      {
+        "id": "cst_contain_sat_review",
+        "type": "contain",
+        "parentRegionId": "reg_sat_review",
+        "childIds": [
+          "glyph_sat_review"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md"
+      },
+      {
+        "id": "cst_track_sat_r_review",
+        "type": "track",
+        "entityId": "reg_sat_review",
+        "fieldId": "field_ring",
+        "trackId": "rad_satellite",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_sat_a_review",
+        "type": "track",
+        "entityId": "reg_sat_review",
+        "fieldId": "field_ring",
+        "trackId": "ang_sat_review",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_sat_security",
+        "type": "contain",
+        "parentRegionId": "reg_sat_security",
+        "childIds": [
+          "glyph_sat_security"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md"
+      },
+      {
+        "id": "cst_track_sat_r_security",
+        "type": "track",
+        "entityId": "reg_sat_security",
+        "fieldId": "field_ring",
+        "trackId": "rad_satellite",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_track_sat_a_security",
+        "type": "track",
+        "entityId": "reg_sat_security",
+        "fieldId": "field_ring",
+        "trackId": "ang_sat_security",
+        "alignInTrack": "center"
+      }
+    ]
+  }
+}
