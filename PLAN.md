@@ -461,7 +461,7 @@ This document tracks completed engineering milestones and the active implementat
 
 ## Milestone-14 — `v1.2.4` Co-Circular Polar Arcs, `REGION_OVERLAP` Guardrail & Universal `ring` Macro | status: DONE
 
-**Commit:** `28470c7` (base §§1–7) · `f185df4` (Iteration-2 & Iteration-3) · `ee1dd88` (early-review robustness fix)
+**Commit:** `28470c7` (base §§1–7) · `f185df4` (Iteration-2 & Iteration-3) · `ee1dd88` (early-review robustness fix) · `ac39e7e` (Iteration-4 satellite crossing avoidance)
 
 ### Verification (executor)
 
@@ -680,3 +680,28 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 - **Iteration-3 satellites:** satellite connectors default to `curveType: "orthogonal"` with omitted ports and solve `startPort: "bottom"` / `endPort: "top"`; shared `guardrail.bottom` fan-out puts the **left** slot (`t = 0.2`, x ≈ 255) on Validate and the **right** slot (`t = 0.8`, x ≈ 357) on Execute with **zero** `PATH_CROSSING`; precedence (attachment > satellite > macro) verified; `satelliteCurveType: "arc"` still compiles and solves warning-free. No solver detector exemptions were added.
 - **Determinism:** equal-gap solves, the `ring` macro cases, and the golden render re-run byte-identically (`JSON.stringify` / `Buffer.compare`).
 - **Sanity baseline:** the pre-implementation gate also passed (18 files / 144 tests, 13 schema, 3 golden), confirming no pre-existing breakage was masked.
+
+---
+
+### Iteration-4 Implementation Plan — Satellite Callout Crossing Avoidance (`mlops-delivery-loop` stress diagram) | status: DONE
+
+> **Why:** the `ring` macro can attach a satellite to **non-adjacent** stages, and when the satellite sits on the opposite side of the ring the orthogonal callout used to cut straight through the ring and cross a ring `arc` (`PATH_CROSSING`), or — with two callouts on the same target face — self-overlap (`PATH_COLLINEAR_OVERLAP`). The Port/Slot retry route is exhausted (no port combination is crossing-free), so the fix is routing-level. Ships under Milestone-14 / `v1.2.4` (no version bump).
+
+#### 1. Solver — avoid already-routed connectors for satellite callouts (`packages/solver/pass4-routing.ts`) | status: DONE
+- **Route callouts last (stable partition):** in `runPass4Routing`, reorder `orderedPaths` so `semanticRole === "connector.async"` paths are routed **after** every non-async path (ring arcs, flow connectors). Non-async paths keep their topological order; async paths do not depend on routed paths, so their standalone routes are unchanged except where the new avoidance applies.
+- **Connector keep-out obstacles:** for an orthogonal `connector.async` path, append thin AABB boxes around every already-routed connector segment (`routedPathSegmentObstacles`, padded by `space.xs`) to its obstacle set, so the H/V A* routes around the ring arcs and any earlier callout instead of crossing them.
+- **Reversal-spike cleanup:** add `removeReversalSpikes` (applied after `dedupeConsecutivePoints`) that drops collinear **reversal** spikes (`A → B → C` where `C` lies back between `A` and `B`) which obstacle detours can introduce and which would otherwise register as `PATH_COLLINEAR_OVERLAP` self-overlaps. Genuine straight runs are preserved.
+- **No detector exemption:** the `PATH_CROSSING` / `PATH_COLLINEAR_OVERLAP` detectors are untouched — the routing itself is made clean.
+
+#### 2. Stress Example & Golden (`examples/mlops-delivery-loop.macro.json`) | status: DONE
+- New **6-stage, counter-clockwise, explicit `ringRadius: 250`** MLOps loop (`ingest → train → eval → deploy → monitor → rollback`) with two satellites on `ringRadius: 380` — `Human-in-the-Loop Review` (attached to the non-adjacent `eval` + `deploy`) and `Security & Compliance Scan` (attached to `deploy`). Previously this emitted `PATH_CROSSING` **and** `PATH_COLLINEAR_OVERLAP`.
+- Committed golden `examples/mlops-delivery-loop.{udsg.json,svg,png}` rendered with `warnings: []` and visually verified (callouts wrap around the ring exterior instead of crossing it).
+
+#### 3. Tests (`packages/compiler/__tests__/ring.macro.test.ts`, `examples/__tests__/golden.test.ts`) | status: DONE
+- `ring.macro.test.ts`: a `rule`-level regression asserting the non-adjacent-satellite MLOps scene solves with `warnings: []`, **zero** `PATH_CROSSING`, and byte-identical determinism across repeated solves.
+- `examples/__tests__/golden.test.ts`: a fourth golden block compiling/solving/rendering `mlops-delivery-loop` byte-identically, asserting `warnings: []`.
+
+#### Verification (executor) — Commit `ac39e7e`:
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **19 files / 160 tests**, `npm run test:schema` **14 tests**, `npm run test:golden` **4 fixtures**.
+- **No regressions:** `examples/auth-sequence.*`, `examples/live-test.*`, and `examples/self-improving-loop.*` remain **byte-identical** (the ordering partition, keep-out obstacles, and spike cleanup do not alter any previously clean route). The two exhaustively-verified clean-route cases (5-node CCW editorial loop, 9-stage tight pipeline) still solve clean; a port brute-force confirmed **no** port-only fix exists, justifying the routing change.
+- **Honest scope note:** the routing-level avoidance works for the committed MLOps scene (1 and 2 satellites). Because a satellite placed diametrically opposite its targets must travel around the ring, such callouts are longer than a same-side satellite; placing a satellite near its target stages yields shorter, tidier callouts.
