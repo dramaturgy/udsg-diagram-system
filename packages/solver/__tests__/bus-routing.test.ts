@@ -197,7 +197,8 @@ describe("4-Pass Solver — Shared-Trunk Orthogonal Bus Routing (Milestone-15 §
     expect(codes(larger.warnings)).not.toContain("SEGMENT_ON_BORDER");
     expect(codes(larger.warnings)).not.toContain("PATH_COLLINEAR_OVERLAP");
 
-    // Symmetric slack (equal rooms) -> tie toward the child side.
+    // Symmetric slack (equal rooms) -> tie toward the PARENT side so the end
+    // segment (the arrow run into the target) stays long.
     const symmetric = solveSceneGraph(build(64), createResolver());
     const lane2 = symmetric.regions.reg_lane!.bounds;
     const divider2 = lane2.y + lane2.height;
@@ -206,8 +207,10 @@ describe("4-Pass Solver — Shared-Trunk Orthogonal Bus Routing (Milestone-15 §
     const mid = (parent2.y + parent2.height + childTop2) / 2;
     expect(divider2).toBeCloseTo(mid, 6);
     const busCoord2 = symmetric.paths.path_p_c1!.points[1]!.y;
-    expect(busCoord2).toBeGreaterThan(divider2);
-    expect(busCoord2).toBeCloseTo((divider2 + childTop2) / 2, 6);
+    expect(busCoord2).toBeLessThan(divider2);
+    expect(busCoord2).toBeCloseTo((parent2.y + parent2.height + divider2) / 2, 6);
+    // The end segment is longer than the parent stub.
+    expect(childTop2 - busCoord2).toBeGreaterThan(busCoord2 - (parent2.y + parent2.height));
   });
 
   it("unifies an LR fan-out across a vertical zone.lane divider", () => {

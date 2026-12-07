@@ -120,7 +120,8 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
       expect(c.y - (p.y + p.height)).toBeGreaterThanOrEqual(48 - 1e-6);
     }
 
-    // Multi-child fan-outs unify their trunks (identical [p0, p1] stem).
+    // Multi-child fan-outs unify their trunks (identical [p0, p1] stem), and the
+    // end segment (arrow run into the target) is longer than the parent stub.
     for (const node of allNodes) {
       const children = node.children ?? [];
       if (children.length < 2) continue;
@@ -129,6 +130,17 @@ describe("Tree Macro — Universal Hierarchy & Org-Chart Composer (Milestone-15 
         return `${p.points[0]!.x.toFixed(4)},${p.points[0]!.y.toFixed(4)}->${p.points[1]!.x.toFixed(4)},${p.points[1]!.y.toFixed(4)}`;
       });
       expect(new Set(stems).size).toBe(1);
+
+      for (const c of children) {
+        const p = solved.paths[`path_${node.id}_to_${c.id}`]!;
+        const first = p.points[0]!;
+        const second = p.points[1]!;
+        const last = p.points[p.points.length - 1]!;
+        const prev = p.points[p.points.length - 2]!;
+        const stemLen = Math.hypot(second.x - first.x, second.y - first.y);
+        const endLen = Math.hypot(last.x - prev.x, last.y - prev.y);
+        expect(endLen).toBeGreaterThan(stemLen);
+      }
     }
 
     // Tier badges sit in the left margin, clear of the node columns.

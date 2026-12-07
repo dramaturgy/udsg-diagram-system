@@ -3240,7 +3240,9 @@ function computeSharedTrunkGroups(
       dividerCoords.push(c);
     }
 
-    // Bisect the widest divider-free sub-corridor (ties toward the child side).
+    // Bisect the widest divider-free sub-corridor. Equal-width sub-corridors tie
+    // toward the PARENT side so the end segment (the arrow run into the target
+    // region) stays long; a wider sub-corridor still wins outright.
     const cuts = [corridorLo, ...uniqueSortedNumbers(dividerCoords), corridorHi];
     let bestLo = corridorLo;
     let bestHi = corridorHi;
@@ -3249,14 +3251,16 @@ function computeSharedTrunkGroups(
       const a = cuts[i]!;
       const b = cuts[i + 1]!;
       const w = b - a;
-      if (w > bestWidth + 1e-9) {
+      if (w > bestWidth + 1e-6) {
         bestWidth = w;
         bestLo = a;
         bestHi = b;
-      } else if (Math.abs(w - bestWidth) <= 1e-9) {
-        const subChildDist = childIsHigh ? corridorHi - b : a - corridorLo;
-        const bestChildDist = childIsHigh ? corridorHi - bestHi : bestLo - corridorLo;
-        if (subChildDist < bestChildDist - 1e-9) {
+      } else if (Math.abs(w - bestWidth) <= 1e-6) {
+        const subParentDist = childIsHigh ? a - corridorLo : corridorHi - b;
+        const bestParentDist = childIsHigh
+          ? bestLo - corridorLo
+          : corridorHi - bestHi;
+        if (subParentDist < bestParentDist - 1e-6) {
           bestWidth = w;
           bestLo = a;
           bestHi = b;
