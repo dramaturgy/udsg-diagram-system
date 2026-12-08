@@ -872,6 +872,8 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ## UML Family Expansion — Roadmap Overview (Milestones 16–20) | status: PLAN
 
+**Commit:** `5c60dcf`
+
 **Scope:** expand UDSG beyond the existing `sequence` macro to cleanly compile all standard UML diagram families — **structural** (Class, Component, Deployment, Package, Object, Composite Structure, Profile) via one `structure` umbrella macro plus Tier-2 primitives, and **behavioral** (Use Case, Activity, State Machine, Communication, Interaction Overview, Timing) via dedicated macros plus `sequence` combined fragments. Planning basis: a read-only capability audit and composition probes against the built `v1.2.5` packages (probe evidence is inline in each milestone's Pre-Verified Findings).
 
 > **Process:** all five milestones are inserted now (`status: PLAN`, per-section `| status: TODO`); M17–M20 each carry a mandatory re-verify gate against the built prior milestone; completion bookkeeping (commit hashes, exact gate counts, justified deviations) is appended by the executing session.
