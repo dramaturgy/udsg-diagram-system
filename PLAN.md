@@ -867,3 +867,339 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 - Bump `1.2.4` → `1.2.5` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`. Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Rebuild `packages/opencode-plugin/` (`npm run build` re-bundles `dist/mcp-server.js` / `dist/cli.js` and re-copies `fonts/` + `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (`npm run test:golden` now covers **five** fixtures), then mark Milestone-15 and all status markers `DONE` in `PLAN.md` with the commit hash and record the verification results. Never weaken goldens to pass.
+
+---
+
+## UML Family Expansion — Roadmap Overview (Milestones 16–20) | status: PLAN
+
+**Scope:** expand UDSG beyond the existing `sequence` macro to cleanly compile all standard UML diagram families — **structural** (Class, Component, Deployment, Package, Object, Composite Structure, Profile) via one `structure` umbrella macro plus Tier-2 primitives, and **behavioral** (Use Case, Activity, State Machine, Communication, Interaction Overview, Timing) via dedicated macros plus `sequence` combined fragments. Planning basis: a read-only capability audit and composition probes against the built `v1.2.5` packages (probe evidence is inline in each milestone's Pre-Verified Findings).
+
+> **Process:** all five milestones are inserted now (`status: PLAN`, per-section `| status: TODO`); M17–M20 each carry a mandatory re-verify gate against the built prior milestone; completion bookkeeping (commit hashes, exact gate counts, justified deviations) is appended by the executing session.
+
+### Confirmed Decisions (do not re-litigate)
+
+1. **Macro strategy — umbrella macros, named per UML superfamily:** one new **`structure`** macro compiles the UML **structure** families (`class | interface | enum | object | stereotype | metaclass | package | component | node | artifact | part` node kinds + relationship presets; `class` remains the default kind and the skill routing alias for “class diagram”). Behavioral families keep UML-family-named macros: dedicated new `usecase`, `activity`, `state`, `communication`, `timing`; the existing `sequence` macro gains combined-fragment support; Interaction Overview composes from the `activity` macro's `ref` frame nodes (no separate macro).
+2. **Priority order — value-first:** Tier-2 primitives (M16) → sequence fragments (M17) → `structure` (M18) → `usecase` + `activity` + `state` (M19) → `communication` + `timing` + interaction overview (M20).
+3. **Tier-2 scope:** core four (hollow relationship markers; `mount` border-attachment constraint; `IntervalConstraint` span generalization (`paddingToken` + `spanMode`); grouping-zone label transparency) **plus** polish (`zone.frame` theme role in all 4 themes; `person` stick-figure icon; Object name underline) **plus** folded-corner notes (new `folded_corner` parametric shape).
+4. **Milestones:** five, one version bump each — `v1.3.0`, `v1.3.1`, `v1.3.2`, `v1.3.3`, `v1.3.4`.
+5. **Verification cadence:** one **new** golden example per new macro (macro.json + udsg.json + svg + png + golden test block); existing goldens (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) stay byte-identical; every skill recipe JSON block compiles/solves with `warnings: []`.
+
+### Cross-Milestone Guardrails
+
+- No UML-specific conditionals in `packages/solver/` or `packages/renderer/`; new enum values/shapes/constraints are named geometrically (`triangle_hollow`, `folded_corner`, `mount` — never `uml_*`, `class_*`).
+- **Macro naming policy:** one `structure` umbrella compiles all UML structure families (`class` = default node kind + skill routing alias); behavioral families keep UML-family-named macros (`sequence` extended with fragments, `usecase`, `activity`, `state`, `communication`, `timing`); no `uml_*` macro prefixes.
+- `UniversalDiagramSceneGraph.version` stays `"1.0.0"` (all additions additive).
+- Schema mirrors 1:1 (`udsg.types.ts` ↔ `udsg.schema.json`; `allOf`/`oneOf` conventions); every new reference joins `assertReferentialIntegrity` (`packages/compiler/patch-engine.ts`).
+- No new `LayoutWarningCode`s in this expansion; diagnostics changes are limited to the **general** grouping-zone label-transparency rule (M16 §4) and the **general** mount ancestry link (M16 §2) — never ad-hoc detector exemptions.
+- Per milestone: `npm run build` before `npm test` (plugin bundle parity), then `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`; bump all version touchpoints (`AGENTS.md` §4); rebuild `packages/opencode-plugin/`.
+
+---
+
+## Milestone-16 — `v1.3.0` Tier-2 Primitives for UML Structure & Frames | status: PLAN
+
+### Scope (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`)
+
+**Why:** the audit (read-only probes against built `v1.2.5` packages) found six enum-sized gaps that block clean UML structure/frame composition: missing hollow relationship markers, no declarative border-mounted connectable sub-regions (ports/pins/tabs), no padded/positional span mode for derived frames (`alt`/`opt`/`ref`), grouping zones that block edge labels (`LABEL_OVERLAP`) inside frames/groups, no folded-corner surface for notes, and no `person`/`zone.frame` assets.
+
+### Pre-Verified Findings (read-only probes; executor must re-confirm each via `npm run test:golden`)
+
+1. **Marker gap (source read):** `packages/renderer/svg-renderer.ts` `renderMarkerDef` implements only `arrow_filled`, `arrow_open` (open V), `diamond` (filled), `circle` (filled), `bar`; `MarkerType` (`packages/schema/udsg.types.ts`) matches. Hollow closed triangle/diamond/circle do not exist.
+2. **Probe A — in-region divider composes today:** `linear` Path with same-Region endpoints (`start {targetIds:[reg], port:"left", t:0.4}` / `end {port:"right", t:0.4}`) solves to a straight chord (`[(32,92),(292,92)]`, length 260) with `warnings: []`.
+3. **Probe B — flush stacks compose today:** two peer Regions with `DistributeConstraint(axis:"y", gapToken:"space.none")` solve edge-to-edge (`reg_name` y 32..72, `reg_attrs` y 72..132) with no `REGION_OVERLAP` (edge-touch intersection area is 0).
+4. **Probe D — dual-axis derived spans compose today:** two `IntervalConstraint`s (one per axis) on a single `derived` Region yield a full 2-D span; evaluation order (intervals → offsets → hierarchy → align) makes it order-independent. `zone.overlap.frame` as `semanticRole` is unknown to the theme resolver (stderr fallback) — a real `zone.frame` role is needed.
+5. **Probe E — frame composition trips two diagnostics:** an `alt` frame built from dual intervals solves geometrically, but frame edges coinciding with outer lifelines/messages emit `SEGMENT_ON_BORDER` (fix = span padding), and message labels inside the frame emit `LABEL_OVERLAP` because `collectLabelObstacles` (`packages/solver/pass4-routing.ts:2354`) only exempts `zone.lane` (and free wrappers/stretch bands).
+6. **Border mount is not expressible today:** `evaluateFieldOffsets` runs **before** `evaluateFieldAlignments` (`packages/solver/pass2-fields.ts:1620` vs `:1647`) — an align+offset straddle loses its `dx`; a straddling child also trips `REGION_OVERLAP`. The architecture note (§7, line 167) explicitly anticipates a general Tier-2 attachment constraint here.
+7. **Tokens ready:** `primitives.space.none = 0`, `primitives.border.width.hairline = 1` (1.25 in sketch-whiteboard), `primitives.radius.none = 0` exist in all four themes.
+
+### Implementation Plan
+
+#### 1. Hollow Relationship Markers (`packages/schema/`, `packages/renderer/`) | status: TODO
+
+- **Schema (`udsg.types.ts`, `udsg.schema.json`):** extend `MarkerType` with `"triangle_hollow" | "diamond_hollow" | "circle_hollow"` (mirror both `startMarker` / `endMarker` enums 1:1).
+- **Renderer (`svg-renderer.ts` `renderMarkerDef`):** add the three cases: closed triangle (shaft-aligned, tip at the attachment ref, `fill="none"`, `stroke=<connector stroke>`, clamped stroke width, `stroke-linejoin="round"`), hollow diamond (same silhouette as the existing filled diamond with `fill="none"`), hollow circle (outer radius from `size`, `fill="none"`, `stroke=<connector stroke>`). `orient="auto"`, `markerUnits="userSpaceOnUse"`, `refX` placement per existing start/end conventions.
+- **Docs:** `references/udsg-spec.md` marker table + `SKILL.md` Quick Reference note (UML relationship idiom: `triangle_hollow` = generalization/realization, `diamond_hollow` = aggregation, `diamond` = composition, `circle_hollow` = lollipop ball).
+- **Tests:** `packages/schema/__tests__` (enum acceptance + rejection), `packages/renderer/__tests__/renderer.test.ts` (def emission, `fill="none"`, orientation).
+
+#### 2. `MountConstraint` — Border-Mounted Connectable Sub-Regions (`packages/schema/`, `packages/solver/`, `packages/compiler/patch-engine.ts`) | status: TODO
+
+- **Schema (`udsg.types.ts` + `udsg.schema.json`):** add to `SpatialConstraint`:
+  ```jsonc
+  {
+    "id": "cst_left_port",
+    "type": "mount",
+    "entityId": "reg_port",            // mounted Region (port/pin/tab)
+    "parentRegionId": "reg_component", // host Region
+    "position": "left",                // "top" | "bottom" | "left" | "right" (parent edge)
+    "at": 0.5,                          // optional 0..1 along the edge (default 0.5)
+    "offset": { "dx": 0, "dy": 0 }      // optional additive nudge (numbers)
+  }
+  ```
+  `entityId`/`parentRegionId` regions, `position` enum, `at` `0..1`, `offset` optional. `additionalProperties: false`, optional `id` (does not participate in `derived` references).
+- **Integrity (`patch-engine.ts`):** both IDs must exist in `entities.regions`; reject `entityId === parentRegionId`; reject an entity already claimed by a `ContainConstraint` `childIds` (positioning conflict) or by another `mount`; require both regions to share the same `fieldId`.
+- **Pass-2 placement (all three field solvers: `solveTrackField`, `solveCartesianField`, `solveTopologicalField` in `packages/solver/pass2-fields.ts`):** new `evaluateFieldMounts(...)` invoked **after** `evaluateFieldAlignments` (parent bounds final). Semantics: the mounted Region's **center** lands on the parent edge at fraction `at` (straddling the border), then optional `offset` is added; skip-an-axis on `intervalLockedAxes` (Guardrail #2); no-op when parent/entity is missing or `skipRegionIds`. Mounted entities are excluded from free packs and (in topological fields) from the dagre node set, so they are positioned purely by the mount.
+- **Diagnostics ancestry (`packages/solver/diagnostics.ts` `buildRegionAncestors`):** register `mount.parentRegionId → mount.entityId` in the `parentOf` map so the *declared intentional straddle* is exempt from `REGION_OVERLAP` via existing transitive-containment ancestry (no new exemption rule). A port overlapping an *unrelated* card still warns.
+- **Docs:** `references/udsg-spec.md` constraint table (+ note: mounted regions remain connectable routing targets and solid label obstacles); `references/udsg-recipes.md` "Border-mounted ports/tabs" recipe (compile/solve `warnings: []`).
+- **Tests (`packages/solver/__tests__/`):** right-edge port at `at: 0.5` straddles (`cx === parent.right`), top-edge tab at `at: 0.1`, additive offset, interval-locked axis preserved, `REGION_OVERLAP` empty for parent+port, deterministic repeated solves; schema + integrity tests.
+
+#### 3. `IntervalConstraint` Span Generalization — `paddingToken` + `spanMode` (`packages/schema/`, `packages/solver/pass2-fields.ts`) | status: TODO
+
+- **Schema:** additive `paddingToken?: string` and `spanMode?: "span" | "at-start" | "at-end"` (default `"span"`) on `IntervalConstraint`.
+- **Semantics (`evaluateFieldIntervals`):**
+  - `spanMode: "span"` (default, byte-identical to today): span between `min/max` of the two reference coordinates; `paddingToken` (absent → 0) expands both ends (`min - pad`, `max + pad`); same-ref case keeps the `minSpan` fallback unchanged (padding ignored).
+  - `spanMode: "at-start"` / `"at-end"`: the derived Region becomes a thin positional band — the along-axis size is `thickness` (token), anchored at `minCoord` / `maxCoord`; the cross axis is unaffected (still derived from the paired interval or track).
+  - Cross-axis write guards and `intervalLockedAxes` behavior unchanged; `thickness` continues to mean the cross-axis size under `"span"`.
+- **Dual-axis contract (docs + test):** officially document that two `IntervalConstraint`s targeting one `derived` Region (one per axis) yield a 2-D span; `definition.sourceOperatorId` names either; add a referential-integrity test proving the second interval is legal, and a solver test asserting a 4-reference frame's bounds.
+- **Docs:** `references/udsg-spec.md` interval section (span modes, padding, paired dual-axis spans); recipes updated where frames are demonstrated.
+- **Tests:** schema (fields accepted/rejected), solver (padded span bounds; `at-end` divider band position/size; activation bars byte-identical without the new fields).
+
+#### 4. Grouping-Zone Label Transparency (`packages/solver/pass4-routing.ts`) | status: TODO
+
+- Add a shared predicate `isGroupingZoneRegion(sceneGraph, regionId)` = `semanticRole.startsWith("zone.")` (covers `zone.boundary`, `zone.lane`, `zone.overlap.*`, new `zone.frame`).
+- Replace the `zone.lane`-only exclusion in `collectLabelObstacles` (and any parallel final `LABEL_OVERLAP` region check) with the predicate, so Path-anchored edge labels may sit inside grouping/annotation zones without triggering avoidance displacement or `LABEL_OVERLAP`. `LABEL_ON_HAIRLINE` (zone.lane divider logic) and path routing obstacles (`collectObstaclesForPath`) are **unchanged**.
+- **Justification (documented in `udsg-spec.md`):** grouping zones already behave as transparent overlap surfaces for `REGION_OVERLAP` (zone-vs-non-zone exemption); making them transparent to in-content edge labels is the same general annotation semantics — not an ad-hoc exemption. Frames (combined fragments), flowchart groups, and Venn zones all contain labels legitimately.
+- **Tests:** label inside a `zone.boundary` group and inside a `zone.frame` → no `LABEL_OVERLAP`; label overlapping a non-zone card still warns; existing recipe/golden warnings stay clean.
+
+#### 5. Polish: `folded_corner` Shape, Glyph Underline, `person` Icon, `zone.frame` Role (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`) | status: TODO
+
+- **`folded_corner` parametric shape:**
+  - Schema: add `"folded_corner"` to the parametric `shape` enum + optional `foldRatio?: number` (default `0.18`, fold corner top-right, clamped `[0.05, 0.45]` of `min(w, h)`).
+  - `packages/solver/geometry.ts` `discretizeParametricShape`: 5-vertex silhouette ring (pentagon with clipped top-right corner).
+  - `packages/solver/pass1-measure.ts`: `expandForInscribedShape` + `computeInscribedInnerBox` conservative rectangle-based inner box (content clears the cut corner).
+  - `packages/renderer/svg-renderer.ts`: region element emits `<path>` = pentagon outline + fold triangle stroke; `renderClipPathDef` emits the pentagon.
+  - Tests: schema, solver inscription, renderer markup; docs (`udsg-spec.md` shapes, `SKILL.md` shape list).
+- **Glyph text underline:** `GlyphPayload` text branch gains `decoration?: "none" | "underline"` (default none); renderer adds `text-decoration="underline"`; measurement unchanged; schema mirror + tests; docs. (Consumed by M18 `object` kind.)
+- **`person` icon:** add a 24×24 stick-figure body to `packages/renderer/icons.ts` + alias `actor → person`; docs note in the icon contract (`udsg-spec.md`). (Consumed by M19 `usecase`.)
+- **`zone.frame` theme role:** add to all 4 `packages/tokens/themes/*.json` — fill `none`, stroke `{primitives.color.neutral.400}`, strokeWidth thin, solid, cornerRadius none, padding `{primitives.space.sm}`; tests in `packages/tokens/__tests__/themes.test.ts` (resolves across all 4 themes, no unknown-role fallback).
+
+#### 6. Tests, Skill Docs & Recipes (`packages/renderer/__tests__/`, `packages/solver/__tests__/`, `skills/universal-diagram/`) | status: TODO
+
+- New/updated recipes in `references/udsg-recipes.md` (each ```` ```json ```` block compiles/solves with `warnings: []` under `skill-recipes.test.ts`): (a) compartment box via divider paths; (b) border-mounted ports & tabs; (c) padded `zone.frame` overlay with dual-axis intervals + guard label.
+- `SKILL.md`: quick-reference additions — new markers, `mount`, span modes, `zone.frame`, `folded_corner`, underline, `person`.
+- `references/semantic-roles.md` header bump `v1.2.5` → `v1.3.0` (plus `zone.frame` row).
+
+#### 7. Release Version Bump (`1.2.5` → `1.3.0`) & Standalone Plugin Re-bundle | status: TODO
+
+- Bump across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (version assertions + any new warning-allowlist-adjacent text), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`; keep sidecar `version` at `"1.0.0"`.
+- Rebuild `packages/opencode-plugin/`, run the full gate, mark Milestone-16 `DONE` with commit hash and exact test counts.
+
+---
+
+## Milestone-17 — `v1.3.1` `sequence` Combined Fragments (alt / opt / loop / par / ref) | status: PLAN
+
+### Scope (`packages/compiler/macros/sequence.macro.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
+
+**Why:** the flagship behavioral gap. Probe E proved the frame/divider/guard composition is geometrically achievable with existing primitives plus M16 §3–§4; this milestone makes it first-class in the `sequence` macro with deterministic IDs and `warnings: []`.
+
+### Pre-Verified Findings (from Probe E; executor must re-confirm)
+
+1. A frame built from dual intervals + distribute-chained divider region + anchored guard solves correctly (frame encloses messages, divider sits between operands) — the remaining diagnostics were exactly `SEGMENT_ON_BORDER` (coincident borders → M16 `paddingToken`) and `LABEL_OVERLAP` (in-frame labels → M16 §4 zone transparency).
+2. Message and lifeline Paths in `sequence` are `linear` (no obstacle routing) — frame regions do not disturb their routes; frames must still be `derived` (or `zone.*`) so activation-bar/`REGION_OVERLAP` interplay stays exempt.
+3. Divider bands are best derived (x interval over the spanned participants + y interval with `spanMode: "at-end"` at the operand boundary + `thickness` token) — no distribute-chain rides and no hardcoded sizes (avoid the probe's literal `width: 10, height: 2`).
+
+### Implementation Plan
+
+#### 1. Fragment Input & Compilation (`packages/compiler/macros/sequence.macro.ts`) | status: TODO
+
+- Add to `SequenceMacroInput`:
+  ```jsonc
+  "fragments": [
+    {
+      "id": "frag_alt",
+      "kind": "alt",                    // alt | opt | loop | par | critical | break | ref | seq | strict | ignore | assert
+      "over": ["client", "api"],        // inclusive participant range (declared order)
+      "fromMessageId": "m1",
+      "toMessageId": "m4",
+      "condition": "[invalid token]",   // guard text on the frame label
+      "operands": [                     // alt / par / critical separators + guards
+        { "condition": "[expired]", "fromMessageId": "m1", "toMessageId": "m2" },
+        { "condition": "[valid]",   "fromMessageId": "m3", "toMessageId": "m4" }
+      ],
+      "ref": "Verify Token"             // kind: "ref" only
+    }
+  ]
+  ```
+- **Generated entities (deterministic IDs, `meta.sourceMacro: "sequence"`):**
+  - Frame region `reg_frag_<fragId>`: `derived`, `sourceOperatorId: cst_frag_x_<fragId>`, `zIndex 1`, `semanticRole: "zone.frame"`, `clipChildren: false`.
+  - `cst_frag_x_<fragId>`: interval `x` between `reg_part_<first over>` / `reg_part_<last over>`, `paddingToken: "space.xl"` (frame clears outer lifelines); `cst_frag_y_<fragId>`: interval `y` between `path_msg_<from>` / `path_msg_<to>`, same padding (clears boundary messages).
+  - Tab region `reg_frag_tab_<fragId>` (`folded_corner`, size from `ContainConstraint` label; label text = `‹kind› [cond]` or `ref ‹name›`) positioned at the frame's top-left via `OffsetConstraint` (pass-2 order: intervals → offsets makes this deterministic). Tab overlap with the derived frame is ancestry-exempt.
+  - Per operand (beyond the first): divider region `reg_frag_div_<fragId>_<n>` (`derived`; `cst_frag_div_x_<fragId>_<n>` x-span over `over` with the same padding; `cst_frag_div_y_<fragId>_<n>` `y` `spanMode: "at-end"` between the operand boundary messages, `thickness: "{primitives.space.xs}"`; styling hairline/dashed via `zone.lane`-like overrides or a token override set) + guard glyph `glyph_frag_guard_<fragId>_<n>` anchored near the divider (deterministic minimal offset; precedent `selfCallOffsetX`).
+- **Validation:** unknown participant ids, unknown message ids, `kind` enum, `over` non-empty, `ref` required for `kind: "ref"`, operands order monotonic within `from..to`; errors prefixed `[UDSG SequenceMacro]`.
+- **Nesting:** fragments compose by message containment (inner frame refs are inner messages); no explicit parent field first pass — document.
+
+#### 2. Acceptance Bar (`packages/compiler/__tests__/sequence.macro.test.ts`) | status: TODO
+
+- Compile a scene with `alt` (2 operands) + nested `opt` + `ref`; assert: frame/divider/tab solved bounds (frame encloses the message span + padding; dividers between their boundary messages; tab at frame top-left), **`warnings: []`** (zero `SEGMENT_ON_BORDER` / `LABEL_OVERLAP` / `REGION_OVERLAP` / `PATH_CROSSING`), byte-identical repeated solves, and `examples/auth-sequence.*` byte-identical (no regeneration).
+
+#### 3. Golden, Skill Docs & Recipes | status: TODO
+
+- New golden `examples/sequence-fragments.{macro.json,udsg.json,svg,png}` (alt with two operands + nested opt + ref frame), `warnings: []`, PNG visually verified + new block in `examples/__tests__/golden.test.ts`.
+- `references/macros-catalog.md`: `sequence` fragment schema + generated IDs; `references/udsg-recipes.md`: "Combined fragments" recipe (JSON block warning-free); `SKILL.md`: fragments bullet (Stage 1); bump all doc headers to `v1.3.1`.
+
+#### 4. Release Version Bump (`1.3.0` → `1.3.1`) & Re-bundle | status: TODO
+
+- Standard version-touchpoint bump + `skill-recipes.test.ts` / `plugin-bundle.test.ts` assertions; rebuild plugin; full gate; mark `DONE`.
+
+---
+
+## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN
+
+### Scope (`packages/compiler/macros/structure.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
+
+**Why:** the structural umbrella (UML *structure* superfamily: one shared classifier-box engine). Reuses: M16 markers (`triangle_hollow`/`diamond_hollow`), `mount` (ports/tabs), `folded_corner` (notes + package tab), underline (objects), flush compartment containment (Probe B), and package silhouettes (Probe C).
+
+### Pre-Verified Findings (executor re-confirms)
+
+1. Compartment stacks via **wrapper region + flush contained compartment regions** (`ContainConstraint stack_v`, `paddingToken: "space.none"`, `gapToken: "space.none"`): child top edge = wrapper top edge, seams shared — single-border visuals; REGION_OVERLAP exempt via containment ancestry (Probe B validated flush adjacency; executor verifies contained flush variant).
+2. Package tab/body silhouette via tab+body regions is sufficient with `mount`/offset composition; BooleanGeometry union (Probe C) remains available for exotic silhouettes but is **not** required here.
+3. `packages/compiler/macros/flowchart.macro.ts` group/lane machinery (compound `zone.boundary` clusters via `@dagrejs/dagre`) is the reusable pattern for package containment layout; no solver changes expected.
+
+### Implementation Plan
+
+#### 1. Macro Schema & Kinds (`packages/compiler/macros/structure.macro.ts`) | status: TODO
+
+- Input:
+  ```jsonc
+  {
+    "macro": "structure",
+    "themeId": "blueprint-light",
+    "direction": "TB",                       // "TB" | "LR"
+    "nodes": [
+      {
+        "id": "oauth_client",
+        "kind": "class",                     // class | interface | enum | object | stereotype | metaclass | package | component | node | artifact | part
+        "label": "OAuthClient",
+        "icon": "monitor",                   // optional name-compartment icon
+        "compartments": [                    // optional (class/interface/enum default: none)
+          { "items": ["- id: string", "+ redirectUri: URI"] },
+          { "items": ["+ authorize(): Redirect"] }
+        ],
+        "tabs": true,                        // component only: two mounted tab regions (default true)
+        "parent": "auth_pkg",                // nesting inside a package/component node
+        "semanticRole": "entity.primary",
+        "tokenOverrides": {}
+      }
+    ],
+    "relationships": [
+      {
+        "id": "rel_gen", "from": "oauth_client", "to": "abstract_client",
+        "kind": "inheritance",               // association | directed_association | inheritance | realization | aggregation | composition | dependency | include | extend | deploy
+        "fromMultiplicity": "1", "toMultiplicity": "1..*",
+        "label": "extends",                  // optional
+        "fromPort": "auto", "toPort": "auto", "curveType": "orthogonal"
+      }
+    ],
+    "notes": [
+      { "id": "note_pkce", "text": "PKCE required for public clients", "attachTo": "oauth_client", "side": "left" }
+    ]
+  }
+  ```
+- **Kind presets:** sharp corners (`cornerRadius` none) for class/interface/enum/object; auto stereotypes (`‹interface›`, `‹enumeration›`, `‹stereotype›`, `‹metaclass›`, `‹component›`, `‹node›`, `‹artifact›`) as small glyphs above the name; `object` labels underlined (`decoration: "underline"`); `component` = two mount tabs on the left edge; `package` = body region + `folded_corner` tab mounted on the top edge (label inside tab) and body containing children (`parent`) via flush `zone.boundary`-styled containment (no clip issues; tab label + body label as anchored glyphs); `part` = internal composite-structure part (nested via `parent`, typically with mounted ports + connectors).
+- **Relationship presets (marker/role table):** association → solid, no marker; directed_association → solid + `arrow_open` end; inheritance → solid + `triangle_hollow` end; realization → dashed + `triangle_hollow` end; aggregation → solid + `diamond_hollow` **start**; composition → solid + `diamond` **start**; dependency → dashed + `arrow_open` end; include/extend → dashed + `arrow_open` end + default `‹include›`/`‹extend›` labels; deploy → dashed + `arrow_open` end + `‹deploy›`.
+- **Layout:** `topological` (`direction` TB default) via dagre, package/component containers as compound clusters (mirror `flowchart` `groups`), relationships as edges; nodes with `parent` get `Zone + ContainConstraint` cluster membership; multiplicity labels anchored at `t = 0.1/0.9`.
+- **Compartments:** wrapper + flush child compartment regions (header band only if stereotype present), each compartment containing a glyph stack; deterministic IDs `reg_node_<id>`, `reg_comp_<id>_<n>`, `glyph_node_<id>`, `glyph_comp_<id>_<n>`, `path_<relId>`, `glyph_rel_<relId>`, `reg_note_<id>`, `glyph_note_<id>`, `path_note_<id>_to_<target>`, `cst_*`.
+- **Notes:** `folded_corner` region + contained text + dashed orthogonal anchor Path to `attachTo` (no arrowhead; token overrides for hairline dashed).
+- **Validation & wiring:** duplicate ids, unknown relationship endpoints, `parent` cycles, invalid kinds/relationships throw (`[UDSG StructureMacro]`); wire `"structure"` into `MacroInput`, `isMacroInput`, `compileMacro`, `packages/compiler/index.ts`.
+
+#### 2. Golden, Tests, Docs | status: TODO
+
+- New golden `examples/class-model.{macro.json,udsg.json,svg,png}`: package containing two classes + one interface, inheritance, composition with multiplicities, a note — `warnings: []`, PNG verified; golden test block added.
+- Tests (`packages/compiler/__tests__/structure.macro.test.ts`): kind presets (stereotype glyphs, object underline, component tabs, package tab+containment, composite-structure `part` nesting), every relationship preset (marker + stroke assertions), compartment flush bounds, note shape + anchor path, `warnings: []`, determinism, validation errors.
+- Docs: `references/macros-catalog.md` (schema + IDs), `references/udsg-recipes.md` (raw fallback recipe), `SKILL.md` (Stage 1 routing), headers → `v1.3.2`.
+
+#### 3. Release Version Bump (`1.3.1` → `1.3.2`) & Re-bundle | status: TODO
+
+- Standard bump + assertions + plugin rebuild + full gate; mark `DONE`.
+
+---
+
+## Milestone-19 — `v1.3.3` `usecase` / `activity` / `state` Macros | status: PLAN
+
+### Scope (`packages/compiler/macros/{usecase,activity,state}.macro.ts`, compiler wiring, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `examples/`, `packages/opencode-plugin/`, manifests, `PLAN.md`)
+
+### Pre-Verified Findings (executor must verify)
+
+1. **Fork/join bars cannot use explicit pixel sizes (Invariant #1).** Candidate composition: bar = `derived` Region with an `x` `IntervalConstraint` spanning the first/last outgoing branch node refs (`spanMode: "span"`) + `y` `thickness` token — requires `solveTopologicalField`'s interval evaluation to see post-dagre ref coordinates; verify before locking (fallback: tune via lanes/`AlignConstraint` stretch when partitions exist).
+2. Use-case actors, initial/final pseudostates, and rounded states need **no new primitives**: transparent actor regions (icon+label stacks), circle + contained filled circle (final), `cornerRadius` overrides (states), `triangle_hollow` (generalization, from M16), `person` icon (M16 §5).
+3. Composite states reuse the documented nested `permeable` field pattern (`architecture-note.md` §5, "Nested Statecharts"); orthogonal regions are a **stretch goal** — if not delivered, document explicitly (no silent gaps).
+
+### Implementation Plan
+
+#### 1. `usecase` Macro (`packages/compiler/macros/usecase.macro.ts`) | status: TODO
+
+- Input: `system` (optional boundary label), `actors[]` (`id`, `label`, optional `icon` default `person`, `semanticRole`), `usecases[]` (`id`, `label`), `relationships[]` (`from`/`to` over actors∪usecases, `kind: "association" | "include" | "extend" | "generalization"`).
+- Layout: root `topological` field; `system` = `zone.boundary` compound cluster containing ellipse use cases; actors = transparent regions (icon + label `stack_v`) outside; associations solid, include/extend dashed `arrow_open` + `‹include›`/`‹extend›` labels, generalization = `triangle_hollow`; deterministic IDs (`reg_actor_<id>`, `reg_uc_<id>`, `path_<relId>`, …); validation prefix `[UDSG UseCaseMacro]`.
+- Acceptance: warnings `[]`, non-overlapping boxes, actor↔usecase edges connect correctly, determinism.
+
+#### 2. `activity` Macro (`packages/compiler/macros/activity.macro.ts`) | status: TODO
+
+- Input: `partitions[]` (optional lanes), `nodes[]` (`kind: "initial" | "action" | "decision" | "merge" | "fork" | "join" | "final" | "finalFlow" | "ref"`, `label`, `ref` for `ref` frames), `flows[]` (`from`/`to`, `label`, `kind` sync/async).
+- Kinds: initial = filled circle (token fill), final = outer circle + contained filled circle (contain), action = rounded rect (cornerRadius override), decision/merge = diamond, fork/join = thin bar (Finding 1), `ref` = container region + top-left `folded_corner` tab (mount) with `ref ‹name›` label — this is the **Interaction Overview** node.
+- Layout: topological; with `partitions` → track mode + `zone.lane` (mirror flowchart lanes); flows orthogonal `arrow_filled`; guard labels anchored.
+- Acceptance: warnings `[]`, bar spans branch refs, ref-frame composition, determinism.
+
+#### 3. `state` Macro (`packages/compiler/macros/state.macro.ts`) | status: TODO
+
+- Input: `direction`, `nodes[]` (`kind: "state" | "initial" | "final" | "choice" | "history" | "composite"`, `label`, `entry`/`exit` lines, `children`/nested nodes for composites, optional `regions` for orthogonal splits), `transitions[]` (`from`/`to`, `label`).
+- Rendering: rounded rects, initial/final pseudostates (as activity), choice diamond, history = circle + `H` glyph, composite = `zone.boundary` container + nested `permeable` `topological` field + header band label; transitions orthogonal `arrow_filled`; **stretch:** orthogonal regions via nested track field (`zone.lane` separators) — if deferred, document the limitation in `macros-catalog.md` and `SKILL.md`.
+- Acceptance: warnings `[]`, initial/final/choice visuals, composite nesting, determinism.
+
+#### 4. Goldens, Tests, Docs | status: TODO
+
+- New goldens: `examples/uml-usecase.{...}`, `examples/uml-activity.{...}` (include a `ref` node → doubles as Interaction Overview demonstration), `examples/uml-state.{...}` — each `warnings: []`, PNG verified, golden test blocks.
+- Per-macro Vitest suites (kinds, flows/transitions, containment, warnings, determinism, validation errors), recipes + catalog + SKILL updates, headers → `v1.3.3`.
+
+#### 5. Release Version Bump (`1.3.2` → `1.3.3`) & Re-bundle | status: TODO
+
+- Standard bump + assertions + plugin rebuild + full gate; mark `DONE`.
+
+---
+
+## Milestone-20 — `v1.3.4` `communication` / `timing` Macros & Interaction Overview Polish | status: PLAN
+
+### Scope (`packages/compiler/macros/{communication,timing}.macro.ts`, compiler wiring, tests, skill docs, `examples/`, plugin, manifests, `PLAN.md`)
+
+### Pre-Verified Findings (executor must verify)
+
+1. **Communication diagrams need no engine changes:** rects/actors + `orthogonal`/`linear` links + multiple numbered edge labels (anchored at `t` fractions / parallel slot-spread paths) compose today.
+2. **Timing diagrams compose from tracks + intervals:** x time-step tracks with thin stretch "tick" regions (interval refs), per-lifeline y band tracks with per-level sub-rows; state pulses = `derived` regions via `x` `IntervalConstraint` (span between tick refs) + level `TrackConstraint` (y = `thickness`, aligned in band); transitions = `linear` vertical paths between consecutive pulse edges. No new primitives; executor verifies track/interval interplay and warn-free solve.
+3. Interaction Overview is already covered by `activity` `kind: "ref"` (M19); this milestone adds the documented composition + a demo block.
+
+### Implementation Plan
+
+#### 1. `communication` Macro (`packages/compiler/macros/communication.macro.ts`) | status: TODO
+
+- Input: `participants[]` (rect/actor kinds, icon), `messages[]` (`from`, `to`, `label`, optional `seq` override; default auto-number in array order).
+- Compilation: topological (or cartesian graph) field; one `orthogonal` path per message (parallel slots on shared faces), labels `"N: label"` anchored at `t = 0.5`; deterministic IDs (`reg_obj_<id>`, `path_msg_<id>`, `glyph_msg_<id>`); validation prefix `[UDSG CommunicationMacro]`.
+- Acceptance: warnings `[]`, sequential numbering, no label overlaps, determinism.
+
+#### 2. `timing` Macro (`packages/compiler/macros/timing.macro.ts`) | status: TODO
+
+- Input: `timeSteps[]` (`id`, `label`), `lifelines[]` (`id`, `label`, `levels[]` (state names), `states[]` (`from`, `to`, `level`) covering the time range), optional `transitions` auto-inferred between consecutive states.
+- Compilation: root `track` field — x tracks per time step (thin stretch tick regions/margin labels), y tracks per lifeline band with level sub-rows; pulses = `derived` regions (x interval span + y thickness in level row, `zone.lane`-free styling) + vertical transition `linear` paths at change points; deterministic IDs (`field_timing`, `track_t_<id>`, `reg_tick_<id>`, `track_ll_<id>`, `reg_pulse_<llId>_<n>`, `path_trans_<llId>_<n>`).
+- Acceptance: warnings `[]`, pulses aligned to ticks, transitions vertical, determinism; document that waveform fidelity is bar-based (rounded caps) — a continuous `step` polyline is a documented future option, not in scope.
+
+#### 3. Interaction Overview Docs & Demo | status: TODO
+
+- Document the `activity` `kind: "ref"` mapping (`macros-catalog.md` + a short `SKILL.md` note + recipe); include a `ref` frame in the `uml-activity` golden (M19) or add `examples/uml-interaction-overview.{...}` if the M19 golden reads better without it.
+
+#### 4. Goldens, Tests, Docs | status: TODO
+
+- New goldens: `examples/uml-communication.{...}`, `examples/uml-timing.{...}` (each `warnings: []`, PNG verified, golden test blocks; possibly `uml-interaction-overview` per §3).
+- Per-macro Vitest suites; recipes/catalog/SKILL updates; headers → `v1.3.4`.
+
+#### 5. Release Version Bump (`1.3.3` → `1.3.4`) & Re-bundle | status: TODO
+
+- Standard bump + assertions + plugin rebuild + full gate; mark `DONE`.
+
+---
+
+## UML Expansion — Probe Reproduction Notes
+
+- M16/M17 findings were produced by two read-only scripts (`/tmp/opencode/udsg-probe1.mjs`, `/tmp/opencode/udsg-probe2.mjs`; sandbox temp may not persist across sessions — recreate from the scene descriptions in each milestone's **Pre-Verified Findings**).
+- Probe technique: import `packages/*/dist/index.js` directly under `node` (workspace `node_modules/@udsg/*` symlinks resolve), build raw scene graphs, call `solveSceneGraph(scene, new DesignTokenResolver(theme))` + `renderSvg`, print `warnings` + solved bounds/path points. Re-run the equivalent scenes against the built prior milestone before implementing each section.
+
+## UML Expansion — Post-Expansion Notes
+
+- **Deferred / optional (explicitly out of scope):** continuous `step` waveform `curveType`; object/action pins beyond basic `mount` ports; orthogonal composite-state regions (stretch in M19); `cuboid`/3-D deployment nodes; profile-specific tooling beyond `structure` kinds.
+- **Test-count expectations:** each milestone adds schema + renderer + solver + compiler suites; final gate must record exact counts (per repo convention: `npm test`, `npm run test:schema`, `npm run test:golden`).
+- **Golden count after expansion:** 5 existing + M17/M18/M19 (3) + M20 (2–3) new fixtures; existing 5 never regenerated.
