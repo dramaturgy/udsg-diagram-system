@@ -935,6 +935,8 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ### Verification (Session 1 executor)
 
+**Commits:** `8f2e993` (pre-existing `mcp-server`/README `websearch` config-contract fix) · `2bd35a4` (Session 1 core frame/marker primitives)
+
 - **Delivered:** §1 hollow relationship markers (`triangle_hollow` / `diamond_hollow` / `circle_hollow` — schema enums mirrored on `startMarker`/`endMarker`; `renderMarkerDef` cases with `fill="none"`, `pad = sw * 0.6` inset so strokes never clip, and both `start`/`end` orientations on `triangle_hollow`), §3 `IntervalConstraint` `paddingToken` + `spanMode` (`span` | `at-start` | `at-end` | `center`) in `packages/schema/` + `evaluateFieldIntervals`, §4 grouping-zone label transparency (`isGroupingZoneRegion` in `pass4-routing.ts`), and the `zone.frame` theme role from §5 across all 4 `packages/tokens/themes/*.json` (`CANONICAL_ROLES` 18 → 19).
 - **Remaining `TODO` (unchanged):** §2 `MountConstraint`, the rest of §5 (`folded_corner` / glyph underline / `person` icon), §6 skill docs & recipes, and §7 the `1.3.0` bump. Milestone-16 heading stays `PLAN`; all package/CLI/MCP/skill versions stay `v1.2.5`.
 - **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **23 files / 197 tests**, `npm run test:schema` **17 tests**, `npm run test:golden` **5 fixtures**.
