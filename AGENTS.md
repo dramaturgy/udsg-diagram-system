@@ -1,108 +1,86 @@
-# Universal Diagram Scene Graph (UDSG) System
+# Universal Diagram Scene Graph (UDSG) — Engine Development Guide
 
 You are operating inside the **UDSG** repository—a domain-agnostic, token-driven diagramming engine designed for deterministic AI generation and lossless iterative editing.
 
-## 1. Core Architectural Rules (Read First)
-
-1. **Never Calculate Spatial Math:** Never compute raw `(x, y)` coordinates, pixel dimensions, Bézier control points, or line-routing paths manually. Always express layout through declarative **Macros** or **UDSG Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`).
-2. **Never Hardcode Visual Styles:** Never emit raw hex colors (`#3B82F6`), pixel font sizes, or stroke widths directly in entities unless explicitly requested via `tokenOverrides`. Always bind entities to a **`semanticRole`** from the active Design Token Dictionary.
-3. **Always Preserve Sidecar State (`.udsg.json`):** Every rendered diagram (`<name>.svg` or `<name>.png`) MUST have a matching `<name>.udsg.json` scene graph file alongside it. Never overwrite an existing diagram from scratch when a user requests a modification—patch its `.udsg.json` instead.
+> **Scope of This Repository:** This repo is strictly for **developing and maintaining the UDSG engine** (`packages/*`, `skills/*`, `examples/*`). End-user diagram authoring instructions live in `skills/universal-diagram/SKILL.md` (the distributed skill artifact); any diagrams generated inside this repo are solely for golden demos (`examples/`) or engine testing/probes.
 
 ---
 
-## 2. Repository Map & Where to Look
+## 1. Core Engine Invariants
 
-- `PLAN.md` — Engineering roadmap, completed milestones (`DONE`), and active milestone implementation plan.
-- `docs/architecture-note.md` — Canonical specification for primitives, operators, domain decompositions, and the 4-pass solver.
-- `packages/schema/` — `udsg.types.ts` & `udsg.schema.json` (the 4 atomic primitives & 2 relational operators).
-- `packages/tokens/` — `token-resolver.ts` & theme dictionaries (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
-- `packages/compiler/` — High-level AI Macros (`flowchart` — including swimlanes & subgraph zones — and `sequence`) and the RFC 6902 JSON Patch engine.
-- `packages/solver/` — The 4-pass deterministic layout engine (Measure $\rightarrow$ Field Solve $\rightarrow$ Boolean Geometry $\rightarrow$ Obstacle-Aware Routing).
-- `packages/renderer/` — Deterministic SVG & `@resvg/resvg-js` PNG renderers plus bundled OFL static fonts (`packages/renderer/fonts/`).
-- `packages/mcp-server/` — MCP tool definitions (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
-- `packages/cli/` — Shell CLI (`udsg compile`, `udsg patch`, `udsg render`, `udsg validate`).
-- `packages/opencode-plugin/` — Self-contained distributable `opencode-plugin-udsg` package bundling the MCP server, CLI, OFL fonts, and `universal-diagram` skill.
-- `skills/universal-diagram/` — Detailed reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-recipes.md`, `udsg-spec.md`).
+1. **Declarative Layout & Pure Determinism:** Never hardcode raw `(x, y)` coordinates, pixel sizes, or manual SVG paths in macros or fixtures—express layouts via Macros (`flowchart`, `sequence`, `ring`, `tree`) or `SpatialConstraint`s (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`). The 4-pass solver (`packages/solver/`) must stay pure, synchronous, and byte-deterministic (`1e-2` coordinate rounding, `-0` normalized to `0`, zero input mutation).
+2. **Token-Driven Styling Only:** Resolve visual styles through `DesignTokenResolver` + `semanticRole` (`entity.primary` = neutral surface card; `entity.accent` = theme highlight color). Reserve `tokenOverrides` for explicit entity-level overrides.
+3. **No Domain Leakage in Core:** Domain-specific abstractions belong exclusively in `packages/compiler/macros/`. Never add diagram-type or ID-matching hacks inside `packages/solver/` or `packages/renderer/`.
+4. **Sidecar & Additive Schema Contract:** Every example/test render (`<name>.svg` / `<name>.png`) keeps its companion `<name>.udsg.json` (`UniversalDiagramSceneGraph.version` stays `"1.0.0"` for additive schema changes) and patches losslessly via RFC 6902 (`packages/compiler/patch-engine.ts`).
 
 ---
 
-## 3. Agent Workflow: Creating vs. Modifying Diagrams
+## 2. Repository Map
 
-### A. Creating a New Diagram
-1. **Choose the Abstraction Level:**
-   - **Built-In Macros** (`flowchart` — including topological DAGs, subgraph `groups`, and track `lanes` swimlanes — and `sequence` UML diagrams): Emit a high-level **Macro JSON** payload. The compiler will expand it into atomic UDSG primitives automatically.
-   - **Domain & Custom / Hybrid Visuals** (e.g., Venn `BooleanGeometry` overlaps, hierarchical statecharts, Sankey ribbons, polar rings/mindmaps, track matrices, cartesian pyramids, or nested containers): Emit raw **UDSG JSON** using the 4 atomic primitives (`Field`, `Region`, `Path`, `Glyph`) and 2 operators (`BooleanGeometry`, `SpatialConstraint`)—consult `skills/universal-diagram/references/udsg-recipes.md` for compact templates. Use `shape: "circle"` for numbered step/milestone badges, and never add diagram title headers or footers unless explicitly requested.
-2. **Compile, Solve & Render:**
-   - **If MCP tools are available:** Call `create_diagram` directly with your Macro or UDSG payload and target output path (use MCP tools `inspect_tokens`, `create_diagram`, `switch_theme`, and at most 2 `patch_diagram` calls—do not run ad-hoc `bash`/`node` scripts to construct or edit JSON).
-   - **If using CLI / Shell:**
-     
-     ```bash
-     npx udsg compile input.macro.json --out docs/diagram.udsg.json
-     npx udsg render docs/diagram.udsg.json --theme blueprint-light --format svg,png
-     ```
-3. **Visual Self-Verification:** If a `.png` was rendered and your harness supports vision, inspect the rendered PNG before finishing to verify zero text truncation, clean crossings, and clear hierarchy.
-
-### B. Modifying / Revising an Existing Diagram
-When a user asks to edit an existing diagram (e.g., *"Add a Redis cache between API and DB"*, *"Highlight the overlap in red"*, *"Switch to dark mode"*):
-1. **Read `<name>.udsg.json`** first to inspect existing `EntityID`s, `semanticRole`s, and `SpatialConstraint`s.
-2. **For Theme Swaps:** Do not edit entities. Run:
-   
-   ```bash
-   npx udsg render docs/diagram.udsg.json --theme blueprint-dark --format svg,png
-   ```
-
-3. For Structural or Style Edits: Generate an RFC 6902 JSON Patch array targeting existing entity IDs:
-   - Style tweak: Add/update tokenOverrides on the target entity (e.g., `{ "op": "add", "path": "/entities/regions/reg_db/tokenOverrides", "value": { "fill": "{primitives.color.rose.50}", "stroke": "{primitives.color.rose.500}" } }`).
-   - Topology tweak: Insert the new `Region` + `Glyph` + `ContainConstraint` and re-target the `end.targetIds` of the upstream `Path`.
-4. Apply & Re-render:
-   
-   ```bash
-   npx udsg patch docs/diagram.udsg.json edits.patch.json --render --format svg,png
-   ```
+- `PLAN.md` — Engineering roadmap, completed milestones (`DONE`), verified invariants, and active milestone plans.
+- `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, and 4-pass solver.
+- `packages/schema/` (`@udsg/schema`) — `udsg.types.ts`, `udsg.schema.json`, and `Ajv2020` `validator.ts`.
+- `packages/tokens/` (`@udsg/tokens`) — `token-resolver.ts`, `theme-catalog.ts`, `token.schema.json`, and 4 built-in themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
+- `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`).
+- `packages/solver/` (`@udsg/solver`) — Pure 4-pass layout engine (`pass1-measure.ts`, `pass2-fields.ts`, `pass3-booleans.ts`, `pass4-routing.ts`, `geometry.ts`, `solver.ts`) and post-layout health diagnostics (`diagnostics.ts`).
+- `packages/renderer/` (`@udsg/renderer`) — Deterministic `svg-renderer.ts`, `@resvg/resvg-js` `png-renderer.ts`, `icons.ts`, bundled OFL static fonts (`fonts/`), and `__tests__/skill-recipes.test.ts`.
+- `packages/cli/` (`@udsg/cli`) — Standalone `udsg` CLI (`compile`, `patch`, `render`, `validate`).
+- `packages/mcp-server/` (`@udsg/mcp-server`) — Local stdio MCP server (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
+- `packages/opencode-plugin/` (`opencode-plugin-udsg`) — Self-contained distributable OpenCode V2/V1 plugin (`src/index.ts`, `build.mjs`) bundling `dist/mcp-server.js`, `dist/cli.js`, `fonts/`, and `skills/universal-diagram/`.
+- `skills/universal-diagram/` — Canonical agent skill (`SKILL.md`, `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`, `scripts/validate-and-render.sh`).
+- `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`) and `__tests__/golden.test.ts`.
+- Root configs — `package.json`, `tsconfig.json`, `tsconfig.base.json`, `tsconfig.test.json`, `vitest.config.mts`, `opencode.json`, `.claude-plugin/plugin.json`.
 
 ---
 
-## 4. Quick Reference: Primitives, Operators & Semantic Roles
+## 3. Milestone Workflow (`PLAN.md`)
 
-### The 4 Atomic Primitives
-
-| Primitive | Purpose                                                           | Key Fields                                                           |
-| --------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Field     | Coordinate space (`cartesian`, `polar`, `track`, `topological`)   | `parentRegionId`, `mode`, `direction`, `tracks[]`, `collisionPolicy` |
-| Region    | Closed 2D surface (`parametric`, `boundary_driven`, `derived`)    | `fieldId`, `definition`, `clipChildren`                              |
-| Path      | Zero-thickness 1D curve (`linear`, `orthogonal`, `bezier`, `arc`) | `fieldId`, `curveType`, `start.targetIds[]`, `end.targetIds[]`       |
-| Glyph     | Atomic visual mark (`text`, `vector_icon`, `raster_image`)        | `fieldId`, `content`, `rotation`                                     |
-
-### The 2 Relational Operators
-
-- `BooleanGeometry`: `union`, `intersect`, `subtract` (derives a new first-class `Region` from overlapping `Regions`).
-- `SpatialConstraint`:
-  - `contain`: Expands `parentRegionId` around `childIds[]` using `paddingToken`.
-  - `track`: Pins an entity to a discrete row/column/radial band in a `track` Field.
-  - `anchor`: Attaches a `Glyph` (e.g., edge label) to a normalized `t` position on a `Path` or `Region`.
-  - `interval`: Derives a `Region`'s span between `startRefId` and `endRefId` (e.g., UML activation bars, Gantt spans).
-  - `offset`: Maintains a fixed `(dx, dy)` delta from `referenceEntityId` (e.g., recursive self-calls).
-  - `distribute`: Enforces monotonic ordering and `gapToken` spacing along an axis.
-
-### Canonical `semanticRole` Keys
-
-- Canvas / Fields: `canvas.root`
-- Regions / Containers: `entity.primary`, `entity.secondary`, `entity.accent`, `entity.status.success`, `entity.status.warning`, `entity.status.danger`, `zone.boundary`, `zone.lane`, `zone.overlap.venn_a`, `zone.overlap.venn_b`, `zone.overlap.intersection`
-- Paths / Connectors: `connector.sync`, `connector.async`, `connector.lifeline`
-- Glyphs: `glyph.label.node`, `glyph.label.edge`, `glyph.icon.default`
+1. **Read `PLAN.md` First:** Review prior milestone decisions, confirmed guardrails, and any active implementation plan before editing engine code.
+2. **Pre-Verification Probes (Solver / Routing / Macro Work):** Before modifying layout, routing, or macro behavior, run read-only probes against the built `dist/` packages to confirm golden safety, edge cases, and assumptions.
+3. **Completion Bookkeeping:** When a milestone finishes, update `PLAN.md` with `DONE` status markers, commit hash(es), exact verification gate counts (`npm test`, `test:schema`, `test:golden`), and any justified deviations from the plan.
 
 ---
 
-## 5. Development & Contribution Standards (When Modifying Engine Code)
+## 4. Mandatory Engineering Guardrails & Sync Checklists
 
-- **Milestone Tracking (`PLAN.md`):** Consult `PLAN.md` before starting engine work and update milestone statuses (`PLANNED` $\rightarrow$ `DONE`) as milestones are completed.
-- **Strict Schema Sync:** Any change to `packages/schema/udsg.types.ts` MUST be mirrored in `packages/schema/udsg.schema.json` and verified with `npm run test:schema`.
-- **Skill & Plugin Asset Sync:** Any edit under `skills/universal-diagram/` or `packages/*` MUST be followed by `npm run build` before running `npm test` so `packages/opencode-plugin/` (`dist/` and `skills/universal-diagram/`) stays byte-identical to canonical sources, and any JSON blocks in `udsg-recipes.md` continue passing `skill-recipes.test.ts`.
-- **Solver Determinism:** The 4-pass solver in `packages/solver/` must remain pure and deterministic—given the same `.udsg.json` and `TokenDictionary`, it must produce byte-identical SVG output across runs.
-- **No Domain Leakage in Core:** Never add diagram-specific hacks (e.g., `if (entity.id.includes("uml"))`) inside `packages/solver/` or `packages/renderer/`. Domain-specific abstractions belong exclusively in `packages/compiler/macros/`.
-- **Verification Commands:**
-  - `npm run build` — Compile all workspace packages and bundle `packages/opencode-plugin/`.
-  - `npm run typecheck` — Verify TypeScript strict mode across all workspaces.
-  - `npm run test` — Run unit tests for token resolution, macro compilation, JSON Patch integrity, 4-pass solver invariants, CLI, MCP server, and OpenCode plugin bundle.
-  - `npm run test:schema` — Run Draft 2020-12 schema and invariant validation tests.
-  - `npm run test:golden` — Re-render `examples/*.macro.json` and `examples/*.udsg.json` and diff against golden SVG/PNG fixtures.
+### Golden Fixture & Test Integrity
+- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate a golden when explicitly scoped by a milestone, and visually inspect any new or updated `.png`.
+- **Never Weaken Tests:** Do not relax thresholds, assertions, or warning checks to hide regressions.
+
+### Diagnostic Discipline
+- **No Ad-Hoc Detector Exemptions (`packages/solver/diagnostics.ts`):** When a macro or layout change triggers a `LayoutWarningCode` (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `WAYPOINT_STALE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `PATH_CROSSING`, `SHORT_SEGMENT`, `REGION_OVERLAP`), fix the macro or routing rather than adding exemptions to detectors (unless geometrically fundamental and explicitly scoped).
+
+### Cross-Cutting Sync Checklists
+- **Schema Changes (`packages/schema/`):**
+  - Mirror `udsg.types.ts` $\leftrightarrow$ `udsg.schema.json` 1:1 (`allOf` inheriting `#/$defs/BaseEntityProps` with `"unevaluatedProperties": false`; `oneOf` branches with `"additionalProperties": false`).
+  - Update `assertReferentialIntegrity` in `packages/compiler/patch-engine.ts` for any new references.
+  - Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"` for additive changes and verify via `npm run test:schema`.
+- **New or Changed `LayoutWarningCode`:**
+  - Sync `packages/solver/diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 & Stage 2), `skills/universal-diagram/references/udsg-spec.md` (§5 warning table), and **both** hardcoded warning-code allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
+- **New or Changed Macro (`packages/compiler/macros/`):**
+  - Implement in `packages/compiler/macros/<name>.macro.ts` and wire into `MacroInput`, `isMacroInput`, `compileMacro` (`packages/compiler/macro-compiler.ts`), and `packages/compiler/index.ts`.
+  - Document in `skills/universal-diagram/` (`SKILL.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`). Every ```` ```json ```` block in `udsg-recipes.md` must compile/validate/solve with `warnings: []` under `skill-recipes.test.ts`.
+- **Skill & Plugin Asset Sync:**
+  - After **any** edit under `packages/*` or `skills/universal-diagram/`, run `npm run build` **before** `npm test` so `packages/opencode-plugin/` (`dist/mcp-server.js`, `dist/cli.js`, `fonts/`, `skills/universal-diagram/`) stays byte-identical to canonical sources and passes `plugin-bundle.test.ts`.
+- **Release Version Bump (`vX.Y.Z`):**
+  - Sync all touchpoints together (keeping `UniversalDiagramSceneGraph.version` at `"1.0.0"`):
+    1. Root `package.json` and workspace entries **only** in `package-lock.json` (never disturb unrelated dependencies).
+    2. All 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`).
+    3. `.claude-plugin/plugin.json`.
+    4. `CLI_VERSION` (`packages/cli/udsg.ts`) and `MCP_SERVER_VERSION` (`packages/mcp-server/index.ts`).
+    5. Version headers in `skills/universal-diagram/SKILL.md` and all 4 `skills/universal-diagram/references/*.md`.
+    6. Version assertions in `packages/renderer/__tests__/skill-recipes.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`.
+
+---
+
+## 5. Runtime, Packaging & Verification Standards
+
+- **Native Node ESM:** All `@udsg/*` packages use `"type": "module"`. Always use explicit `.js` relative import specifiers and `with { type: "json" }` JSON import attributes so `tsc -b` outputs in `dist/` execute directly under Node.js.
+- **Stdio MCP Hygiene:** `packages/mcp-server/` must keep `stdout` strictly reserved for JSON-RPC 2.0 framing; route all warnings, logs, and diagnostics to `stderr`.
+- **Bundled Fonts & Cross-Platform Native Bindings:** `packages/renderer/` sets `loadSystemFonts: false` and resolves static OFL `.ttf` fonts from `packages/renderer/fonts/` (and `packages/opencode-plugin/fonts/`). Preserve cross-platform `@resvg/resvg-js` native bindings (`darwin-arm64`, `linux-arm64-gnu`, etc.) in `node_modules` and avoid unintended `"libc"` or OS-specific churn in `package-lock.json`.
+- **Building Demos / Engine Smoke Tests:** Use `npx udsg compile|patch|render|validate` (or the local `udsg` MCP tools `create_diagram` / `patch_diagram` / `switch_theme`) when testing or generating golden demos in `examples/`, verifying `warnings: []` and inspecting rendered `.png` outputs visually.
+- **Full Verification Gate:** Always run the complete gate before finishing engine changes:
+
+  ```bash
+  npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden
+  ```
