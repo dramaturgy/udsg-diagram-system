@@ -1136,6 +1136,7 @@ describe("UDSG MCP Server & Harness Integration (@udsg/mcp-server)", () => {
             $ref: "#/$defs/McpLocalConfig",
           },
         },
+        websearch: { type: "object" },
       },
       $defs: {
         McpLocalConfig: {
