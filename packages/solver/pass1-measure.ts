@@ -6,7 +6,7 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
-import type { BoundingBox } from "./geometry.js";
+import { foldedCornerFoldSize, type BoundingBox } from "./geometry.js";
 
 // ============================================================================
 // PASS 1 STATE & CONTRACTS
@@ -245,11 +245,13 @@ export function expandForInscribedShape(
     | "diamond"
     | "hexagon"
     | "cylinder"
-    | "trapezoid",
+    | "trapezoid"
+    | "folded_corner",
   contentWidth: number,
   contentHeight: number,
   padding: number,
-  topWidthRatio?: number
+  topWidthRatio?: number,
+  foldRatio?: number
 ): { width: number; height: number } {
   const innerW = contentWidth + 2 * padding;
   const innerH = contentHeight + 2 * padding;
@@ -300,6 +302,15 @@ export function expandForInscribedShape(
       const height =
         fStar <= 1e-9 ? innerH : innerH / Math.max(1e-3, 1 - 2 * fStar);
       return { width, height };
+    }
+
+    case "folded_corner": {
+      // Invert the right-fold clearance: `w - f - 2*pad >= contentWidth` where
+      // `f = r * min(w, h)` and `pad` is already folded into `innerW`/`innerH`.
+      const r = Math.min(0.45, Math.max(0.05, foldRatio ?? 0.18));
+      const width =
+        innerW >= innerH * (1 - r) ? innerW + r * innerH : innerW / (1 - r);
+      return { width, height: innerH };
     }
   }
 }
@@ -381,6 +392,19 @@ export function computeInscribedInnerBox(
       const iw = Math.max(0, kW * w - 2 * padding);
       const ih = Math.max(0, h * (1 - 2 * fStar) - 2 * padding);
       return { x: x + (w - iw) / 2, y: y + (h - ih) / 2, width: iw, height: ih };
+    }
+
+    case "folded_corner": {
+      const f = foldedCornerFoldSize(
+        region.definition.mode === "parametric"
+          ? region.definition.foldRatio
+          : undefined,
+        w,
+        h
+      );
+      const iw = Math.max(0, w - f - 2 * padding);
+      const ih = Math.max(0, h - 2 * padding);
+      return { x: x + padding, y: y + padding, width: iw, height: ih };
     }
   }
 }
@@ -704,6 +728,9 @@ export function runPass1Measure(
         padding,
         region.definition.mode === "parametric"
           ? region.definition.topWidthRatio
+          : undefined,
+        region.definition.mode === "parametric"
+          ? region.definition.foldRatio
           : undefined
       );
       width = expanded.width;

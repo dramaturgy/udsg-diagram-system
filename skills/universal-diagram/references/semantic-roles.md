@@ -1,4 +1,4 @@
-# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.2.5`)
+# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.3.0`)
 
 Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignTokenResolver` (`@udsg/tokens`). Never hardcode raw hex colors or pixel sizes unless the user explicitly asks to restyle a specific item via `tokenOverrides`.
 
@@ -23,6 +23,7 @@ Sub-roles inherit unset properties from their namespace root (`entity.*` $\right
 - `canvas.root` — Root `Field` background fill and outer canvas padding (`padding: {primitives.space.xl}`).
 - `zone.boundary` — VPC/subnet groups and composite state containers (muted fill, dashed border, rounded `radius.lg`, generous `space.lg` padding).
 - `zone.lane` — Zero-gap flush swimlane & matrix bands inheriting from `zone.boundary` with sharp corners (`cornerRadius: {primitives.radius.none}`), solid stroke (`strokeDash: []`), and hairline border (`strokeWidth: {primitives.border.width.hairline}`).
+- `zone.frame` — UML fragment/frame overlays and annotation frames (transparent fill, neutral hairline solid border, sharp corners, `space.sm` padding). A **grouping** zone: labels anchored inside a `zone.*` region are exempt from `LABEL_OVERLAP` and a zone-over-non-zone overlap is exempt from `REGION_OVERLAP`.
 - `zone.overlap.venn_a` — Primary translucent set region (`fillOpacity: 0.12`).
 - `zone.overlap.venn_b` — Secondary translucent set region (`fillOpacity: 0.12`).
 - `zone.overlap.intersection` — Highlighted `BooleanGeometry` overlap surface (`fillOpacity: 0.25`, bold label weight).
@@ -43,7 +44,7 @@ Sub-roles inherit unset properties from their namespace root (`entity.*` $\right
 - `connector.lifeline` — Thin dashed vertical UML sequence lifeline (`markerSize: 0`).
 
 ### Glyphs (Labels & Icons)
-- `glyph.label.node` — Primary sans-serif text label inside a `Region` or zone header.
+- `glyph.label.node` — Primary sans-serif text label inside a `Region` or zone header. Set `content.decoration: "underline"` on the text payload to underline an *object* name (rendered as explicit per-line `<line>` strokes).
 - `glyph.label.edge` — Compact monospace pill label anchored along a `Path`.
 - `glyph.icon.default` — Stroke-rendered 24×24 vector icon (`size: 20`).
 
@@ -82,9 +83,9 @@ Example `tokenOverrides` on an entity:
 
 ## 4. Built-In Vector Icon Registry (`icon` / `iconKey`)
 
-`@udsg/renderer` ships 30 stroke-based vector icons plus common domain aliases:
+`@udsg/renderer` ships 31 stroke-based vector icons plus common domain aliases:
 
 - **Canonical `iconKey`s:**
-  `activity`, `alert`, `bell`, `box`, `check`, `clock`, `cloud`, `code`, `cpu`, `database`, `file`, `folder`, `globe`, `hard-drive`, `info`, `key`, `layers`, `lock`, `mail`, `monitor`, `search`, `server`, `settings`, `shield`, `smartphone`, `terminal`, `user`, `users`, `wifi`, `zap`
+  `activity`, `alert`, `bell`, `box`, `check`, `clock`, `cloud`, `code`, `cpu`, `database`, `file`, `folder`, `globe`, `hard-drive`, `info`, `key`, `layers`, `lock`, `mail`, `monitor`, `person`, `search`, `server`, `settings`, `shield`, `smartphone`, `terminal`, `user`, `users`, `wifi`, `zap`
 - **Supported Aliases:**
-  `api` $\rightarrow$ `server`, `service` $\rightarrow$ `server`, `db` $\rightarrow$ `database`, `postgres` $\rightarrow$ `database`, `storage` $\rightarrow$ `hard-drive`, `disk` $\rightarrow$ `hard-drive`, `gateway` $\rightarrow$ `globe`, `web` $\rightarrow$ `globe`, `browser` $\rightarrow$ `globe`, `auth` $\rightarrow$ `shield`, `security` $\rightarrow$ `shield`, `cache` $\rightarrow$ `zap`, `redis` $\rightarrow$ `zap`, `queue` $\rightarrow$ `layers`, `client` $\rightarrow$ `monitor`, `mobile` $\rightarrow$ `smartphone`, `person` $\rightarrow$ `user`, `warning` $\rightarrow$ `alert`, `error` $\rightarrow$ `alert`
+  `api` $\rightarrow$ `server`, `service` $\rightarrow$ `server`, `db` $\rightarrow$ `database`, `postgres` $\rightarrow$ `database`, `storage` $\rightarrow$ `hard-drive`, `disk` $\rightarrow$ `hard-drive`, `gateway` $\rightarrow$ `globe`, `web` $\rightarrow$ `globe`, `browser` $\rightarrow$ `globe`, `auth` $\rightarrow$ `shield`, `security` $\rightarrow$ `shield`, `cache` $\rightarrow$ `zap`, `redis` $\rightarrow$ `zap`, `queue` $\rightarrow$ `layers`, `client` $\rightarrow$ `monitor`, `mobile` $\rightarrow$ `smartphone`, `actor` $\rightarrow$ `person`, `warning` $\rightarrow$ `alert`, `error` $\rightarrow$ `alert`

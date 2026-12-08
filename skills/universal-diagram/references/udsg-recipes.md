@@ -1,4 +1,4 @@
-# UDSG Atomic Layout Recipes (`v1.2.5` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.3.0` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"` and `"sequence"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
@@ -576,3 +576,133 @@ The `tree` macro composes a **balanced hierarchy** in one call: each parent is c
 ```
 
 > **Notes:** Omit `tiers` to place depths by the per-edge depth `DistributeConstraint` alone (no lane bands/badges). `branchTokenOverrides` on a node restyle that node's **outgoing connectors and all descendant regions** (own `tokenOverrides` apply to the node's own region only). A node may set `tier` (0-based band index `>=` its tree depth) for **skip-level reports** — e.g. a lead reporting directly to the root while sitting on a deeper band. See `references/macros-catalog.md` for the full `tree` schema and generated IDs.
+
+---
+
+## 7. Compartment Boxes with Divider `Path`s (Class / Object / Reference)
+
+Model a classifier/reference box as **one** `Region` sized bottom-up by a `stack_v` `ContainConstraint` of its compartment label lines, then draw the horizontal compartment seams as `linear` `Path`s whose **same-region** endpoints lock `port: "left"` / `port: "right"` at a matching `t` face fraction. A `linear` chord between a region's own opposing faces solves to a straight seam with `warnings: []`.
+
+> **Do not** stack flush child `Region`s *and* a seam `Path` — a divider that runs along a sibling child's border trips `SEGMENT_ON_BORDER`. Keep the box a single `Region` with `Path` dividers instead.
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": { "id": "field_root", "kind": "field", "zIndex": 0, "semanticRole": "canvas.root", "parentRegionId": null, "mode": "cartesian", "collisionPolicy": "permeable" }
+    },
+    "regions": {
+      "reg_class": { "id": "reg_class", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } }
+    },
+    "paths": {
+      "div_attrs": { "id": "div_attrs", "kind": "path", "zIndex": 12, "semanticRole": "connector.sync", "fieldId": "field_root", "curveType": "linear", "start": { "targetIds": ["reg_class"], "port": "left", "t": 0.34 }, "end": { "targetIds": ["reg_class"], "port": "right", "t": 0.34 }, "startMarker": "none", "endMarker": "none", "tokenOverrides": { "stroke": "{primitives.color.neutral.400}", "strokeWidth": "{primitives.border.width.hairline}" } },
+      "div_ops": { "id": "div_ops", "kind": "path", "zIndex": 12, "semanticRole": "connector.sync", "fieldId": "field_root", "curveType": "linear", "start": { "targetIds": ["reg_class"], "port": "left", "t": 0.7 }, "end": { "targetIds": ["reg_class"], "port": "right", "t": 0.7 }, "startMarker": "none", "endMarker": "none", "tokenOverrides": { "stroke": "{primitives.color.neutral.400}", "strokeWidth": "{primitives.border.width.hairline}" } }
+    },
+    "glyphs": {
+      "g_name": { "id": "g_name", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Account", "align": "center" } },
+      "g_attrs": { "id": "g_attrs", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "- id: string\n- balance: decimal", "align": "left" } },
+      "g_ops": { "id": "g_ops", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "+ debit(amount)\n+ credit(amount)", "align": "left", "decoration": "none" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_class", "type": "contain", "parentRegionId": "reg_class", "childIds": ["g_name", "g_attrs", "g_ops"], "layout": "stack_v", "align": "center", "paddingToken": "space.md", "gapToken": "space.md" }
+    ]
+  }
+}
+```
+
+> **Object names are underlined.** For an *object* box (rather than a class), set `"decoration": "underline"` on the name `Glyph`'s `text` content — the renderer emits explicit per-line `<line>` underline strokes (`@resvg/resvg-js` ignores `text-decoration`). The `g_ops` line above shows the default `"decoration": "none"`.
+
+---
+
+## 8. Border-Mounted Ports & Tabs (`MountConstraint`)
+
+Pin a port/pin/tab `Region` to a host component's border with a `mount` constraint: `position` selects the parent edge, `at` (`0..1`) slides it along that edge (default `0.5`), and an optional additive `offset` nudges it. The mounted `Region` **straddles** the border and remains a fully connectable routing target (an `"auto"` port on a mounted `Region` biases toward `mount.position`). The declared parent↔port straddle is exempt from `REGION_OVERLAP` via containment ancestry — a port overlapping an **unrelated** card still warns. `mount.entityId` may itself be a `ContainConstraint.parentRegionId` (e.g. a `folded_corner` tab that contains its own label).
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": { "id": "field_root", "kind": "field", "zIndex": 0, "semanticRole": "canvas.root", "parentRegionId": null, "mode": "cartesian", "collisionPolicy": "permeable" }
+    },
+    "regions": {
+      "reg_component": { "id": "reg_component", "kind": "region", "zIndex": 10, "semanticRole": "entity.accent", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_port_in": { "id": "reg_port_in", "kind": "region", "zIndex": 10, "semanticRole": "entity.secondary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_port_out": { "id": "reg_port_out", "kind": "region", "zIndex": 10, "semanticRole": "entity.secondary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_tab": { "id": "reg_tab", "kind": "region", "zIndex": 10, "semanticRole": "entity.status.warning", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "folded_corner", "foldRatio": 0.22 } }
+    },
+    "paths": {},
+    "glyphs": {
+      "g_component": { "id": "g_component", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Order Service", "align": "center" } },
+      "g_port_in": { "id": "g_port_in", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "in", "align": "center" } },
+      "g_port_out": { "id": "g_port_out", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "out", "align": "center" } },
+      "g_tab": { "id": "g_tab", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "‹component›", "align": "center" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_component", "type": "contain", "parentRegionId": "reg_component", "childIds": ["g_component"], "layout": "stack_v", "align": "center", "paddingToken": "space.lg" },
+      { "id": "c_port_in", "type": "contain", "parentRegionId": "reg_port_in", "childIds": ["g_port_in"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "c_port_out", "type": "contain", "parentRegionId": "reg_port_out", "childIds": ["g_port_out"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "c_tab", "type": "contain", "parentRegionId": "reg_tab", "childIds": ["g_tab"], "layout": "stack_v", "align": "center", "paddingToken": "space.xs" },
+      { "id": "cst_mount_in", "type": "mount", "entityId": "reg_port_in", "parentRegionId": "reg_component", "position": "left", "at": 0.6 },
+      { "id": "cst_mount_out", "type": "mount", "entityId": "reg_port_out", "parentRegionId": "reg_component", "position": "right", "at": 0.6 },
+      { "id": "cst_mount_tab", "type": "mount", "entityId": "reg_tab", "parentRegionId": "reg_component", "position": "top", "at": 0.3 }
+    ]
+  }
+}
+```
+
+---
+
+## 9. Padded `zone.frame` Overlays (UML Combined Fragments & Guards)
+
+Build a fragment/region frame as a **single `derived`** `Region` (`semanticRole: "zone.frame"` — fill `none`, hairline solid border, sharp corners) spanned on **both axes** by one `IntervalConstraint` each. Set `paddingToken` so the frame edges sit well clear of the enclosed geometry (`> 4px`), and reference the enclosed `Region`s (their solved centers). Because the frame is a `zone.*` grouping surface, its guard label (anchored `position: "top"` or `"top-left"`) and any labels inside it are exempt from `LABEL_OVERLAP` — grouping-zone label transparency (see `references/udsg-spec.md`).
+
+```json
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": { "id": "field_root", "kind": "field", "zIndex": 0, "semanticRole": "canvas.root", "parentRegionId": null, "mode": "cartesian", "collisionPolicy": "permeable" }
+    },
+    "regions": {
+      "reg_step_a": { "id": "reg_step_a", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_step_b": { "id": "reg_step_b", "kind": "region", "zIndex": 10, "semanticRole": "entity.primary", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "parametric", "shape": "rectangle" } },
+      "reg_frame": { "id": "reg_frame", "kind": "region", "zIndex": 5, "semanticRole": "zone.frame", "fieldId": "field_root", "clipChildren": false, "definition": { "mode": "derived", "sourceOperatorId": "cst_frame_x" } }
+    },
+    "paths": {},
+    "glyphs": {
+      "g_step_a": { "id": "g_step_a", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Validate", "align": "center" } },
+      "g_step_b": { "id": "g_step_b", "kind": "glyph", "zIndex": 11, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "Commit", "align": "center" } },
+      "g_guard": { "id": "g_guard", "kind": "glyph", "zIndex": 12, "semanticRole": "glyph.label.node", "fieldId": "field_root", "content": { "contentType": "text", "text": "[valid]", "align": "left" } }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      { "id": "c_a", "type": "contain", "parentRegionId": "reg_step_a", "childIds": ["g_step_a"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "c_b", "type": "contain", "parentRegionId": "reg_step_b", "childIds": ["g_step_b"], "layout": "stack_v", "align": "center", "paddingToken": "space.md" },
+      { "id": "cst_dist_x", "type": "distribute", "entityIds": ["reg_step_a", "reg_step_b"], "axis": "x", "monotonic": true, "gapToken": "space.xxl" },
+      { "id": "cst_dist_y", "type": "distribute", "entityIds": ["reg_step_a", "reg_step_b"], "axis": "y", "monotonic": true, "gapToken": "space.xxl" },
+      { "id": "cst_frame_x", "type": "interval", "targetRegionId": "reg_frame", "axis": "x", "startRefId": "reg_step_a", "endRefId": "reg_step_b", "thickness": "space.none", "paddingToken": "space.xl" },
+      { "id": "cst_frame_y", "type": "interval", "targetRegionId": "reg_frame", "axis": "y", "startRefId": "reg_step_a", "endRefId": "reg_step_b", "thickness": "space.none", "paddingToken": "space.xl" },
+      { "id": "cst_guard", "type": "anchor", "entityId": "g_guard", "targetId": "reg_frame", "position": "top" }
+    ]
+  }
+}
+```
+
+> **Divider bands.** Add operand separators as thin `derived` bands: an `x`-`interval` spanning the operands plus a `y`-`interval` with `"spanMode": "center"` (between the boundary messages) and `"thickness": "{primitives.space.xs}"`. The positional span modes (`"at-start"` / `"at-end"` / `"center"`) keep a divider band cleanly clear of both boundary strokes so `SEGMENT_ON_BORDER` never fires; see `references/udsg-spec.md` → *interval*.
+

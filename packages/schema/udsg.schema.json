@@ -138,10 +138,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "mode": { "const": "parametric" },
-                    "shape": { "enum": ["rectangle", "circle", "ellipse", "diamond", "hexagon", "cylinder", "trapezoid"] },
+                    "shape": { "enum": ["rectangle", "circle", "ellipse", "diamond", "hexagon", "cylinder", "trapezoid", "folded_corner"] },
                     "width": { "type": "number", "minimum": 0 },
                     "height": { "type": "number", "minimum": 0 },
-                    "topWidthRatio": { "type": "number", "minimum": 0 }
+                    "topWidthRatio": { "type": "number", "minimum": 0 },
+                    "foldRatio": { "type": "number", "minimum": 0.05, "maximum": 0.45 }
                   }
                 },
                 {
@@ -240,7 +241,8 @@
                     "contentType": { "const": "text" },
                     "text": { "type": "string" },
                     "maxWidth": { "type": "number", "minimum": 1 },
-                    "align": { "enum": ["left", "center", "right"] }
+                    "align": { "enum": ["left", "center", "right"] },
+                    "decoration": { "enum": ["none", "underline"] }
                   }
                 },
                 {

@@ -90,7 +90,8 @@ export type RegionDefinition =
         | "diamond"
         | "hexagon"
         | "cylinder"
-        | "trapezoid";
+        | "trapezoid"
+        | "folded_corner";
       /** Optional explicit dimensions; usually omitted and driven by Constraints */
       width?: number;
       height?: number;
@@ -100,6 +101,11 @@ export type RegionDefinition =
        * `r > 1` produces an inverted funnel where the top edge is r× the bottom edge.
        */
       topWidthRatio?: number;
+      /**
+       * Folded-corner cut size as a fraction of `min(width, height)` (default 0.18,
+       * clamped `0.05..0.45`). Only meaningful for `shape: "folded_corner"` (notes).
+       */
+      foldRatio?: number;
     }
   | {
       mode: "boundary_driven";
@@ -166,6 +172,8 @@ export type GlyphPayload =
       text: string;
       maxWidth?: number;
       align?: "left" | "center" | "right";
+      /** Optional text decoration (`"underline"` draws explicit per-line strokes). */
+      decoration?: "none" | "underline";
     }
   | {
       contentType: "vector_icon";

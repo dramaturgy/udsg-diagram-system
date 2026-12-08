@@ -1068,4 +1068,169 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
       expect(renderSvg(solved)).toBe(svg);
     }
   });
+
+  it("renders parametric folded_corner notes as an outer pentagon + inner crease with a matching <clipPath>", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_note: {
+            id: "reg_note",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: true,
+            definition: { mode: "parametric", shape: "folded_corner", foldRatio: 0.2 },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_note_label: {
+            id: "glyph_note_label",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "PKCE required", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_note",
+            type: "contain",
+            parentRegionId: "reg_note",
+            childIds: ["glyph_note_label"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+            gapToken: "space.sm",
+          },
+        ],
+      },
+    };
+
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, resolver);
+    const svg = renderSvg(solved);
+
+    // Outer 5-vertex pentagon surface group + inner crease path
+    expect(svg).toMatch(
+      /<g id="reg_note" data-shape="folded_corner"><path d="M [^"]+"[^>]*stroke-linejoin="round"\/>/
+    );
+    expect(svg).toMatch(/data-shape="folded_corner"><path d="M [^"]+"[^>]*\/><path d="M [^"]+" fill="none"/);
+    // Matching clipPath mask for clipChildren: true
+    expect(svg).toContain('<clipPath id="clip_reg_note"><polygon points="');
+    // Contained label is clipped to the note pentagon
+    expect(svg).toMatch(
+      /<g clip-path="url\(#clip_reg_note\)"><text id="glyph_note_label"/
+    );
+    // 5 unique pentagon vertices + closing duplicate
+    expect(solved.regions.reg_note!.polygons[0]![0]!.length - 1).toBe(5);
+    expect(svg).not.toMatch(/NaN|Infinity/);
+    // Deterministic output
+    expect(renderSvg(solved)).toBe(svg);
+  });
+
+  it("renders glyph text underline as explicit per-line <line> strokes (resvg ignores text-decoration) while un-underlined markup stays byte-identical", () => {
+    const buildScene = (
+      decoration: "none" | "underline" | undefined
+    ): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_card: {
+            id: "reg_card",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle" },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_obj: {
+            id: "glyph_obj",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: {
+              contentType: "text",
+              text: "Object Name",
+              align: "center",
+              ...(decoration !== undefined ? { decoration } : {}),
+            },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_card",
+            type: "contain",
+            parentRegionId: "reg_card",
+            childIds: ["glyph_obj"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+        ],
+      },
+    });
+
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+
+    const omittedSolved = solveSceneGraph(buildScene(undefined), resolver);
+    const omittedSvg = renderSvg(omittedSolved);
+    const noneSolved = solveSceneGraph(buildScene("none"), resolver);
+    const noneSvg = renderSvg(noneSolved);
+    // Un-underlined output is byte-identical whether `decoration` is omitted or "none"
+    expect(noneSvg).toBe(omittedSvg);
+    expect(omittedSvg).toContain('<text id="glyph_obj"');
+
+    const underlineSolved = solveSceneGraph(buildScene("underline"), resolver);
+    const underlineSvg = renderSvg(underlineSolved);
+    expect(underlineSvg).toContain('<g id="glyph_obj" data-decoration="underline">');
+    expect(underlineSvg).toMatch(
+      /<g id="glyph_obj" data-decoration="underline"><text [^>]*>.*<\/text><line [^>]*stroke-linecap="round"\/><\/g>/
+    );
+    // Underline is a real pixel difference (resvg ignores text-decoration)
+    const plainPng = renderPng(omittedSolved, { scale: 1 });
+    const underlinePng = renderPng(underlineSolved, { scale: 1 });
+    expect(Buffer.compare(plainPng, underlinePng)).not.toBe(0);
+  });
 });

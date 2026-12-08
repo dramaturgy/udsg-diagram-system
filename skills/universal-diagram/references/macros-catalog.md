@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.2.5`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.0`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -65,12 +65,14 @@ Compiles topological flowcharts (`mode: "topological"`), clustered architecture 
 ### Key Field Rules & Generated Entity IDs
 - **`direction`:** `"TB"` | `"LR"` | `"BT"` | `"RL"` (defaults to `"LR"` when `lanes` are present, `"TB"` otherwise).
 - **`lanes[].semanticRole`:** Defaults to `"zone.lane"` (stacks adjacent swimlane tracks edge-to-edge with zero gap).
-- **`nodes[].shape`:** `"rectangle"` (default) | `"circle"` *(use for numbered step/milestone badges)* | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"` | `"trapezoid"` *(sloped pyramid/funnel tiers; pair with optional `topWidthRatio`, default `0.6`, `> 1` for inverted funnels)*.
+- **`nodes[].shape`:** `"rectangle"` (default) | `"circle"` *(use for numbered step/milestone badges)* | `"ellipse"` | `"diamond"` | `"hexagon"` | `"cylinder"` | `"trapezoid"` *(sloped pyramid/funnel tiers; pair with optional `topWidthRatio`, default `0.6`, `> 1` for inverted funnels)* | `"folded_corner"` *(note/reference surface with a folded top-right corner; pair with optional `foldRatio`, default `0.18`, clamped `0.05..0.45`)*.
 - **`nodes[].topWidthRatio`** *(optional, `"trapezoid"` only)*: `number` — top-edge width as a fraction of the node width (`0 <= r <= 1` → upright frustum, `r = 0` → triangle apex; `r > 1` → inverted funnel). Forwarded onto `Region.definition.topWidthRatio`.
+- **`nodes[].foldRatio`** *(optional, `"folded_corner"` only)*: `number` — fold-cut size as a fraction of `min(width, height)` (default `0.18`, clamped `0.05..0.45`). Forwarded onto `Region.definition.foldRatio`.
 - **`nodes[].semanticRole`:** Defaults to `"entity.primary"`. Use `entity.primary` for neutral surface cards and `entity.accent` to apply the theme's highlight color to focal nodes. Always use `"semanticRole"` (never `"role"`).
 - **`nodes[].laneId`:** Required on every node when `lanes` is non-empty.
 - **`nodes[].column`** *(optional, all-or-none swimlane columns)*: Non-negative integer. If **any** node sets `column`, **every** node must set it (and `lanes` must be non-empty) or compilation is rejected. Nodes sharing a `column` are center-aligned along the flow axis by a generated `AlignConstraint` (`mode: "center"`; the widest-label member anchors the group), and the ordered columns are spaced by one monotonic `DistributeConstraint` (`space.xxl`, `48px`) instead of per-edge chains — so cross-lane loops stack cleanly on the first render. Prefer `column` (plus `fromPort`/`toPort`) over raw `waypoints` for taming swimlane routing.
 - **`edges[].kind`:** `"sync"` (default $\rightarrow$ `connector.sync` + `arrow_filled`) | `"async"` ($\rightarrow$ `connector.async` + `arrow_open`).
+- **`edges[].startMarker` / `endMarker`:** `"none"` | `"arrow_open"` | `"arrow_filled"` | `"triangle_hollow"` | `"diamond"` | `"diamond_hollow"` | `"circle"` | `"circle_hollow"` | `"bar"`. UML relationship idiom: `triangle_hollow` = generalization/realization, `diamond_hollow` = aggregation, `diamond` = composition, `circle_hollow` = interface/lollipop ball.
 - **`edges[].fromPort` / `toPort`:** `"auto"` (default) | `"top"` | `"bottom"` | `"left"` | `"right"` | `"center"`. These lock the requested cardinal face declaratively on the initial `create_diagram` call—the solver routes obstacle-aware around siblings. Authored `waypoints` (raw UDSG only) never move an endpoint off its port; they only override the auto-generated route *between* the resolved ports. Reserve raw `waypoints` for targeted `patch_diagram` refinements once positions have settled.
 - **`groups[].label`:** Rendered as a container title in the group's reserved top-left header band, so group labels never overlap member nodes.
 - **Deterministic Sidecar IDs (for later JSON Patches):**
@@ -276,3 +278,11 @@ Diagrams outside `"flowchart"`, `"ring"`, `"tree"`, and `"sequence"` are emitted
 4. **Sankey Flow Ribbons:**
    - Root `Field` (`mode: "track"` with `x` column tracks and `y` band tracks).
    - Flow ribbons modeled as `boundary_driven` `Region`s bounded by `bezier` top/bottom `Path`s connecting source and sink `Region`s.
+
+5. **UML Classifiers, Notes & Frames:**
+   - Classifier box: one `Region` sized by a `stack_v` `contain` of compartment label lines, with the compartment seams drawn as `linear` divider `Path`s whose same-region endpoints lock `port: "left"` / `port: "right"` at matching `t` fractions (never flush child `Region`s + a seam `Path`, which trips `SEGMENT_ON_BORDER`).
+   - Object/reference names: set `content.decoration: "underline"` on the name `Glyph`.
+   - Notes: a `"folded_corner"` `Region` (+ optional `foldRatio`) with a contained text stack.
+   - Ports/pins/tabs: `mount` constraints pin small `Region`s to a host border (connectable routing targets).
+   - Frames/combined fragments: a single `derived` `Region` (`zone.frame`) spanned by dual-axis `interval` constraints with `paddingToken`, plus a guard label anchored `position: "top-left"`.
+   - Relationships: `orthogonal` or `linear` `Path`s using the hollow/solid marker presets above.

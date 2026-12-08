@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.2.5`)
+# UDSG Scene Graph Specification (`v1.3.0`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -80,8 +80,9 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 }
 ```
 `definition` is a strict `oneOf` discriminated by `"mode"`:
-1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder" | "trapezoid", "width"?: number, "height"?: number, "topWidthRatio"?: number }` *(omit `width`/`height` when sized by a `contain` constraint; use `"circle"` for 1:1 numbered step/milestone badges; `"topWidthRatio"` applies only to `"trapezoid"`)*.
+1. **Parametric:** `{ "mode": "parametric", "shape": "rectangle" | "circle" | "ellipse" | "diamond" | "hexagon" | "cylinder" | "trapezoid" | "folded_corner", "width"?: number, "height"?: number, "topWidthRatio"?: number, "foldRatio"?: number }` *(omit `width`/`height` when sized by a `contain` constraint; use `"circle"` for 1:1 numbered step/milestone badges; `"topWidthRatio"` applies only to `"trapezoid"`; `"foldRatio"` applies only to `"folded_corner"`)*.
    - **`"trapezoid"` + `topWidthRatio`:** Sloped pyramid/funnel tiers. `topWidthRatio` (default `0.6`) is the top-edge width as a fraction of `bounds.width`: `0 <= r <= 1` yields an upright frustum with a narrower top (`r = 0` collapses the top edge to a single triangle apex), while `r > 1` yields an inverted funnel whose top edge is `r×` the bottom edge. Pass-1 measurement reserves extra width (and narrow-end clearance for sharp frustums/apexes) so labels stay strictly inside both sloped walls.
+   - **`"folded_corner"` + `foldRatio`:** Note/reference surface whose top-right corner is cut by a fold. `foldRatio` (default `0.18`, clamped to `0.05..0.45`) is the cut size as a fraction of `min(bounds.width, bounds.height)`; the fold renders as an outer 5-vertex pentagon plus an inner crease path. Because the cut is always `< 0.5 * min(w, h)`, all four `t = 0.5` face midpoints stay on flat edges, and Pass-1 measurement clears the fold so contained labels stay inscribed.
 2. **Boundary-Driven:** `{ "mode": "boundary_driven", "boundaryPathIds": ["path_a", "path_b"] }` (`minItems: 2`).
 3. **Derived:** `{ "mode": "derived", "sourceOperatorId": "bool_or_interval_id" }` *(must match a `BooleanGeometry.id` whose `outputRegionId === region.id` or an `IntervalConstraint.id` whose `targetRegionId === region.id`)*.
 
@@ -104,7 +105,8 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 - `start` / `end`: `{ "targetIds": EntityID[], "t"?: number (0..1), "port"?: "auto" | "top" | "bottom" | "left" | "right" | "center" }`
   - **`port` precedence (preferred steering):** An explicit `port` locks the requested cardinal face (or `"center"`) *before* multi-port slot spreading, Pass-2 axial locks, or aspect-ratio auto-selection. When `port` is omitted or `"auto"`, the solver selects the face itself (see *Auto-port selection & route cost* below).
   - **`t` (normalized `0..1` along the target face edge):** For `left`/`right` ports the attachment is `y = bounds.y + bounds.height * t`; for `top`/`bottom` ports it is `x = bounds.x + bounds.width * t`, re-projected onto the actual polygon perimeter for non-rectangular shapes. `t` defaults to `0.5` (face midpoint). When several endpoints share one face and none locks `t` (or a Pass-2 axial coordinate), slots spread deterministically across `[0.2, 0.8]`. **Diamonds never spread:** unless `t` is explicit, diamond cardinal ports stay pinned to the sharp rhombus vertices at `t = 0.5`. On a target `Path` (e.g. a lifeline stem), `t` is instead the `0..1` fraction along the routed path.
-- `startMarker` / `endMarker`: `"none"` | `"arrow_open"` | `"arrow_filled"` | `"diamond"` | `"circle"` | `"bar"`
+- `startMarker` / `endMarker`: `"none"` | `"arrow_open"` | `"arrow_filled"` | `"triangle_hollow"` | `"diamond"` | `"diamond_hollow"` | `"circle"` | `"circle_hollow"` | `"bar"`
+  - **Hollow relationship markers (UML idiom):** `triangle_hollow` = generalization / realization (closed hollow triangle), `diamond_hollow` = aggregation (hollow diamond, typically `startMarker`), `diamond` = composition (filled diamond, `startMarker`), `circle_hollow` = lollipop ball / interface. Hollow markers are stroked (`fill="none"`) and inset so their stroke never clips the marker viewBox; `triangle_hollow` handles both `start` and `end` orientation.
 - `waypoints` *(optional)*: `Array<{ "x": number, "y": number }>` — intermediate routing hints. `waypoints` never move an endpoint off its resolved (locked or auto-selected) port; they override only the *auto-generated route between* the two resolved attachment points (`linear` passes through every waypoint, `orthogonal` inserts axis-aligned elbows around each, `bezier` uses the first/last waypoint as control points). Waypoints outside the resolved start/end union AABB expanded by `space.lg` (default 24px) raise a `WAYPOINT_STALE` warning. **Prefer declarative steering — `port`, `AlignConstraint`, and `FlowchartNode.column` — over raw `waypoints`**, and reserve `waypoints` for targeted `patch_diagram` refinements once node positions have settled.
 - **Auto-port selection & route cost (orthogonal curves):** For `port: "auto"`, the solver compares the normalized opposite-endpoint direction (`|dx| / max(16, width)` vs `|dy| / max(16, height)`) and picks the `left`/`right` or `top`/`bottom` face that minimizes the Manhattan approach distance. Routing then runs an H/V channel A* that minimizes **Manhattan distance + a 24px penalty per direction change (bend)** while keeping a **10px clearance** around obstacle `Region`s (with 16px exit/entry stubs; opposing ports within 16px snap to a single straight 2-point segment when unobstructed). Polar `arc` endpoints instead choose the outward-biased face (`0.75 * forward tangent + 0.65 * outward radial`). The resolved `startPort` / `endPort` / `bendCount` are reported per path in the MCP `layout` summary.
 - **Co-circular `arc` routing in `polar` fields:** When an `arc` `Path` in a `mode: "polar"` field has no explicit `start.port` / `end.port` lock (or `"auto"`), no authored `waypoints[]`, and its `start` / `end` `Region` **centers** sit at the same radius from the polar origin (`|rStart - rEnd| <= 0.01`, `R > 0`), the solver routes it **co-circularly** by default: the shared circle `(cx, cy, R)` is intersected directly against each card's solved perimeter. `P_start` is the **last** boundary crossing encountered while exiting the source card along the sweep direction (its far edge) and `P_end` the **first** crossing while entering the target card (its near edge). The sweep advances in cyclic stage order from the field's `polarConfig` direction (`endAngleDeg >= startAngleDeg` → clockwise/increasing angle), **never** collapsing to the shortest arc; `largeArcFlag = Δθ > π` where `Δθ` is the traversed span, and `sweepFlag` matches the direction. Emitted `curveGeometry` carries the exact `center` / `radius`, so arrowheads auto-orient to the ring tangent. Unequal-radius hub-and-spoke arcs (`rStart != rEnd`) and port-locked arcs keep the legacy chord-bulge route, and a same-ring sibling-card graze falls back to chord-bulge. Angular ring spacing honors the `DistributeConstraint` `gapToken` (fallback `space.lg`) and `spacingMode` (see §6 — `ring` defaults to `"equal-gap"` for even whitespace between cards).
@@ -129,7 +131,8 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 ```
 - `rotation` *(optional)*: `number` — clockwise rotation in degrees (e.g., `-90` for vertical swimlane/matrix row headers; Pass 1 automatically reserves the rotated AABB).
 - `content` is a strict `oneOf` discriminated by `"contentType"` (never `"kind"`):
-1. **Text:** `{ "contentType": "text", "text": string, "maxWidth"?: number, "align"?: "left" | "center" | "right" }`
+1. **Text:** `{ "contentType": "text", "text": string, "maxWidth"?: number, "align"?: "left" | "center" | "right", "decoration"?: "none" | "underline" }`
+   - **`decoration: "underline"`** (default `"none"`): underlines the text, rendered as explicit per-line `<line>` strokes wrapped in `<g data-decoration="underline">` (aligned via the measured run width) because `@resvg/resvg-js` ignores SVG `text-decoration`. Used for UML *object* name compartments. Omitting `decoration` keeps the plain `<text>` markup byte-identical.
 2. **Vector Icon:** `{ "contentType": "vector_icon", "iconKey": string, "aspectRatio"?: number }`
 3. **Raster Image:** `{ "contentType": "raster_image", "uri": string (valid URI), "aspectRatio": number }`
 
@@ -207,6 +210,14 @@ Strict `oneOf` discriminated by `"type"`:
      "thickness": "{primitives.space.sm}"
    }
    ```
+   - **`thickness`:** the **cross-axis** size (width for an `"y"` interval, height for an `"x"` interval) under the default `spanMode: "span"`. `number | token string`.
+   - **`paddingToken`** *(optional)*: a spacing token applied **along the span axis** — it expands both ends by `pad` under `"span"` (so a frame edge clears the enclosed geometry), or offsets the band outward for `"at-start"` / `"at-end"`.
+   - **`spanMode`** *(optional, default `"span"`)*:
+     - `"span"` — `[minCoord − pad, maxCoord + pad]` (`startRefId === endRefId` keeps the legacy `minSpan` fallback and ignores `pad`).
+     - `"at-start"` — a thin band of along-axis size `thickness` pinned at `minCoord − pad`.
+     - `"at-end"` — a thin band of along-axis size `thickness` pinned at `maxCoord + pad − thickness`.
+     - `"center"` — a thin band of size `thickness` centered between the refs (keeps a divider cleanly clear of both boundary strokes).
+   - **Ref resolution & dual-axis spans:** a `Region` ref resolves to its **solved center** `(x + width/2, y + height/2)`; a `Path` ref resolves to its solved axial coordinate when one is set. Two `IntervalConstraint`s targeting **one** `derived` `Region` (one per axis) compose a full 2-D span — `definition.sourceOperatorId` names either, and evaluation order (intervals → offsets → hierarchy → align) makes it order-independent. Both axes get `intervalLockedAxes`, so a later `OffsetConstraint` will not clobber them.
 
 5. **`offset`** — Places `entityId` at a fixed `{ dx, dy }` delta from `referenceEntityId`:
    ```json
@@ -264,6 +275,26 @@ Strict `oneOf` discriminated by `"type"`:
    - **Roots & cycles:** roots are parents that never appear as a child (sorted by `parentId` ASC) and forests pack roots with the preceding root's `gapToken`. Back edges of a cycle are ignored deterministically, so cyclic nodes keep their `track`/`distribute` position.
    - **Guardrails:** a constraint is skipped when the parent or any direct child is missing, inside a non-`free` `ContainConstraint`, in a different `Field`, or interval-locked on `axis`. `childIds` requires `minItems: 1`; a child may not equal its parent and duplicates are rejected. Hierarchy members are excluded from free `cartesian` grid packing.
    - Evaluated after `track` / `distribute` / `offset` / `interval` placement (and just before `align`). The `tree` macro emits one `HierarchyConstraint` per internal node.
+
+9. **`mount`** — Pins a port/pin/tab `Region` to the border of a host `Region`:
+   ```json
+   {
+     "id": "cst_left_port",
+     "type": "mount",
+     "entityId": "reg_port",
+     "parentRegionId": "reg_component",
+     "position": "left",
+     "at": 0.5,
+     "offset": { "dx": 0, "dy": 0 }
+   }
+   ```
+   - **`position`:** `"top"` | `"bottom"` | `"left"` | `"right"` — the parent edge the mounted entity straddles. **`at`** *(optional, `0..1`, default `0.5`)* slides it along that edge; **`offset`** *(optional)* is an additive nudge. The mounted `Region` is placed centered on the edge point (`box.x = cx − width/2 + dx`, `box.y = cy − height/2 + dy`), skipping any axis locked by an `IntervalConstraint`.
+   - **Connectable & exempt:** a mounted `Region` remains a normal routing target; when its `port` is `"auto"`, selection is biased toward `mount.position` (or the inward opposite face), so a border-parallel face is not chosen. The declared `parentRegionId → entityId` straddle is registered as containment ancestry, exempting the port↔host overlap from `REGION_OVERLAP` (a port overlapping an **unrelated** card still warns).
+   - **`entityId` ≠ `parentRegionId`**, no duplicate `mount.entityId`, no `mount` cycles (`A → B → A`), and both regions must share a `Field`. A `mount.entityId` **may** itself be a `ContainConstraint.parentRegionId` (a port/tab that contains its own label), but it may **not** also be claimed by a `ContainConstraint.childIds`.
+
+### C. Grouping-Zone Label Transparency
+
+Regions whose `semanticRole` starts with `zone.` (`zone.boundary`, `zone.lane`, `zone.overlap.*`, `zone.frame`) are **transparent** to edge labels: a `Path`-anchored label may sit inside a grouping/annotation zone without triggering label-avoidance displacement or a `LABEL_OVERLAP` warning. This mirrors the existing `REGION_OVERLAP` rule that exempts a zone grouped over non-zone content — frames, flowchart groups, and Venn zones all legitimately contain labels. `LABEL_ON_HAIRLINE` (`zone.lane` dividers) and path-routing obstacles are **unchanged**.
 
 ## 5. Layout Diagnostics (`SolvedSceneGraph.warnings[]`)
 

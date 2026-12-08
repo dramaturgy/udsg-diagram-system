@@ -1,6 +1,7 @@
 import type { EntityID, MarkerType } from "@udsg/schema";
 import type { ResolvedVisualStyle } from "@udsg/tokens";
 import {
+  measureTextRunWidth,
   roundCoord,
   type MultiPolygonGeometry,
   type SolvedGlyph,
@@ -269,6 +270,11 @@ function renderClipPathDef(region: SolvedRegion): string | null {
       if (!ring || ring.length < 3) return null;
       return `<clipPath id="${escapeXml(clipId)}"><polygon points="${ringToPolygonPoints(ring)}"/></clipPath>`;
     }
+    if (def.shape === "folded_corner") {
+      const ring = region.polygons[0]?.[0];
+      if (!ring || ring.length < 3) return null;
+      return `<clipPath id="${escapeXml(clipId)}"><polygon points="${ringToPolygonPoints(ring)}"/></clipPath>`;
+    }
   }
 
   if (def.mode === "derived" && !region.derivedFromBoolean && w > 0 && h > 0) {
@@ -369,6 +375,24 @@ function renderRegionElement(region: SolvedRegion): string | null {
         const ring = region.polygons[0]?.[0];
         if (!ring || ring.length < 3) return null;
         return `<polygon id="${idAttr}" points="${ringToPolygonPoints(ring)}" ${styleAttrs} stroke-linejoin="round"/>`;
+      }
+
+      case "folded_corner": {
+        const ring = region.polygons[0]?.[0];
+        if (!ring || ring.length < 3) return null;
+        const hasStroke = style.stroke !== "none" && style.strokeWidth > 0;
+        const dashAttr =
+          hasStroke && style.strokeDash.length > 0
+            ? ` stroke-dasharray="${style.strokeDash.map((n) => fmt(n)).join(" ")}"`
+            : "";
+        // Crease from the outer pentagon's fold vertices (v1 = top-cut, v2 = side-cut).
+        const v1 = ring[1]!;
+        const v2 = ring[2]!;
+        const creasePath = `M ${fmt(v1[0])} ${fmt(v1[1])} L ${fmt(v1[0])} ${fmt(v2[1])} L ${fmt(v2[0])} ${fmt(v2[1])}`;
+        const creaseEl = hasStroke
+          ? `<path d="${creasePath}" fill="none" stroke="${escapeXml(style.stroke)}" stroke-width="${fmt(style.strokeWidth)}"${dashAttr} stroke-linejoin="round"/>`
+          : "";
+        return `<g id="${idAttr}" data-shape="folded_corner"><path d="${multiPolygonToSvgPath(region.polygons)}" fill-rule="evenodd" ${styleAttrs} stroke-linejoin="round"/>${creaseEl}</g>`;
       }
     }
   }
@@ -475,13 +499,41 @@ function renderGlyphElement(glyph: SolvedGlyph): string | null {
     const lineAdvance = style.fontSize * style.lineHeight;
     const fontFamily = normalizeSvgFontFamily(style.fontFamily);
 
+    const lineBaselineY = (idx: number): number =>
+      y + padY + idx * lineAdvance + lineAdvance * 0.5 + style.fontSize * 0.35;
+
     const tspans = lines
-      .map((line, idx) => {
-        const baselineY =
-          y + padY + idx * lineAdvance + lineAdvance * 0.5 + style.fontSize * 0.35;
-        return `<tspan x="${fmt(anchorX)}" y="${fmt(baselineY)}">${escapeXml(line)}</tspan>`;
-      })
+      .map(
+        (line, idx) =>
+          `<tspan x="${fmt(anchorX)}" y="${fmt(lineBaselineY(idx))}">${escapeXml(line)}</tspan>`
+      )
       .join("");
+
+    const isUnderlined = payload.decoration === "underline";
+    // `@resvg/resvg-js` v2.6.2 ignores `text-decoration="underline"`, so emit explicit
+    // per-line `<line>` strokes aligned to each non-blank line.
+    const underlineEl = isUnderlined
+      ? lines
+          .map((line, idx) => {
+            if (line.trim().length === 0) return "";
+            const lineWidth = measureTextRunWidth(
+              line,
+              style.fontSize,
+              style.fontFamily,
+              style.fontWeight
+            );
+            const startX =
+              align === "left"
+                ? anchorX
+                : align === "right"
+                  ? anchorX - lineWidth
+                  : anchorX - lineWidth / 2;
+            const uy = lineBaselineY(idx) + style.fontSize * 0.16;
+            const sw = Math.max(1, style.fontSize * 0.075);
+            return `<line x1="${fmt(startX)}" y1="${fmt(uy)}" x2="${fmt(startX + lineWidth)}" y2="${fmt(uy)}" stroke="${escapeXml(style.textColor)}" stroke-width="${fmt(sw)}" stroke-linecap="round"/>`;
+          })
+          .join("")
+      : "";
 
     if (hasPill) {
       const hasPillFill = style.fill !== "none" && style.fillOpacity > 0;
@@ -499,7 +551,12 @@ function renderGlyphElement(glyph: SolvedGlyph): string | null {
 
       const pillRect = `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}" rx="${fmt(pillRx)}" ry="${fmt(pillRx)}" ${pillFillAttr}${pillStrokeAttr}/>`;
       const textEl = `<text font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;
-      return `<g id="${escapeXml(glyph.id)}" data-glyph="edge-label"${rotateAttr}>${pillRect}${textEl}</g>`;
+      return `<g id="${escapeXml(glyph.id)}" data-glyph="edge-label"${rotateAttr}>${pillRect}${textEl}${underlineEl}</g>`;
+    }
+
+    if (isUnderlined) {
+      const textEl = `<text font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;
+      return `<g id="${escapeXml(glyph.id)}" data-decoration="underline"${rotateAttr}>${textEl}${underlineEl}</g>`;
     }
 
     return `<text id="${escapeXml(glyph.id)}"${rotateAttr} font-family="${escapeXml(fontFamily)}" font-size="${fmt(style.fontSize)}" font-weight="${fmt(style.fontWeight)}" fill="${escapeXml(style.textColor)}" text-anchor="${textAnchor}">${tspans}</text>`;

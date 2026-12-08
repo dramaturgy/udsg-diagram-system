@@ -590,6 +590,70 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(badAnchor)).toBe(false);
   });
 
+  it("accepts the folded_corner shape with foldRatio bounds and glyph text decoration while rejecting invalid variants", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.regions.reg_note = {
+      id: "reg_note",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.secondary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "folded_corner", foldRatio: 0.18 },
+    };
+    graph.entities.glyphs.glyph_note = {
+      id: "glyph_note",
+      kind: "glyph",
+      zIndex: 3,
+      semanticRole: "glyph.label.node",
+      fieldId: "field_root",
+      content: { contentType: "text", text: "Object: name", decoration: "underline" },
+    };
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // Omitted foldRatio and decoration "none" are both valid
+    const omitted = createMinimalSceneGraph();
+    omitted.entities.regions.reg_note = {
+      id: "reg_note",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.secondary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "folded_corner" },
+    };
+    omitted.entities.glyphs.glyph_note = {
+      id: "glyph_note",
+      kind: "glyph",
+      zIndex: 3,
+      semanticRole: "glyph.label.node",
+      fieldId: "field_root",
+      content: { contentType: "text", text: "Plain", decoration: "none" },
+    };
+    expect(isValidSceneGraph(omitted)).toBe(true);
+
+    // foldRatio below the 0.05 minimum is rejected
+    const tooSmall = structuredClone(graph) as unknown as {
+      entities: { regions: Record<string, { definition: Record<string, unknown> }> };
+    };
+    tooSmall.entities.regions.reg_note!.definition.foldRatio = 0.02;
+    expect(isValidSceneGraph(tooSmall)).toBe(false);
+
+    // foldRatio above the 0.45 maximum is rejected
+    const tooBig = structuredClone(graph) as unknown as {
+      entities: { regions: Record<string, { definition: Record<string, unknown> }> };
+    };
+    tooBig.entities.regions.reg_note!.definition.foldRatio = 0.6;
+    expect(isValidSceneGraph(tooBig)).toBe(false);
+
+    // Unknown decoration keyword is rejected
+    const badDecoration = structuredClone(graph) as unknown as {
+      entities: { glyphs: Record<string, { content: Record<string, unknown> }> };
+    };
+    badDecoration.entities.glyphs.glyph_note!.content.decoration = "strikethrough";
+    expect(isValidSceneGraph(badDecoration)).toBe(false);
+  });
+
   it("validates AlignConstraint with optional id while enforcing axis/mode enums and minItems: 2", () => {
     const graph = createMinimalSceneGraph();
     graph.entities.regions.reg_align_a = {

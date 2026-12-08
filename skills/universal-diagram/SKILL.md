@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, statecharts, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.2.5`)
+# Universal Diagram Skill (UDSG) (`v1.3.0`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically. Instead of guessing ambiguous design choices in a single shot, you collaborate with the user as a **structured co-designer**: aligning on key structural or data choices first, rendering a warning-free baseline, and refining incrementally until the user signs off.
 
@@ -11,7 +11,7 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
 
 ## Core Invariants & Execution Guardrails
 
-1. **Zero Spatial Math:** Never compute `(x, y)` coordinates, widths, heights, or Bézier control points. Use high-level **Macros** for standard diagrams, or **Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`) for custom layouts.
+1. **Zero Spatial Math:** Never compute `(x, y)` coordinates, widths, heights, or Bézier control points. Use high-level **Macros** for standard diagrams, or **Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`) for custom layouts.
 2. **Token-Driven Styling Only:** Assign every element a canonical `semanticRole` (e.g., `entity.primary`, `connector.async`). Only use `tokenOverrides` when the user explicitly requests a custom color or emphasis on a specific item.
 3. **Sidecar State Preservation (`.udsg.json`):** Every rendered diagram (`<path>.svg` / `<path>.png`) relies on its companion `<path>.udsg.json` file. When modifying an existing diagram, **always patch the existing `.udsg.json`** for additive/local edits rather than regenerating from scratch.
 4. **Strict MCP Tool & Repo Hygiene (Zero Script / Source Exploration):**
@@ -102,7 +102,11 @@ Load `references/semantic-roles.md` for full token definitions, `references/udsg
 | `connector.sync` / `connector.async` / `connector.lifeline` | Solid flow / dashed async / UML participant lifeline |
 | `glyph.label.node` / `glyph.label.edge` / `glyph.icon.default` | In-region text / edge label / registry icon |
 
-- **Shapes:** `shape: 'circle'` (`"shape": "circle"`) for numbered step/milestone badges; `"shape": "trapezoid"` with optional `topWidthRatio` (default `0.6`; `0 <= r <= 1` → upright frustum, `r = 0` → triangle apex, `r > 1` → inverted funnel) for pyramid/funnel tiers.
+- **Shapes:** `shape: 'circle'` (`"shape": "circle"`) for numbered step/milestone badges; `"shape": "trapezoid"` with optional `topWidthRatio` (default `0.6`; `0 <= r <= 1` → upright frustum, `r = 0` → triangle apex, `r > 1` → inverted funnel) for pyramid/funnel tiers; `"shape": "folded_corner"` with optional `foldRatio` (default `0.18`, `0.05..0.45`) for note/reference surfaces with a folded top-right corner.
+- **Hollow relationship markers:** `triangle_hollow` (generalization/realization), `diamond_hollow` (aggregation, typically `startMarker`), `diamond` (composition), `circle_hollow` (lollipop ball) — set on `startMarker` / `endMarker`.
+- **Border-mounted ports & tabs:** a `mount` constraint (`{ "type": "mount", "entityId": "reg_port", "parentRegionId": "reg_component", "position": "left"|"right"|"top"|"bottom", "at": 0.5 }`) straddles a host border; the mounted `Region` stays connectable and its `auto` port biases toward `mount.position`. Declared port↔host overlap is `REGION_OVERLAP`-exempt.
+- **Frames & zones:** a UML fragment frame is a single `derived` `Region` with `semanticRole: "zone.frame"` spanned on both axes by one `interval` each (`paddingToken: "space.xl"`); its guard label anchors `position: "top-left"`. `zone.*` grouping zones are transparent to in-frame labels (no `LABEL_OVERLAP`). `interval` also supports `spanMode` (`"span"` | `"at-start"` | `"at-end"` | `"center"`) for thin positional divider bands.
+- **Object underline & person icon:** set `decoration: "underline"` on a text `Glyph` content to underline an object name; use the `person` icon (alias `actor`) for use-case actors.
 - **Container titles:** anchor a container's title `Glyph` with `position: "top"` / `"top-left"` / `"top-right"` — the solver reserves a top header band so the title never straddles the border or overlaps child regions.
 - **Solver gotchas:** `OffsetConstraint` anchors top-left → top-left; `AnchorConstraint.offset` is additive; `PathEndpoint.t` is the `0..1` face fraction (diamond cardinal ports pin to the sharp vertex at `t = 0.5`); auto-port cost = Manhattan distance + 24px per bend with 10px border clearance; prefer `port` / `AlignConstraint` / `FlowchartNode.column` (all-or-none) over `waypoints`, and read `startPort` / `endPort` / `bendCount` from the MCP `layout` summary. Multi-child explicit-port fan-outs (`tree` macro) unify into one shared trunk (single stem + crossbar) automatically; `HierarchyConstraint` (emitted by `tree`) centers each parent over its children (middle child for an odd fan-out) and packs sibling subtrees.
 

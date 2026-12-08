@@ -132,6 +132,9 @@ function hasFlatFace(
   switch (parametricShape(sceneGraph, regionId)) {
     case "rectangle":
     case "cylinder":
+    // `folded_corner` cut `f < 0.5 * min(w, h)`, so all four `t = 0.5` midpoints
+    // sit on flat edges (the fold only clips the top-right corner).
+    case "folded_corner":
       return true;
     case "trapezoid":
     case "hexagon":

@@ -79,6 +79,20 @@ export function closeRing(points: PolygonPair[]): PolygonRing {
 }
 
 /**
+ * Resolves the `folded_corner` cut size `f` for a solved region, clamped to
+ * `[0.05, 0.45] * min(width, height)` so the fold never eats more than half the
+ * shorter edge (keeping all four `t = 0.5` face midpoints on flat edges).
+ */
+export function foldedCornerFoldSize(
+  foldRatio: number | undefined,
+  width: number,
+  height: number
+): number {
+  const r = clamp(foldRatio ?? 0.18, 0.05, 0.45);
+  return r * Math.min(width, height);
+}
+
+/**
  * Discretizes a solved parametric `Region` shape into a closed polygon ring.
  */
 export function discretizeParametricShape(
@@ -89,9 +103,10 @@ export function discretizeParametricShape(
     | "diamond"
     | "hexagon"
     | "cylinder"
-    | "trapezoid",
+    | "trapezoid"
+    | "folded_corner",
   bounds: BoundingBox,
-  options?: { topWidthRatio?: number }
+  options?: { topWidthRatio?: number; foldRatio?: number }
 ): MultiPolygonGeometry {
   const { x, y, width: w, height: h } = bounds;
   if (w <= 0 || h <= 0) {
@@ -170,6 +185,23 @@ export function discretizeParametricShape(
       }
       ring.push([ring[0]![0], ring[0]![1]]);
       return [[ring]];
+    }
+
+    case "folded_corner": {
+      // Note surface: top-right corner cut by a fold of size `f`.
+      const f = foldedCornerFoldSize(options?.foldRatio, w, h);
+      return [
+        [
+          [
+            [x, y],
+            [x + w - f, y],
+            [x + w, y + f],
+            [x + w, y + h],
+            [x, y + h],
+            [x, y],
+          ],
+        ],
+      ];
     }
 
     case "circle": {

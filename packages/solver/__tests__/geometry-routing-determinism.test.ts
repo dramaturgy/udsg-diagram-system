@@ -10,6 +10,7 @@ import { compileMacro } from "@udsg/compiler";
 import {
   boxesOverlap,
   dedupeConsecutivePoints,
+  foldedCornerFoldSize,
   pointInMultiPolygon,
   solveSceneGraph,
   type BoundingBox,
@@ -1872,6 +1873,131 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
         expect(pointInMultiPolygon(c, trap.polygons)).toBe(true);
       }
     }
+  });
+
+  it("discretizes folded_corner notes (5-vertex pentagon), clamps foldRatio, keeps labels inscribed, and projects the left port onto the flat edge", () => {
+    // foldRatio clamp is `[0.05, 0.45] * min(width, height)`
+    expect(foldedCornerFoldSize(undefined, 200, 100)).toBeCloseTo(18, 5);
+    expect(foldedCornerFoldSize(0.01, 200, 100)).toBeCloseTo(5, 5);
+    expect(foldedCornerFoldSize(0.9, 200, 100)).toBeCloseTo(45, 5);
+
+    const resolver = createResolver();
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_base: {
+            id: "reg_base",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 100, height: 100 },
+          },
+          reg_note: {
+            id: "reg_note",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: {
+              mode: "parametric",
+              shape: "folded_corner",
+              foldRatio: 0.3,
+              width: 220,
+              height: 140,
+            },
+          },
+        },
+        paths: {
+          path_b2n: {
+            id: "path_b2n",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_base"], port: "right" },
+            end: { targetIds: ["reg_note"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {
+          glyph_note: {
+            id: "glyph_note",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "Note Label", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_note",
+            type: "contain",
+            parentRegionId: "reg_note",
+            childIds: ["glyph_note"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_base", "reg_note"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.lg",
+          },
+        ],
+      },
+    };
+
+    const solved = solveSceneGraph(scene, resolver);
+    const note = solved.regions.reg_note!;
+    const ring = note.polygons[0]![0]!;
+    expect(ring.length - 1).toBe(5); // 5 unique pentagon corners + closing duplicate
+
+    const f = note.bounds.x + note.bounds.width - ring[1]![0];
+    expect(f).toBeCloseTo(0.3 * Math.min(note.bounds.width, note.bounds.height), 1);
+
+    // Contained label corners stay inside the folded pentagon
+    const label = solved.glyphs.glyph_note!;
+    for (const c of [
+      { x: label.bounds.x, y: label.bounds.y },
+      { x: label.bounds.x + label.bounds.width, y: label.bounds.y },
+      { x: label.bounds.x, y: label.bounds.y + label.bounds.height },
+      {
+        x: label.bounds.x + label.bounds.width,
+        y: label.bounds.y + label.bounds.height,
+      },
+    ]) {
+      expect(pointInMultiPolygon(c, note.polygons)).toBe(true);
+    }
+
+    // Left port projects onto the flat left edge (the fold is on the top-right only)
+    const pts = solved.paths.path_b2n!.points;
+    expect(pts[pts.length - 1]!.x).toBeCloseTo(note.bounds.x, 1);
   });
 
   it("reserves a top header band for anchored container titles and pushes children clear", () => {

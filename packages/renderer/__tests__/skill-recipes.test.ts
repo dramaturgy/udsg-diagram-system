@@ -292,7 +292,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.2.5", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.0", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -301,8 +301,51 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.2.5`");
+      expect(doc).toContain("`v1.3.0`");
     }
+  });
+
+  it("documents the v1.3.0 Tier-2 primitives (markers, mount, interval spans, frames, folded_corner, underline, person) across the skill docs", () => {
+    const skillMd = readFileSync(SKILL_MD_PATH, "utf8");
+    const specMd = readFileSync(
+      resolve(SKILL_DIR, "references/udsg-spec.md"),
+      "utf8"
+    );
+    const catalogMd = readFileSync(
+      resolve(SKILL_DIR, "references/macros-catalog.md"),
+      "utf8"
+    );
+    const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
+    const rolesMd = readFileSync(SEMANTIC_ROLES_MD_PATH, "utf8");
+
+    for (const doc of [skillMd, specMd, catalogMd, recipesMd]) {
+      expect(doc).toContain("folded_corner");
+    }
+    expect(specMd).toContain("foldRatio");
+    expect(catalogMd).toContain("foldRatio");
+
+    for (const doc of [skillMd, specMd]) {
+      expect(doc).toContain("triangle_hollow");
+      expect(doc).toContain("diamond_hollow");
+      expect(doc).toContain("circle_hollow");
+      expect(doc).toContain("spanMode");
+      expect(doc).toContain("paddingToken");
+    }
+    for (const doc of [skillMd, specMd, recipesMd]) {
+      expect(doc).toContain("zone.frame");
+      expect(doc).toContain("mount");
+    }
+
+    expect(specMd).toContain("Grouping-Zone Label Transparency");
+    expect(skillMd).toContain('decoration: "underline"');
+    expect(skillMd).toContain("`person`");
+    expect(rolesMd).toContain("`person`");
+    expect(rolesMd).toContain("`actor`");
+    expect(rolesMd).toContain("zone.frame");
+
+    expect(recipesMd).toContain('"type": "mount"');
+    expect(recipesMd).toContain("Compartment Boxes");
+    expect(recipesMd).toContain("Padded `zone.frame` Overlays");
   });
 
   it("documents solver semantics (offset anchor, port vs. waypoints, t, auto-port cost, anchor offset, align/column) across the spec and macro catalog", () => {

@@ -77,6 +77,8 @@ const ICON_BODY_MAP: Record<string, string> = {
     '<rect x="6" y="2.5" width="12" height="19" rx="2" ry="2"/><circle cx="12" cy="18" r="0.9"/>',
   monitor:
     '<rect x="2.5" y="3.5" width="19" height="13" rx="2" ry="2"/><line x1="8" y1="20.5" x2="16" y2="20.5"/><line x1="12" y1="16.5" x2="12" y2="20.5"/>',
+  person:
+    '<circle cx="12" cy="4.5" r="2.5"/><line x1="12" y1="7" x2="12" y2="15"/><line x1="5" y1="10" x2="19" y2="10"/><line x1="12" y1="15" x2="7.5" y2="21.5"/><line x1="12" y1="15" x2="16.5" y2="21.5"/>',
 };
 
 const ICON_ALIASES: Record<string, string> = {
@@ -96,7 +98,7 @@ const ICON_ALIASES: Record<string, string> = {
   queue: "layers",
   client: "monitor",
   mobile: "smartphone",
-  person: "user",
+  actor: "person",
   warning: "alert",
   error: "alert",
 };

@@ -23,7 +23,8 @@ export type FlowchartNodeShape =
   | "diamond"
   | "hexagon"
   | "cylinder"
-  | "trapezoid";
+  | "trapezoid"
+  | "folded_corner";
 
 export interface FlowchartLane {
   id: string;
@@ -47,6 +48,8 @@ export interface FlowchartNode {
   shape?: FlowchartNodeShape;
   /** Trapezoid top-edge width ratio (default 0.6); `> 1` renders an inverted funnel. */
   topWidthRatio?: number;
+  /** Folded-corner cut ratio (default 0.18, clamped `0.05..0.45`); `"folded_corner"` only. */
+  foldRatio?: number;
   icon?: string;
   laneId?: string;
   /**
@@ -350,6 +353,9 @@ export function compileFlowchartMacro(
         shape: node.shape ?? "rectangle",
         ...(node.topWidthRatio !== undefined
           ? { topWidthRatio: node.topWidthRatio }
+          : {}),
+        ...(node.foldRatio !== undefined
+          ? { foldRatio: node.foldRatio }
           : {}),
       },
       clipChildren: false,

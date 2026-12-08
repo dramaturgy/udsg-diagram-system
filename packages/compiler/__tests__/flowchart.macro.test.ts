@@ -148,6 +148,32 @@ describe("Flowchart Macro Compiler", () => {
     });
   });
 
+  it("compiles folded_corner nodes forwarding foldRatio onto Region.definition", () => {
+    const macro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "LR",
+      nodes: [
+        { id: "note_a", label: "PKCE required", shape: "folded_corner", foldRatio: 0.24 },
+        { id: "note_b", label: "Plain note", shape: "folded_corner" },
+      ],
+      edges: [{ from: "note_a", to: "note_b" }],
+    };
+
+    const graph = compileMacro(macro);
+    expect(validateSceneGraph(graph).valid).toBe(true);
+
+    expect(graph.entities.regions.reg_note_a?.definition).toEqual({
+      mode: "parametric",
+      shape: "folded_corner",
+      foldRatio: 0.24,
+    });
+    // Omitted foldRatio is not forwarded (solver clamps/falls back to 0.18)
+    expect(graph.entities.regions.reg_note_b?.definition).toEqual({
+      mode: "parametric",
+      shape: "folded_corner",
+    });
+  });
+
   it("compiles swimlane flowcharts into track Fields with cross-axis TrackConstraints and cycle-safe DistributeConstraints", () => {
     const swimlaneMacro: FlowchartMacroInput = {
       macro: "flowchart",
