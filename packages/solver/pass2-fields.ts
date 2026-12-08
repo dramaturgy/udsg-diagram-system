@@ -8,6 +8,7 @@ import type {
   Field,
   HierarchyConstraint,
   IntervalConstraint,
+  MountConstraint,
   OffsetConstraint,
   Path,
   Region,
@@ -120,6 +121,95 @@ function sortOffsetConstraintsTopologically(
     visit(c);
   }
   return ordered;
+}
+
+/**
+ * Orders `MountConstraint`s so a mount whose `parentRegionId` is itself mounted
+ * is evaluated after its host (mount-on-mount chains). Cycles are guarded
+ * deterministically (back edges are ignored).
+ */
+function sortMountConstraintsTopologically(
+  mounts: readonly MountConstraint[]
+): MountConstraint[] {
+  const byEntity = new Map<EntityID, MountConstraint>();
+  for (const m of mounts) {
+    byEntity.set(m.entityId, m);
+  }
+
+  const visited = new Set<EntityID>();
+  const visiting = new Set<EntityID>();
+  const ordered: MountConstraint[] = [];
+
+  const visit = (m: MountConstraint): void => {
+    if (visited.has(m.entityId)) return;
+    if (visiting.has(m.entityId)) return;
+    visiting.add(m.entityId);
+    const hostMount = byEntity.get(m.parentRegionId);
+    if (hostMount) {
+      visit(hostMount);
+    }
+    visiting.delete(m.entityId);
+    visited.add(m.entityId);
+    ordered.push(m);
+  };
+
+  for (const m of mounts) {
+    visit(m);
+  }
+  return ordered;
+}
+
+/**
+ * Pins each mounted `Region` (`MountConstraint.entityId`) to the named edge of
+ * its host `Region` (`parentRegionId`), straddling the border. The mounted
+ * Region's center is placed on the edge (`at`, default `0.5`) plus the additive
+ * `offset`, honoring axes already bound by an `IntervalConstraint`
+ * (Guardrail #2). No-op when either Region is missing or skipped.
+ */
+function evaluateFieldMounts(
+  mounts: readonly MountConstraint[],
+  regionBounds: Map<EntityID, BoundingBox>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>,
+  skipRegionIds: ReadonlySet<EntityID> = new Set()
+): void {
+  const sorted = sortMountConstraintsTopologically(mounts);
+
+  for (const cst of sorted) {
+    const box = regionBounds.get(cst.entityId);
+    const parentBox = regionBounds.get(cst.parentRegionId);
+    if (!box || !parentBox) continue;
+    if (skipRegionIds.has(cst.entityId) || skipRegionIds.has(cst.parentRegionId)) {
+      continue;
+    }
+
+    const t = clamp(cst.at ?? 0.5, 0, 1);
+    const dx = cst.offset?.dx ?? 0;
+    const dy = cst.offset?.dy ?? 0;
+
+    let cx: number;
+    let cy: number;
+    if (cst.position === "top") {
+      cx = parentBox.x + parentBox.width * t;
+      cy = parentBox.y;
+    } else if (cst.position === "bottom") {
+      cx = parentBox.x + parentBox.width * t;
+      cy = parentBox.y + parentBox.height;
+    } else if (cst.position === "left") {
+      cx = parentBox.x;
+      cy = parentBox.y + parentBox.height * t;
+    } else {
+      cx = parentBox.x + parentBox.width;
+      cy = parentBox.y + parentBox.height * t;
+    }
+
+    const locked = intervalLockedAxes.get(cst.entityId);
+    if (!locked?.has("x")) {
+      box.x = cx - box.width / 2 + dx;
+    }
+    if (!locked?.has("y")) {
+      box.y = cy - box.height / 2 + dy;
+    }
+  }
 }
 
 function getEntityAxisCoordForInterval(
@@ -776,6 +866,23 @@ function solveTopologicalField(
   );
   const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
 
+  // §2: mounted sub-Regions (ports/pins/tabs) are positioned relative to their
+  // host's solved border by `evaluateFieldMounts` and excluded from the free
+  // layout packs so they never occupy an independent slot.
+  const fieldMounts = sceneGraph.operators.constraints.filter(
+    (c): c is MountConstraint =>
+      c.type === "mount" &&
+      sceneGraph.entities.regions[c.entityId]?.fieldId === field.id
+  );
+  const mountedEntityIds = new Set(fieldMounts.map((m) => m.entityId));
+
+  const mountParentOf = new Map<EntityID, EntityID>();
+  for (const m of fieldMounts) {
+    if (!mountParentOf.has(m.entityId)) {
+      mountParentOf.set(m.entityId, m.parentRegionId);
+    }
+  }
+
   let extraGroupPad = 0;
   let extraGroupHeader = 0;
   const minWidthForGroupChild = new Map<EntityID, number>();
@@ -827,7 +934,11 @@ function solveTopologicalField(
 
   const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
   for (const region of fieldRegions) {
-    if (intervalTargetIds.has(region.id) || nonFreeContainedRegionIds.has(region.id)) {
+    if (
+      intervalTargetIds.has(region.id) ||
+      nonFreeContainedRegionIds.has(region.id) ||
+      mountedEntityIds.has(region.id)
+    ) {
       continue;
     }
     const measured = pass1.regions.get(region.id)!;
@@ -871,10 +982,27 @@ function solveTopologicalField(
     }
   }
 
+  // §2: mounted Regions are not Dagre nodes; resolve a mounted endpoint to its
+  // (transitively) non-mounted host Region so components wired through mounted
+  // ports still rank correctly. Self-edges are skipped.
+  const resolveDagreTarget = (id: EntityID): EntityID => {
+    let cursor = id;
+    const seen = new Set<EntityID>();
+    while (mountParentOf.has(cursor) && !seen.has(cursor)) {
+      seen.add(cursor);
+      cursor = mountParentOf.get(cursor)!;
+    }
+    return cursor;
+  };
+
   for (const path of fieldPaths) {
-    const u = path.start.targetIds.find((id) => g.hasNode(id) && !freeGroupIds.has(id));
-    const v = path.end.targetIds.find((id) => g.hasNode(id) && !freeGroupIds.has(id));
-    if (u && v) {
+    const u = path.start.targetIds
+      .map(resolveDagreTarget)
+      .find((id) => g.hasNode(id) && !freeGroupIds.has(id));
+    const v = path.end.targetIds
+      .map(resolveDagreTarget)
+      .find((id) => g.hasNode(id) && !freeGroupIds.has(id));
+    if (u && v && u !== v) {
       const lbl = edgeLabelByPath.get(path.id);
       g.setEdge(
         u,
@@ -945,6 +1073,14 @@ function solveTopologicalField(
   );
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  // §2: pin mounted sub-Regions to their host's solved border (after free groups).
+  evaluateFieldMounts(
+    fieldMounts,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
 
   return finalizeLocalFieldBounds(
     field.id,
@@ -1077,6 +1213,14 @@ function solveTrackField(
       c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
   );
   const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  // §2: mounted sub-Regions (ports/pins/tabs) are positioned relative to their
+  // host's solved border by `evaluateFieldMounts` (after the track solve).
+  const fieldMounts = sceneGraph.operators.constraints.filter(
+    (c): c is MountConstraint =>
+      c.type === "mount" &&
+      sceneGraph.entities.regions[c.entityId]?.fieldId === field.id
+  );
 
   // Initialize region boxes with Pass 1 intrinsic dimensions
   for (const region of fieldRegions) {
@@ -1714,6 +1858,15 @@ function solveTrackField(
     }
   }
 
+  // §2: pin mounted sub-Regions to their host's solved border (after free-group
+  // wrapping and `zone.lane` stretch expansion).
+  evaluateFieldMounts(
+    fieldMounts,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
+
   return finalizeLocalFieldBounds(
     field.id,
     fieldPad,
@@ -1765,6 +1918,16 @@ function solveCartesianField(
       c.childIds.some((cid) => sceneGraph.entities.regions[cid]?.fieldId === field.id)
   );
   const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+
+  // §2: mounted sub-Regions (ports/pins/tabs) are positioned relative to their
+  // host's solved border by `evaluateFieldMounts` and excluded from the free
+  // layout packs so they never occupy an independent slot.
+  const fieldMounts = sceneGraph.operators.constraints.filter(
+    (c): c is MountConstraint =>
+      c.type === "mount" &&
+      sceneGraph.entities.regions[c.entityId]?.fieldId === field.id
+  );
+  const mountedEntityIds = new Set(fieldMounts.map((m) => m.entityId));
 
   for (const r of fieldRegions) {
     const m = pass1.regions.get(r.id)!;
@@ -1918,7 +2081,8 @@ function solveCartesianField(
     (r) =>
       !constrainedIds.has(r.id) &&
       !freeGroupIds.has(r.id) &&
-      !nonFreeContainedRegionIds.has(r.id)
+      !nonFreeContainedRegionIds.has(r.id) &&
+      !mountedEntityIds.has(r.id)
   );
 
   if (freeUnconstrained.length > 0) {
@@ -1964,6 +2128,14 @@ function solveCartesianField(
   }
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  // §2: pin mounted sub-Regions to their host's solved border (after free groups).
+  evaluateFieldMounts(
+    fieldMounts,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
 
   return finalizeLocalFieldBounds(
     field.id,
@@ -2116,6 +2288,16 @@ function solvePolarField(
   );
   const freeGroupIds = new Set(freeContainers.map((c) => c.parentRegionId));
 
+  // §2: mounted sub-Regions (ports/pins/tabs) are positioned relative to their
+  // host's solved border by `evaluateFieldMounts` and excluded from the free
+  // layout packs so they never occupy an independent slot.
+  const fieldMounts = sceneGraph.operators.constraints.filter(
+    (c): c is MountConstraint =>
+      c.type === "mount" &&
+      sceneGraph.entities.regions[c.entityId]?.fieldId === field.id
+  );
+  const mountedEntityIds = new Set(fieldMounts.map((m) => m.entityId));
+
   const nonFreeContainedRegionIds = new Set<EntityID>();
   for (const cst of sceneGraph.operators.constraints) {
     if (cst.type === "contain" && cst.layout !== "free") {
@@ -2201,6 +2383,7 @@ function solvePolarField(
     (r) =>
       !freeGroupIds.has(r.id) &&
       !nonFreeContainedRegionIds.has(r.id) &&
+      !mountedEntityIds.has(r.id) &&
       r.definition.mode !== "boundary_driven"
   );
 
@@ -2593,6 +2776,14 @@ function solvePolarField(
   );
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+
+  // §2: pin mounted sub-Regions to their host's solved border (after free groups).
+  evaluateFieldMounts(
+    fieldMounts,
+    regionBounds,
+    intervalLockedAxes,
+    nonFreeContainedRegionIds
+  );
 
   // §2a: normalize local coordinates tightly around placed member Regions + fieldPad,
   // eliminating excess top/bottom/side whitespace on odd-count rings and partial sweeps.
@@ -2995,10 +3186,108 @@ function positionContainedChildren(
   }
 }
 
+/**
+ * §2: after `positionContainedChildren` finalizes `stack_v` / `stack_h` / `grid`
+ * children, re-evaluates mounts whose `parentRegionId` is a non-free contained
+ * child (those were skipped by the per-field `evaluateFieldMounts`) and
+ * translates any contained descendants of the mounted Region by the same
+ * `(dx, dy)` so ports mounted on contained children track their final positions.
+ */
+function repositionContainedParentMounts(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass1: Pass1MeasurementState,
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>,
+  fields: Map<EntityID, Pass2FieldLayout>,
+  regionBounds: Map<EntityID, BoundingBox>,
+  glyphBounds: Map<EntityID, BoundingBox>,
+  pathAxialCoords: Map<EntityID, { x?: number; y?: number }>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>
+): void {
+  const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
+  const mounts = sceneGraph.operators.constraints.filter(
+    (c): c is MountConstraint =>
+      c.type === "mount" && nonFreeContainedRegionIds.has(c.parentRegionId)
+  );
+  if (mounts.length === 0) return;
+
+  const translateContainedDescendants = (
+    parentId: EntityID,
+    dx: number,
+    dy: number
+  ): void => {
+    const contain = pass1.containByParent.get(parentId);
+    if (contain) {
+      for (const cid of contain.childIds) {
+        const rb = regionBounds.get(cid);
+        if (rb) {
+          rb.x += dx;
+          rb.y += dy;
+          translateContainedDescendants(cid, dx, dy);
+          continue;
+        }
+        const gb = glyphBounds.get(cid);
+        if (gb) {
+          gb.x += dx;
+          gb.y += dy;
+        }
+      }
+    }
+    for (const cf of childFieldsByRegion.get(parentId) ?? []) {
+      translateFieldSubtree(
+        cf.id,
+        dx,
+        dy,
+        sceneGraph,
+        childFieldsByRegion,
+        fields,
+        regionBounds,
+        glyphBounds,
+        pathAxialCoords
+      );
+    }
+  };
+
+  const sorted = sortMountConstraintsTopologically(mounts);
+  for (const cst of sorted) {
+    const box = regionBounds.get(cst.entityId);
+    const parentBox = regionBounds.get(cst.parentRegionId);
+    if (!box || !parentBox) continue;
+
+    const t = clamp(cst.at ?? 0.5, 0, 1);
+    const offX = cst.offset?.dx ?? 0;
+    const offY = cst.offset?.dy ?? 0;
+
+    let cx: number;
+    let cy: number;
+    if (cst.position === "top") {
+      cx = parentBox.x + parentBox.width * t;
+      cy = parentBox.y;
+    } else if (cst.position === "bottom") {
+      cx = parentBox.x + parentBox.width * t;
+      cy = parentBox.y + parentBox.height;
+    } else if (cst.position === "left") {
+      cx = parentBox.x;
+      cy = parentBox.y + parentBox.height * t;
+    } else {
+      cx = parentBox.x + parentBox.width;
+      cy = parentBox.y + parentBox.height * t;
+    }
+
+    const locked = intervalLockedAxes.get(cst.entityId);
+    const newX = locked?.has("x") ? box.x : cx - box.width / 2 + offX;
+    const newY = locked?.has("y") ? box.y : cy - box.height / 2 + offY;
+    const dx = newX - box.x;
+    const dy = newY - box.y;
+    if (dx === 0 && dy === 0) continue;
+    box.x = newX;
+    box.y = newY;
+    translateContainedDescendants(cst.entityId, dx, dy);
+  }
+}
+
 // ============================================================================
 // PASS 2 ENTRY POINT
 // ============================================================================
-
 /**
  * Pass 2 — Field & Spatial Constraint Solve:
  * Solves `topological`, `track`, `cartesian`, and `polar` Fields, evaluates
@@ -3223,6 +3512,19 @@ export function runPass2Fields(
     childFieldsByRegion,
     regionBounds,
     glyphBounds
+  );
+
+  // 4. §2: re-evaluate mounts whose host is a non-free contained child so ports
+  // mounted on `stack_v` / `stack_h` / `grid` children track their final positions.
+  repositionContainedParentMounts(
+    sceneGraph,
+    pass1,
+    childFieldsByRegion,
+    fields,
+    regionBounds,
+    glyphBounds,
+    pathAxialCoords,
+    intervalLockedAxes
   );
 
   return {

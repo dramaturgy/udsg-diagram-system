@@ -415,6 +415,28 @@
             "axis": { "enum": ["x", "y"] },
             "gapToken": { "type": "string", "minLength": 1 }
           }
+        },
+        {
+          "type": "object",
+          "required": ["type", "entityId", "parentRegionId", "position"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "mount" },
+            "entityId": { "$ref": "#/$defs/EntityID" },
+            "parentRegionId": { "$ref": "#/$defs/EntityID" },
+            "position": { "enum": ["top", "bottom", "left", "right"] },
+            "at": { "type": "number", "minimum": 0, "maximum": 1 },
+            "offset": {
+              "type": "object",
+              "required": ["dx", "dy"],
+              "additionalProperties": false,
+              "properties": {
+                "dx": { "type": "number" },
+                "dy": { "type": "number" }
+              }
+            }
+          }
         }
       ]
     }

@@ -332,6 +332,20 @@ export function validateReferentialIntegrity(
   });
 
   // 8. SpatialConstraint operator references
+  // Pre-collect every ContainConstraint childId and the mount adjacency so the
+  // `mount` checks below are order-independent (a mount declared before the
+  // contain constraint that claims the same Region must still be rejected).
+  const containChildIds = new Set<EntityID>();
+  const mountParentOf = new Map<EntityID, EntityID>();
+  for (const cst of constraints) {
+    if (cst.type === "contain") {
+      for (const childId of cst.childIds) containChildIds.add(childId);
+    } else if (cst.type === "mount" && !mountParentOf.has(cst.entityId)) {
+      mountParentOf.set(cst.entityId, cst.parentRegionId);
+    }
+  }
+  const seenMountEntities = new Set<EntityID>();
+
   constraints.forEach((constraint, idx) => {
     const loc = `/operators/constraints/${idx}`;
     switch (constraint.type) {
@@ -527,6 +541,79 @@ export function validateReferentialIntegrity(
           }
           seenChildren.add(childId);
         });
+        break;
+      }
+
+      case "mount": {
+        const mountedRegion = regions[constraint.entityId];
+        const hostRegion = regions[constraint.parentRegionId];
+        if (!mountedRegion) {
+          issues.push({
+            location: `${loc}/entityId`,
+            referencedId: constraint.entityId,
+            reason: isRenderableEntity(constraint.entityId)
+              ? "MountConstraint entityId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+              : "Dangling MountConstraint entityId (not found in entities.regions)",
+          });
+        }
+        if (!hostRegion) {
+          issues.push({
+            location: `${loc}/parentRegionId`,
+            referencedId: constraint.parentRegionId,
+            reason: "Dangling MountConstraint parentRegionId (not found in entities.regions)",
+          });
+        }
+        if (constraint.entityId === constraint.parentRegionId) {
+          issues.push({
+            location: `${loc}/parentRegionId`,
+            referencedId: constraint.parentRegionId,
+            reason: "MountConstraint entityId cannot mount onto itself",
+          });
+        }
+        if (containChildIds.has(constraint.entityId)) {
+          issues.push({
+            location: `${loc}/entityId`,
+            referencedId: constraint.entityId,
+            reason:
+              "MountConstraint entityId is already claimed by a ContainConstraint childIds entry",
+          });
+        }
+        if (seenMountEntities.has(constraint.entityId)) {
+          issues.push({
+            location: `${loc}/entityId`,
+            referencedId: constraint.entityId,
+            reason: "Duplicate MountConstraint entityId (a Region may be mounted at most once)",
+          });
+        }
+        seenMountEntities.add(constraint.entityId);
+        if (
+          mountedRegion &&
+          hostRegion &&
+          mountedRegion.fieldId !== hostRegion.fieldId
+        ) {
+          issues.push({
+            location: `${loc}/parentRegionId`,
+            referencedId: constraint.parentRegionId,
+            reason: `MountConstraint parentRegionId fieldId "${hostRegion.fieldId}" does not match mounted entity fieldId "${mountedRegion.fieldId}"`,
+          });
+        }
+        // Reject mount cycles (A -> B -> A): walk the mount-parent chain.
+        {
+          const seen = new Set<EntityID>();
+          let cursor: EntityID | undefined = constraint.parentRegionId;
+          while (cursor !== undefined && !seen.has(cursor)) {
+            if (cursor === constraint.entityId) {
+              issues.push({
+                location: `${loc}/parentRegionId`,
+                referencedId: constraint.parentRegionId,
+                reason: "MountConstraint forms a mount cycle",
+              });
+              break;
+            }
+            seen.add(cursor);
+            cursor = mountParentOf.get(cursor);
+          }
+        }
         break;
       }
     }

@@ -1726,7 +1726,8 @@ function routeOrthogonalPath(
   axial: { x?: number; y?: number } | undefined,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
   obstacles: readonly BoundingBox[],
-  sceneGraph: UniversalDiagramSceneGraph
+  sceneGraph: UniversalDiagramSceneGraph,
+  nonInflatedObstacleBounds: readonly BoundingBox[] = []
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
   const isSameEntitySelfLoop = startTargetId === endTargetId;
@@ -1830,12 +1831,28 @@ function routeOrthogonalPath(
   }
 
   const clearance = 10;
-  const inflatedObstacles: BoundingBox[] = obstacles.map((obs) => ({
-    x: obs.x - clearance,
-    y: obs.y - clearance,
-    width: obs.width + 2 * clearance,
-    height: obs.height + 2 * clearance,
-  }));
+  // §2: a mounted port straddling its host's border overhangs by ~6–8px, which
+  // falls inside the 10px obstacle inflation and would break the collinear
+  // straight-line fast-path. Keep the host Region's raw bounds (still blocking
+  // connectors from cutting through the host body from the far side).
+  const isNonInflated = (obs: BoundingBox): boolean =>
+    nonInflatedObstacleBounds.some(
+      (pb) =>
+        Math.abs(pb.x - obs.x) < 1e-6 &&
+        Math.abs(pb.y - obs.y) < 1e-6 &&
+        Math.abs(pb.width - obs.width) < 1e-6 &&
+        Math.abs(pb.height - obs.height) < 1e-6
+    );
+  const inflatedObstacles: BoundingBox[] = obstacles.map((obs) =>
+    isNonInflated(obs)
+      ? { ...obs }
+      : {
+          x: obs.x - clearance,
+          y: obs.y - clearance,
+          width: obs.width + 2 * clearance,
+          height: obs.height + 2 * clearance,
+        }
+  );
 
   // 3. Collinear <= 4px fast-path for opposing cardinal ports when unobstructed
   const isOpposingHorizontal =
@@ -2976,6 +2993,37 @@ function oppositeCardinalPort(
   }
 }
 
+/**
+ * §2: biases `port: "auto"` on a mounted Region toward its declared `mount.position`
+ * (the host edge it straddles) when the opposite endpoint hint lies in the outward
+ * half-plane, or `oppositeCardinalPort(mount.position)` when the hint is inward.
+ * Prevents auto-port selection from picking a border-parallel face that would trip
+ * `SEGMENT_ON_BORDER` against the host `parentRegionId`.
+ */
+function resolveMountPortBias(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID,
+  oppositeHint: Point2D,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
+): CardinalPort | undefined {
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount" || cst.entityId !== regionId) continue;
+    const hostGeom = pass3Regions.get(cst.parentRegionId);
+    if (!hostGeom) return undefined;
+    const pb = hostGeom.bounds;
+    const outward =
+      cst.position === "top"
+        ? oppositeHint.y <= pb.y
+        : cst.position === "bottom"
+          ? oppositeHint.y >= pb.y + pb.height
+          : cst.position === "left"
+            ? oppositeHint.x <= pb.x
+            : oppositeHint.x >= pb.x + pb.width;
+    return outward ? cst.position : oppositeCardinalPort(cst.position);
+  }
+  return undefined;
+}
+
 /** Forward clearance (px) from a `startPort` face to the opposite `Region`'s near face. */
 function forwardClearanceFromFace(
   port: "top" | "bottom" | "left" | "right",
@@ -3554,6 +3602,13 @@ export function runPass4Routing(
           )
         : null;
 
+    // §2: bias `auto` ports on mounted Regions toward their host edge (or the
+    // inward opposite face) so connectors never run border-parallel to the host.
+    const mountStartPort =
+      !path.start.port || path.start.port === "auto"
+        ? resolveMountPortBias(sceneGraph, startTargetId, endHint, pass3.regions)
+        : undefined;
+
     const startAttach = resolveEndpointPointAndPort(
       path.start,
       startTargetId,
@@ -3561,9 +3616,18 @@ export function runPass4Routing(
       axial,
       pass3.regions,
       routedPaths,
-      arcStartOverride ?? startSlot?.port,
+      mountStartPort ?? arcStartOverride ?? startSlot?.port,
       startSlot?.t
     );
+    const mountEndPort =
+      !path.end.port || path.end.port === "auto"
+        ? resolveMountPortBias(
+            sceneGraph,
+            endTargetId,
+            startAttach.point,
+            pass3.regions
+          )
+        : undefined;
     const endAttach = resolveEndpointPointAndPort(
       path.end,
       endTargetId,
@@ -3571,7 +3635,7 @@ export function runPass4Routing(
       axial,
       pass3.regions,
       routedPaths,
-      arcEndOverride ?? endSlot?.port,
+      mountEndPort ?? arcEndOverride ?? endSlot?.port,
       endSlot?.t
     );
 
@@ -3695,6 +3759,17 @@ export function runPass4Routing(
         ];
       }
 
+      // §2: the host Region of a mounted target keeps its raw (un-inflated) bounds
+      // so a 12–16px port's 6–8px overhang stays clear of the 10px inflation.
+      const nonInflatedObstacleBounds: BoundingBox[] = [];
+      for (const targetId of [startTargetId, endTargetId]) {
+        for (const cst of sceneGraph.operators.constraints) {
+          if (cst.type !== "mount" || cst.entityId !== targetId) continue;
+          const hostBounds = pass3.regions.get(cst.parentRegionId)?.bounds;
+          if (hostBounds) nonInflatedObstacleBounds.push(hostBounds);
+        }
+      }
+
       points = routeOrthogonalPath(
         path,
         startPt,
@@ -3706,7 +3781,8 @@ export function runPass4Routing(
         axial,
         pass3.regions,
         obstacles,
-        sceneGraph
+        sceneGraph,
+        nonInflatedObstacleBounds
       );
       curveGeometry = { kind: "polyline" };
     }

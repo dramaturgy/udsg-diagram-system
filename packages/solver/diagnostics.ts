@@ -616,6 +616,17 @@ function buildRegionAncestors(
     }
   }
 
+  // §2: a border-mounted sub-Region intentionally straddles its host's border, so
+  // register the declared mount as a containment ancestry link (exempts the pair
+  // from `REGION_OVERLAP` without a new exemption rule).
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount") continue;
+    if (!sceneGraph.entities.regions[cst.entityId]) continue;
+    if (!parentOf.has(cst.entityId)) {
+      parentOf.set(cst.entityId, cst.parentRegionId);
+    }
+  }
+
   // Nested composite Fields host all of their member Regions inside `parentRegionId`.
   for (const field of Object.values(sceneGraph.entities.fields)) {
     if (!field.parentRegionId) continue;

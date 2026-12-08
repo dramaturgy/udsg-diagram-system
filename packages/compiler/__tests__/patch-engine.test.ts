@@ -5,6 +5,7 @@ import {
   compileMacro,
   JsonPatchError,
   ReferentialIntegrityError,
+  validateReferentialIntegrity,
   type JsonPatchOperation,
 } from "@udsg/compiler";
 
@@ -447,6 +448,239 @@ describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
           },
         ])
       ).toThrow(ReferentialIntegrityError);
+    });
+
+    it("validates MountConstraint references: dangling IDs, self-mount, duplicates, cycles, fieldId mismatch, and contain/mount conflicts", () => {
+      const base = (): UniversalDiagramSceneGraph => ({
+        version: "1.0.0",
+        rootFieldId: "field_root",
+        themeId: "blueprint-light",
+        entities: {
+          fields: {
+            field_root: {
+              id: "field_root",
+              kind: "field",
+              zIndex: 0,
+              semanticRole: "canvas.root",
+              parentRegionId: null,
+              mode: "cartesian",
+              collisionPolicy: "permeable",
+            },
+            field_other: {
+              id: "field_other",
+              kind: "field",
+              zIndex: 0,
+              semanticRole: "canvas.root",
+              parentRegionId: null,
+              mode: "cartesian",
+              collisionPolicy: "permeable",
+            },
+          },
+          regions: {
+            reg_comp: {
+              id: "reg_comp",
+              kind: "region",
+              zIndex: 1,
+              semanticRole: "entity.primary",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: { mode: "parametric", shape: "rectangle" },
+            },
+            reg_port: {
+              id: "reg_port",
+              kind: "region",
+              zIndex: 2,
+              semanticRole: "entity.primary",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: { mode: "parametric", shape: "rectangle" },
+            },
+            reg_far: {
+              id: "reg_far",
+              kind: "region",
+              zIndex: 3,
+              semanticRole: "entity.primary",
+              fieldId: "field_other",
+              clipChildren: false,
+              definition: { mode: "parametric", shape: "rectangle" },
+            },
+          },
+          paths: {},
+          glyphs: {
+            glyph_port: {
+              id: "glyph_port",
+              kind: "glyph",
+              zIndex: 4,
+              semanticRole: "glyph.label.node",
+              fieldId: "field_root",
+              content: { contentType: "text", text: "P", align: "center" },
+            },
+          },
+        },
+        operators: { booleans: [], constraints: [] },
+      });
+
+      const valid = base();
+      valid.operators.constraints.push({
+        id: "m_port",
+        type: "mount",
+        entityId: "reg_port",
+        parentRegionId: "reg_comp",
+        position: "right",
+        at: 0.5,
+      });
+      expect(validateReferentialIntegrity(valid).valid).toBe(true);
+
+      // A mounted Region may itself host a ContainConstraint (e.g. a tab holding a label).
+      const mountWithChildren = base();
+      mountWithChildren.operators.constraints.push(
+        {
+          id: "m_port",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_comp",
+          position: "right",
+        },
+        {
+          id: "c_port",
+          type: "contain",
+          parentRegionId: "reg_port",
+          childIds: ["glyph_port"],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.md",
+        }
+      );
+      expect(validateReferentialIntegrity(mountWithChildren).valid).toBe(true);
+
+      // Dangling entityId
+      const danglingEntity = base();
+      danglingEntity.operators.constraints.push({
+        id: "m",
+        type: "mount",
+        entityId: "reg_missing",
+        parentRegionId: "reg_comp",
+        position: "right",
+      });
+      expect(validateReferentialIntegrity(danglingEntity).valid).toBe(false);
+
+      // Dangling parentRegionId
+      const danglingParent = base();
+      danglingParent.operators.constraints.push({
+        id: "m",
+        type: "mount",
+        entityId: "reg_port",
+        parentRegionId: "reg_missing",
+        position: "right",
+      });
+      expect(validateReferentialIntegrity(danglingParent).valid).toBe(false);
+
+      // Self-mount
+      const selfMount = base();
+      selfMount.operators.constraints.push({
+        id: "m",
+        type: "mount",
+        entityId: "reg_port",
+        parentRegionId: "reg_port",
+        position: "right",
+      });
+      expect(validateReferentialIntegrity(selfMount).valid).toBe(false);
+
+      // Duplicate mounted entityId
+      const duplicate = base();
+      duplicate.operators.constraints.push(
+        {
+          id: "m1",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_comp",
+          position: "right",
+        },
+        {
+          id: "m2",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_far",
+          position: "left",
+        }
+      );
+      expect(validateReferentialIntegrity(duplicate).valid).toBe(false);
+
+      // Mount cycle (reg_port -> reg_comp -> reg_port)
+      const cycle = base();
+      cycle.operators.constraints.push(
+        {
+          id: "m1",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_comp",
+          position: "right",
+        },
+        {
+          id: "m2",
+          type: "mount",
+          entityId: "reg_comp",
+          parentRegionId: "reg_port",
+          position: "left",
+        }
+      );
+      expect(validateReferentialIntegrity(cycle).valid).toBe(false);
+
+      // Mismatched fieldIds
+      const fieldMismatch = base();
+      fieldMismatch.operators.constraints.push({
+        id: "m",
+        type: "mount",
+        entityId: "reg_port",
+        parentRegionId: "reg_far",
+        position: "right",
+      });
+      expect(validateReferentialIntegrity(fieldMismatch).valid).toBe(false);
+
+      // Order-independent contain/mount conflict: a Region claimed by BOTH a
+      // ContainConstraint childIds entry and a mount.entityId is rejected no
+      // matter which constraint appears first.
+      const containFirst = base();
+      containFirst.operators.constraints.push(
+        {
+          id: "c_conflict",
+          type: "contain",
+          parentRegionId: "reg_comp",
+          childIds: ["reg_port"],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.md",
+        },
+        {
+          id: "m_conflict",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_comp",
+          position: "right",
+        }
+      );
+      expect(validateReferentialIntegrity(containFirst).valid).toBe(false);
+
+      const mountFirst = base();
+      mountFirst.operators.constraints.push(
+        {
+          id: "m_conflict",
+          type: "mount",
+          entityId: "reg_port",
+          parentRegionId: "reg_comp",
+          position: "right",
+        },
+        {
+          id: "c_conflict",
+          type: "contain",
+          parentRegionId: "reg_comp",
+          childIds: ["reg_port"],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.md",
+        }
+      );
+      expect(validateReferentialIntegrity(mountFirst).valid).toBe(false);
     });
 
     it("rejects failed RFC 6902 test assertions, invalid pointers, and schema violations", () => {

@@ -214,7 +214,8 @@ export type SpatialConstraint =
   | OffsetConstraint
   | DistributeConstraint
   | AlignConstraint
-  | HierarchyConstraint;
+  | HierarchyConstraint
+  | MountConstraint;
 
 export interface ContainConstraint {
   id: EntityID;
@@ -348,4 +349,28 @@ export interface HierarchyConstraint {
   axis: "x" | "y";
   /** Token key for the sibling-subtree gap (e.g., "space.xxl"). */
   gapToken: string;
+}
+
+/**
+ * Border-mounted sub-Region attachment: pins `entityId` (a port / pin / tab) to
+ * the named edge of `parentRegionId`, straddling its border so the mounted
+ * Region remains a connectable routing target.
+ */
+export interface MountConstraint {
+  /**
+   * Optional constraint identity: `MountConstraint` does not participate in
+   * `derived` Region source references, so the id can be omitted.
+   */
+  id?: ConstraintID;
+  type: "mount";
+  /** The mounted `Region` (port / pin / tab). */
+  entityId: EntityID;
+  /** The host `Region` whose edge the mounted entity straddles. */
+  parentRegionId: EntityID;
+  /** The parent edge the mounted entity attaches to. */
+  position: "top" | "bottom" | "left" | "right";
+  /** Normalized position along the parent edge (`0..1`, default `0.5`). */
+  at?: number;
+  /** Optional additive nudge in pixels. */
+  offset?: { dx: number; dy: number };
 }

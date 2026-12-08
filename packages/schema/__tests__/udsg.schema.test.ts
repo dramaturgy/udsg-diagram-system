@@ -429,7 +429,7 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       Array.isArray(udsgSchema.$defs.Glyph.allOf[1]?.properties?.content.oneOf)
     ).toBe(true);
     expect(Array.isArray(udsgSchema.$defs.SpatialConstraint.oneOf)).toBe(true);
-    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(8);
+    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(9);
 
     const validator = createSceneGraphValidator();
     expect(typeof validator).toBe("function");
@@ -714,8 +714,76 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(unknownProp)).toBe(false);
   });
 
-  it("validates DistributeConstraint.spacingMode enum (equal-angle | equal-gap) and rejects unknown values", () => {
-    const withMode = (spacingMode: unknown): UniversalDiagramSceneGraph => {
+  it("validates MountConstraint (required entityId/parentRegionId/position, optional id/at/offset) and rejects invalid variants", () => {
+    const graph = createMinimalSceneGraph();
+    for (const id of ["reg_comp", "reg_port"]) {
+      graph.entities.regions[id] = {
+        id,
+        kind: "region",
+        zIndex: 1,
+        semanticRole: "entity.primary",
+        fieldId: "field_root",
+        clipChildren: false,
+        definition: { mode: "parametric", shape: "rectangle" },
+      };
+    }
+    graph.operators.constraints.push({
+      id: "cst_mount",
+      type: "mount",
+      entityId: "reg_port",
+      parentRegionId: "reg_comp",
+      position: "left",
+      at: 0.5,
+      offset: { dx: 0, dy: 0 },
+    });
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // `id`, `at`, and `offset` are all optional.
+    const minimal = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    delete minimal.operators.constraints[0]!.id;
+    delete minimal.operators.constraints[0]!.at;
+    delete minimal.operators.constraints[0]!.offset;
+    expect(isValidSceneGraph(minimal)).toBe(true);
+
+    // `position` is limited to the 4 cardinal faces.
+    const badPosition = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badPosition.operators.constraints[0]!.position = "center";
+    expect(isValidSceneGraph(badPosition)).toBe(false);
+
+    // `at` must be within 0..1.
+    const badAt = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badAt.operators.constraints[0]!.at = 1.5;
+    expect(isValidSceneGraph(badAt)).toBe(false);
+
+    // Missing required `position`.
+    const missingPosition = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    delete missingPosition.operators.constraints[0]!.position;
+    expect(isValidSceneGraph(missingPosition)).toBe(false);
+
+    // `offset` requires both dx and dy.
+    const badOffset = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    badOffset.operators.constraints[0]!.offset = { dx: 2 };
+    expect(isValidSceneGraph(badOffset)).toBe(false);
+
+    // Unknown properties are rejected on the mount branch.
+    const unknownProp = structuredClone(graph) as unknown as {
+      operators: { constraints: Array<Record<string, unknown>> };
+    };
+    unknownProp.operators.constraints[0]!.layout = "stack_v";
+    expect(isValidSceneGraph(unknownProp)).toBe(false);
+  });
+
+  it("validates DistributeConstraint.spacingMode enum (equal-angle | equal-gap) and rejects unknown values", () => {    const withMode = (spacingMode: unknown): UniversalDiagramSceneGraph => {
       const g = createMinimalSceneGraph();
       g.operators.constraints.push({
         id: "cst_distribute_ring",
