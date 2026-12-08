@@ -897,9 +897,9 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ---
 
-## Milestone-16 — `v1.3.0` Tier-2 Primitives for UML Structure & Frames | status: PLAN
+## Milestone-16 — `v1.3.0` Tier-2 Primitives for UML Structure & Frames | status: DONE
 
-**Commit:** `563d86d` (Plan refinement)
+**Commit:** `563d86d` (Plan refinement) · `8f2e993` / `2bd35a4` (Session 1 core frame/marker primitives) · `705f99f` (Session 2 `MountConstraint`) · `9cc1873` (Session 3 remaining `§5` polish, `§6` skill docs/recipes & `v1.3.0` release)
 
 ### Scope (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`)
 
@@ -954,6 +954,20 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - **Guardrail preservation:** scenes without `mount` constraints are unchanged (empty `fieldMounts`/`mountedEntityIds` are no-ops; the `containChildIds`/`mountParentOf` pre-collection only adds `mount`-specific checks; `buildRegionAncestors` only *adds* the declared straddle ancestry). No detector exemption was added — the port↔host overlap is exempt via the existing transitive-containment ancestry rule; a port overlapping an **unrelated** card still emits `REGION_OVERLAP` (covered by a regression test). The schema `oneOf` count assertion was updated 8 → 9 (additive branch), not weakened.
 - **New tests:** `packages/solver/__tests__/mount-constraint.test.ts` (8 tests: right-edge port straddle + `REGION_OVERLAP` exemption, top-edge tab `at: 0.1`, additive `offset`, interval-locked axis preserved, port-to-port Dagre ranking + straight 2-point collinear fast-path into a 12×12 port, `stack_v`-contained parent re-evaluation, unrelated-card `REGION_OVERLAP` still warns, byte-identical determinism); `packages/schema/__tests__/udsg.schema.test.ts` `MountConstraint` acceptance/rejection; `packages/compiler/__tests__/patch-engine.test.ts` mount referential integrity (dangling IDs, self-mount, duplicates, cycles, `fieldId` mismatch, order-independent contain/mount conflict, and the allowed `mount.entityId`-as-contain-parent case).
 - **Remaining `TODO` (unchanged):** the rest of §5 (`folded_corner` / glyph underline / `person` icon), §6 skill docs & recipes, and §7 the `1.3.0` bump. Milestone-16 heading stays `PLAN`; all package/CLI/MCP/skill versions stay `v1.2.5`.
+
+### Verification (Session 3 executor)
+
+**Commit:** `9cc1873` (Session 3 remaining `§5` polish + `§6` skill docs/recipes + `§7` `v1.2.5` → `v1.3.0` release)
+
+- **Delivered (§5 remaining polish):**
+  - **`folded_corner` parametric shape** end-to-end: schema (`"folded_corner"` enum + optional `foldRatio` `0.05..0.45` in `udsg.types.ts` / `udsg.schema.json`), `FlowchartNodeShape` / `FlowchartNode.foldRatio` parity in `flowchart.macro.ts`, `discretizeParametricShape` 5-vertex pentagon + exported `foldedCornerFoldSize` clamp (`geometry.ts`), Pass-1 `expandForInscribedShape` exact inverse + `computeInscribedInnerBox` right-fold clearance (`pass1-measure.ts`), Pass-4 `hasFlatFace` `true` (`pass4-routing.ts`), and `svg-renderer.ts` `<g data-shape="folded_corner">` outer pentagon + inner crease `<path>` with a matching `<clipPath>`.
+  - **Glyph text `decoration`:** additive `"none" | "underline"` on the text `GlyphPayload` (`schema`); `svg-renderer.ts` emits explicit per-line `<line>` underline strokes via `measureTextRunWidth` inside `<g id="…" data-decoration="underline">` (or inside the existing `data-glyph="edge-label"` group), because `@resvg/resvg-js` v2.6.2 ignores `text-decoration`. Un-underlined `<text>` markup stays byte-identical (verified by an omitted-vs-`"none"` SVG equality assertion + a PNG buffer difference assertion).
+  - **`person` icon:** removed `person: "user"` from `ICON_ALIASES`, added a 24×24 stick-figure `person` to `ICON_BODY_MAP`, and added `actor: "person"`; `references/semantic-roles.md` §4 updated (31 icons; `actor` alias).
+- **Delivered (§6 skill docs & recipes):** added **3** new `warnings: []` recipes to `references/udsg-recipes.md` — §7 Compartment Boxes with `linear` divider `Path`s on a single `Region`, §8 Border-Mounted Ports & Tabs (`MountConstraint`, incl. a `folded_corner` tab), §9 Padded `zone.frame` Overlays (dual-axis `IntervalConstraint`s + guard label). All five `skills/universal-diagram/` doc headers bumped `v1.2.5` → `v1.3.0`; `SKILL.md` Quick Reference + Invariant 1 (`hierarchy`, `mount`), `udsg-spec.md` (hollow markers table, `folded_corner` + `foldRatio`, glyph `decoration`, `interval` `paddingToken`/`spanMode`/dual-axis, `§4.B.9 mount`, `§4.C` Grouping-Zone Label Transparency, `zone.frame`), `macros-catalog.md` (`folded_corner`/`foldRatio` node shapes, `startMarker`/`endMarker` preset list, §5.5 UML classifiers/notes/frames), and `semantic-roles.md` (`zone.frame`, `person`/`actor`) all updated; new guardrail assertions added to `skill-recipes.test.ts`.
+- **Visual inspection:** rendered PNGs (via `@resvg/resvg-js` / built `dist`) to `/tmp/opencode/` and inspected `folded_corner` notes, underlined object text, the `person`/`actor` stick-figure icon, hollow markers (`triangle_hollow` / `diamond_hollow` / `circle_hollow`), and all 3 new recipes (each `warnings: []`, no clipping/overlap; the frame guard label re-anchored from `top-left` to `top` so it sits in the frame's clear top margin between the diagonal cards).
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **24 files / 213 tests** (baseline 24/207; +6 tests: schema `folded_corner`/`decoration`, `flowchart` `foldRatio`, solver `folded_corner` discretization/inscription/port, renderer `folded_corner` markup + underline, skill-doc guardrails), `npm run test:schema` **19 tests** (baseline 18; +1), `npm run test:golden` **5 fixtures**.
+- **Golden byte-parity:** all 5 committed `examples/` goldens (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) remain **byte-identical** — none regenerated (`git diff --stat -- examples/` empty).
+- **Release bump (`1.2.5` → `1.3.0`):** synced root `package.json`, `package-lock.json` (workspace entries only — root, `packages[""]`, and the 8 workspace package entries; the unrelated `get-intrinsic@^1.2.5` dependency constraints are untouched), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (version header → `v1.3.0`), and both `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` assertions (`1.3.0`). `UniversalDiagramSceneGraph.version` stays `"1.0.0"`. `npm run build` re-bundled `packages/opencode-plugin/` (dist bundles byte-identical to the canonical sources; `skills/universal-diagram/` re-copied).
 
 ### Implementation Plan
 
@@ -1017,7 +1031,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - **Justification (documented in `udsg-spec.md`):** grouping zones already behave as transparent overlap surfaces for `REGION_OVERLAP` (zone-vs-non-zone exemption); making them transparent to in-content edge labels is the same general annotation semantics — not an ad-hoc exemption. Frames (combined fragments), flowchart groups, and Venn zones all contain labels legitimately.
 - **Tests:** label inside a `zone.boundary` group and inside a `zone.frame` → no `LABEL_OVERLAP`; label overlapping a non-zone card still warns; existing recipe/golden warnings stay clean.
 
-#### 5. Polish: `folded_corner` Shape, Glyph Underline, `person` Icon, `zone.frame` Role (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`) [Session 1: `zone.frame`; Session 3: rest] | status: TODO (`zone.frame` DONE in Session 1; `folded_corner` / glyph underline / `person` icon remain TODO)
+#### 5. Polish: `folded_corner` Shape, Glyph Underline, `person` Icon, `zone.frame` Role (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`) [Session 1: `zone.frame`; Session 3: rest] | status: DONE
 
 - **`folded_corner` parametric shape:**
   - Schema: add `"folded_corner"` to the parametric `shape` enum + optional `foldRatio?: number` (`minimum: 0.05`, `maximum: 0.45` in `udsg.schema.json`, matching solver clamp; default `0.18`, fold corner top-right). Also add `"folded_corner"` and optional `foldRatio?: number` to `FlowchartNodeShape` / `FlowchartNode` (`packages/compiler/macros/flowchart.macro.ts`) for parity with `circle` and `trapezoid`.
@@ -1029,7 +1043,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - **`person` icon:** in `packages/renderer/icons.ts`, **remove `person: "user"` from `ICON_ALIASES`** (otherwise `resolveIconBody` shadows `ICON_BODY_MAP` with `user`), add a 24×24 stick-figure `person` entry to `ICON_BODY_MAP`, and add `actor: "person"` to `ICON_ALIASES`; update `skills/universal-diagram/references/semantic-roles.md` §4 (icon registry). (Consumed by M19 `usecase`.)
 - **`zone.frame` theme role:** add to all 4 `packages/tokens/themes/*.json` — `fill: "none"`, `stroke: "{primitives.color.neutral.400}"`, `strokeWidth: "{primitives.border.width.thin}"`, `strokeDash: "{primitives.border.dash.solid}"`, `cornerRadius: "{primitives.radius.none}"`, `padding: "{primitives.space.sm}"`; update `CANONICAL_ROLES` (18 → 19 roles) and assert resolved `zone.frame` properties across all 4 themes with zero `console.warn`s in `packages/tokens/__tests__/themes.test.ts`.
 
-#### 6. Tests, Skill Docs & Recipes (`packages/renderer/__tests__/`, `packages/solver/__tests__/`, `skills/universal-diagram/`) [Session 3] | status: TODO
+#### 6. Tests, Skill Docs & Recipes (`packages/renderer/__tests__/`, `packages/solver/__tests__/`, `skills/universal-diagram/`) [Session 3] | status: DONE
 
 - New/updated recipes in `references/udsg-recipes.md` (each ```` ```json ```` block compiles/solves with `warnings: []` under `skill-recipes.test.ts`):
   - (a) compartment box via `linear` divider `Path`s on a single `Region` (do **not** mix flush child `Region`s with a seam `Path`, which triggers `SEGMENT_ON_BORDER` against the child regions);
@@ -1038,7 +1052,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - `SKILL.md`: quick-reference additions — new markers, `mount`, span modes, `zone.frame`, `folded_corner`, underline, `person`.
 - Bump **all 5** skill doc headers (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`, `references/semantic-roles.md`) from `v1.2.5` → `v1.3.0` (required by `skill-recipes.test.ts`), and add `zone.frame` + `person`/`actor` updates to `references/semantic-roles.md`.
 
-#### 7. Release Version Bump (`1.2.5` → `1.3.0`) & Standalone Plugin Re-bundle [Session 3] | status: TODO
+#### 7. Release Version Bump (`1.2.5` → `1.3.0`) & Standalone Plugin Re-bundle [Session 3] | status: DONE
 
 - Bump across root `package.json`, `package-lock.json` (workspace entries only — do **not** touch `get-intrinsic@^1.2.5`), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (version header assertion → `v1.3.0`), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.2.5` assertions → `1.3.0`); keep sidecar `version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (syncing `packages/opencode-plugin/`), verify all 5 existing `examples/` goldens stay byte-identical, run the full gate (`npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`), and mark Milestone-16 `DONE` with commit hash and exact test counts.
