@@ -27,6 +27,7 @@ const CANONICAL_ROLES = [
   "entity.status.danger",
   "zone.boundary",
   "zone.lane",
+  "zone.frame",
   "zone.overlap.venn_a",
   "zone.overlap.venn_b",
   "zone.overlap.intersection",
@@ -94,7 +95,7 @@ describe("Built-In Theme Catalog (@udsg/tokens)", () => {
     );
   });
 
-  it("resolves all 18 canonical semanticRoles (including zone.lane) and spacing tokens across all 4 themes without warnings", () => {
+  it("resolves all 19 canonical semanticRoles (including zone.lane & zone.frame) and spacing tokens across all 4 themes without warnings", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     for (const themeId of listAvailableThemes()) {
@@ -176,6 +177,24 @@ describe("Built-In Theme Catalog (@udsg/tokens)", () => {
       expect(lane.fill).toBe(boundary.fill);
       expect(lane.stroke).toBe(boundary.stroke);
       expect(lane.textColor).toBe(boundary.textColor);
+    }
+
+    // zone.frame is a transparent grouping/annotation frame: fill none, solid
+    // neutral stroke, sharp corners, and space.sm padding across all 4 themes
+    for (const themeId of listAvailableThemes()) {
+      const frame = byId[themeId].resolveSemanticRole("zone.frame");
+      expect(frame.fill).toBe("none");
+      expect(frame.stroke).toBe(
+        byId[themeId].resolveSemanticRole("zone.boundary").stroke
+      );
+      expect(frame.strokeDash).toEqual([]);
+      expect(frame.cornerRadius).toBe(0);
+      expect(frame.strokeWidth).toBe(
+        byId[themeId].resolveNumericToken("border.width.thin", -1)
+      );
+      expect(frame.padding).toBe(
+        byId[themeId].resolveNumericToken("space.sm", -1)
+      );
     }
   });
 });

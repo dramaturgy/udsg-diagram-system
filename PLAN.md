@@ -933,9 +933,18 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
    - **Goal:** Implement `folded_corner` (`schema`, `flowchart.macro.ts`, `geometry.ts`, `pass1-measure.ts`, `pass4-routing.ts`, `svg-renderer.ts`), glyph `<line>` underline (`schema`, `svg-renderer.ts`), and `person` icon + `actor` alias (`icons.ts`) from `§5`; update all 5 `skills/universal-diagram/` docs + add the 3 `warnings: []` recipes in `udsg-recipes.md` (`§6`); visually verify PNG outputs of the new features/recipes; bump `1.2.5` → `1.3.0` across all manifests/tests and rebuild `packages/opencode-plugin/` (`§7`).
    - **Exit gate:** Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (5 existing goldens byte-identical), mark `§5`–`§7` and Milestone-16 `status: DONE` with commit hash(es) and exact test counts.
 
+### Verification (Session 1 executor)
+
+- **Delivered:** §1 hollow relationship markers (`triangle_hollow` / `diamond_hollow` / `circle_hollow` — schema enums mirrored on `startMarker`/`endMarker`; `renderMarkerDef` cases with `fill="none"`, `pad = sw * 0.6` inset so strokes never clip, and both `start`/`end` orientations on `triangle_hollow`), §3 `IntervalConstraint` `paddingToken` + `spanMode` (`span` | `at-start` | `at-end` | `center`) in `packages/schema/` + `evaluateFieldIntervals`, §4 grouping-zone label transparency (`isGroupingZoneRegion` in `pass4-routing.ts`), and the `zone.frame` theme role from §5 across all 4 `packages/tokens/themes/*.json` (`CANONICAL_ROLES` 18 → 19).
+- **Remaining `TODO` (unchanged):** §2 `MountConstraint`, the rest of §5 (`folded_corner` / glyph underline / `person` icon), §6 skill docs & recipes, and §7 the `1.3.0` bump. Milestone-16 heading stays `PLAN`; all package/CLI/MCP/skill versions stay `v1.2.5`.
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **23 files / 197 tests**, `npm run test:schema` **17 tests**, `npm run test:golden` **5 fixtures**.
+- **Golden byte-parity:** all 5 committed `examples/` goldens (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) remain **byte-identical** — none regenerated.
+- **Byte-parity / guardrail preservation:** `evaluateFieldIntervals` keeps the legacy span byte-for-byte when `paddingToken`/`spanMode` are omitted (`"span"` default; `startRefId === endRefId` still uses the `minSpan` fallback); `zone.frame` is an additive role and does not alter `zone.lane`/`zone.boundary`; the §4 rule only *adds* `zone.*` transparency to `collectLabelObstacles`, leaving `collectLaneDividers` / `isLaneLikeRegion` / `collectObstaclesForPath` unchanged. New tests: schema marker + interval-field acceptance/rejection, renderer hollow-marker `<defs>`, `interval-span.test.ts` (padded span, positional bands on both axes, order-independent 2-D span, golden activation-bar parity), grouping-zone label transparency, and dual-axis interval referential integrity.
+- **Pre-existing, out-of-scope fix (user-approved):** the committed `opencode.json` `websearch` property (added in `c9045ad`, which had left `npm test` red before this session) is now reflected in `packages/mcp-server/__tests__/mcp-server.test.ts` (root subset schema allows `websearch`) and the README OpenCode snippet. No engine assertion or threshold was weakened.
+
 ### Implementation Plan
 
-#### 1. Hollow Relationship Markers (`packages/schema/`, `packages/renderer/`) [Session 1] | status: TODO
+#### 1. Hollow Relationship Markers (`packages/schema/`, `packages/renderer/`) [Session 1] | status: DONE
 
 - **Schema (`udsg.types.ts`, `udsg.schema.json`):** extend `MarkerType` with `"triangle_hollow" | "diamond_hollow" | "circle_hollow"` (mirror both `startMarker` / `endMarker` enums 1:1).
 - **Renderer (`svg-renderer.ts` `renderMarkerDef`):** add the three cases:
@@ -974,7 +983,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - **Docs:** `references/udsg-spec.md` constraint table (+ note: mounted regions remain connectable routing targets and solid label obstacles); `references/udsg-recipes.md` "Border-mounted ports/tabs" recipe (compile/solve `warnings: []`).
 - **Tests (`packages/solver/__tests__/`):** right-edge port at `at: 0.5` straddles (`cx === parent.right`), top-edge tab at `at: 0.1`, additive offset, interval-locked axis preserved, topological Dagre ranking across port-to-port edges + straight collinear fast-path into a `12×12` port, mount on a `stack_v`-contained child, `REGION_OVERLAP` empty for parent+port, deterministic repeated solves; schema + integrity tests (including order-independent `contain`/`mount` conflict and `mount` cycle rejection).
 
-#### 3. `IntervalConstraint` Span Generalization — `paddingToken` + `spanMode` (`packages/schema/`, `packages/solver/pass2-fields.ts`) [Session 1] | status: TODO
+#### 3. `IntervalConstraint` Span Generalization — `paddingToken` + `spanMode` (`packages/schema/`, `packages/solver/pass2-fields.ts`) [Session 1] | status: DONE
 
 - **Schema:** additive `paddingToken?: string` (`minLength: 1`) and `spanMode?: "span" | "at-start" | "at-end" | "center"` (default `"span"`) on `IntervalConstraint`.
 - **Semantics (`evaluateFieldIntervals`):** let `minCoord = Math.min(cStart, cEnd)`, `maxCoord = Math.max(cStart, cEnd)`, `pad = cst.paddingToken ? resolver.resolveNumericToken(cst.paddingToken, 0) : 0`, `thickness = resolver.resolveNumericToken(cst.thickness, 8)`:
@@ -988,14 +997,14 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - **Docs:** `references/udsg-spec.md` interval section (span modes, padding, center-ref semantics, paired dual-axis spans); recipes updated where frames are demonstrated.
 - **Tests:** schema (fields accepted/rejected), solver (padded span bounds; `at-start` / `at-end` / `center` band positions/sizes; activation bars byte-identical without the new fields).
 
-#### 4. Grouping-Zone Label Transparency (`packages/solver/pass4-routing.ts`) [Session 1] | status: TODO
+#### 4. Grouping-Zone Label Transparency (`packages/solver/pass4-routing.ts`) [Session 1] | status: DONE
 
 - Add a shared predicate `isGroupingZoneRegion(sceneGraph, regionId)` = `semanticRole.startsWith("zone.")` (covers `zone.boundary`, `zone.lane`, `zone.overlap.*`, new `zone.frame`).
 - In `collectLabelObstacles` (and its paired final `LABEL_OVERLAP` region loop), skip `isGroupingZoneRegion(sceneGraph, regionId)` **in addition to** keeping `laneRegionIds` / `stretchRegionIds` / `freeWrapperIds` (preserving exclusion for non-`zone.*` zero-corner stretch bands), so Path-anchored edge labels may sit inside grouping/annotation zones without triggering avoidance displacement or `LABEL_OVERLAP`. Leave `isLaneLikeRegion` / `collectLaneDividers` (`LABEL_ON_HAIRLINE` and shared-trunk `busCoord`) and path routing obstacles (`collectObstaclesForPath`) **unchanged**.
 - **Justification (documented in `udsg-spec.md`):** grouping zones already behave as transparent overlap surfaces for `REGION_OVERLAP` (zone-vs-non-zone exemption); making them transparent to in-content edge labels is the same general annotation semantics — not an ad-hoc exemption. Frames (combined fragments), flowchart groups, and Venn zones all contain labels legitimately.
 - **Tests:** label inside a `zone.boundary` group and inside a `zone.frame` → no `LABEL_OVERLAP`; label overlapping a non-zone card still warns; existing recipe/golden warnings stay clean.
 
-#### 5. Polish: `folded_corner` Shape, Glyph Underline, `person` Icon, `zone.frame` Role (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`) [Session 1: `zone.frame`; Session 3: rest] | status: TODO
+#### 5. Polish: `folded_corner` Shape, Glyph Underline, `person` Icon, `zone.frame` Role (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`) [Session 1: `zone.frame`; Session 3: rest] | status: TODO (`zone.frame` DONE in Session 1; `folded_corner` / glyph underline / `person` icon remain TODO)
 
 - **`folded_corner` parametric shape:**
   - Schema: add `"folded_corner"` to the parametric `shape` enum + optional `foldRatio?: number` (`minimum: 0.05`, `maximum: 0.45` in `udsg.schema.json`, matching solver clamp; default `0.18`, fold corner top-right). Also add `"folded_corner"` and optional `foldRatio?: number` to `FlowchartNodeShape` / `FlowchartNode` (`packages/compiler/macros/flowchart.macro.ts`) for parity with `circle` and `trapezoid`.

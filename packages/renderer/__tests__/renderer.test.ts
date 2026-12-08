@@ -316,6 +316,143 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
     expect(idxGlyphZ5).toBeLessThan(idxRegHigh);
   });
 
+  it("emits hollow relationship marker <defs> (triangle_hollow | diamond_hollow | circle_hollow) with fill='none' and start/end orientation", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_a: {
+            id: "reg_a",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 40 },
+            clipChildren: false,
+          },
+          reg_b: {
+            id: "reg_b",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 40 },
+            clipChildren: false,
+          },
+          reg_c: {
+            id: "reg_c",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 40 },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          path_gen: {
+            id: "path_gen",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_a"] },
+            end: { targetIds: ["reg_b"] },
+            startMarker: "none",
+            endMarker: "triangle_hollow",
+          },
+          path_agg: {
+            id: "path_agg",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_a"] },
+            end: { targetIds: ["reg_b"] },
+            startMarker: "triangle_hollow",
+            endMarker: "diamond_hollow",
+          },
+          path_lollipop: {
+            id: "path_lollipop",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_b"] },
+            end: { targetIds: ["reg_c"] },
+            startMarker: "circle_hollow",
+            endMarker: "none",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_a", "reg_b", "reg_c"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.xxl",
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(scene);
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    const svg = renderSvg(solveSceneGraph(scene, resolver));
+
+    // All three hollow marker types are emitted (both orientations where used)
+    expect(svg).toContain("marker_triangle_hollow_end_");
+    expect(svg).toContain("marker_triangle_hollow_start_");
+    expect(svg).toContain("marker_diamond_hollow_end_");
+    expect(svg).toContain("marker_circle_hollow_start_");
+
+    // triangle_hollow: closed, stroked, unfilled, rounded joins
+    const tri =
+      svg.match(
+        /<marker id="marker_triangle_hollow_end_[^"]*"[^>]*>(.*?)<\/marker>/
+      )?.[1] ?? "";
+    expect(tri).toContain('fill="none"');
+    expect(tri).toContain(" Z\"");
+    expect(tri).toContain('stroke-linejoin="round"');
+    expect(tri).not.toContain('fill="#');
+
+    // diamond_hollow & circle_hollow are also transparent
+    const diamond =
+      svg.match(
+        /<marker id="marker_diamond_hollow_end_[^"]*"[^>]*>(.*?)<\/marker>/
+      )?.[1] ?? "";
+    expect(diamond).toContain('fill="none"');
+    const circle =
+      svg.match(
+        /<marker id="marker_circle_hollow_start_[^"]*"[^>]*>(.*?)<\/marker>/
+      )?.[1] ?? "";
+    expect(circle).toContain('fill="none"');
+
+    // Deterministic output
+    expect(renderSvg(solveSceneGraph(scene, resolver))).toBe(svg);
+  });
+
   it("emits <clipPath> masks for clipChildren: true and fill-rule='evenodd' for BooleanGeometry & boundary_driven Regions", () => {
     const hybridScene: UniversalDiagramSceneGraph = {
       version: "1.0.0",

@@ -202,6 +202,15 @@
       "cornerRadius": "{primitives.radius.none}"
     },
 
+    "zone.frame": {
+      "fill": "none",
+      "stroke": "{primitives.color.neutral.400}",
+      "strokeWidth": "{primitives.border.width.thin}",
+      "strokeDash": "{primitives.border.dash.solid}",
+      "cornerRadius": "{primitives.radius.none}",
+      "padding": "{primitives.space.sm}"
+    },
+
     "zone.overlap.venn_a": {
       "fill": "{primitives.color.neutral.700}",
       "fillOpacity": 0.08,

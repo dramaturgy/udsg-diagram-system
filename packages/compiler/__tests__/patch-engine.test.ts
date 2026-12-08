@@ -139,6 +139,86 @@ describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
     expect(withRedis.entities.paths.path_redis_db.end.targetIds).toEqual(["reg_db"]);
   });
 
+  it("accepts a dual-axis IntervalConstraint pair targeting one derived Region (paddingToken + spanMode)", () => {
+    const graph = createApiDbFlowchart();
+
+    const withFrame = applySceneGraphPatch(graph, [
+      {
+        op: "add",
+        path: "/entities/regions/reg_frame",
+        value: {
+          id: "reg_frame",
+          kind: "region",
+          zIndex: 20,
+          semanticRole: "zone.frame",
+          fieldId: "field_root",
+          definition: { mode: "derived", sourceOperatorId: "cst_frame_x" },
+          clipChildren: false,
+        },
+      },
+      {
+        op: "add",
+        path: "/operators/constraints/-",
+        value: {
+          id: "cst_frame_x",
+          type: "interval",
+          targetRegionId: "reg_frame",
+          axis: "x",
+          startRefId: "reg_api",
+          endRefId: "reg_db",
+          thickness: "space.none",
+          paddingToken: "space.xl",
+          spanMode: "span",
+        },
+      },
+      {
+        op: "add",
+        path: "/operators/constraints/-",
+        value: {
+          id: "cst_frame_y",
+          type: "interval",
+          targetRegionId: "reg_frame",
+          axis: "y",
+          startRefId: "reg_api",
+          endRefId: "reg_db",
+          thickness: "space.none",
+          paddingToken: "space.sm",
+          spanMode: "center",
+        },
+      },
+    ]);
+
+    expect(isValidSceneGraph(withFrame)).toBe(true);
+    const intervals = withFrame.operators.constraints.filter(
+      (c) => c.type === "interval"
+    );
+    expect(intervals).toHaveLength(2);
+    // The input graph is untouched (no interval constraints in the base flowchart)
+    expect(graph.operators.constraints.some((c) => c.type === "interval")).toBe(
+      false
+    );
+
+    // A dangling second interval reference is still rejected
+    expect(() =>
+      applySceneGraphPatch(graph, [
+        {
+          op: "add",
+          path: "/operators/constraints/-",
+          value: {
+            id: "cst_frame_broken",
+            type: "interval",
+            targetRegionId: "reg_db",
+            axis: "x",
+            startRefId: "reg_api",
+            endRefId: "reg_missing",
+            thickness: 8,
+            spanMode: "at-end",
+          },
+        },
+      ])
+    ).toThrow(ReferentialIntegrityError);
+  });
+
   describe("rejects edits that leave dangling EntityID references without mutating input", () => {
     it("rejects removing a Region still referenced by a Path or ContainConstraint", () => {
       // Case A: Region referenced by BOTH a Path endpoint and a ContainConstraint

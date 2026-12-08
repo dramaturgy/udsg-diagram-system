@@ -168,6 +168,20 @@ function renderMarkerDef(spec: MarkerSpec): string {
       return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(tipX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(backX)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(backX)} ${fmt(yBot)}" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linecap="round" stroke-linejoin="round"/></marker>`;
     }
 
+    case "triangle_hollow": {
+      // Closed hollow triangle inset by `pad` so the stroke never clips the viewBox.
+      const pad = sw * 0.6;
+      const yTop = size * 0.15;
+      const yBot = size * 0.85;
+      if (placement === "end") {
+        const tipX = Math.max(pad, size - pad);
+        return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(tipX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(pad)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(pad)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
+      }
+      const tipX = pad;
+      const backX = Math.max(pad, size - pad);
+      return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(tipX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(backX)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(backX)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
+    }
+
     case "diamond": {
       const yTop = size * 0.14;
       const yBot = size * 0.86;
@@ -175,10 +189,25 @@ function renderMarkerDef(spec: MarkerSpec): string {
       return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 ${fmt(half)} L ${fmt(half)} ${fmt(yTop)} L ${fmt(size)} ${fmt(half)} L ${fmt(half)} ${fmt(yBot)} Z" fill="${strokeEsc}" stroke="none"/></marker>`;
     }
 
+    case "diamond_hollow": {
+      // Hollow diamond inset by `pad` (unlike the strokeless filled `diamond`).
+      const pad = sw * 0.6;
+      const yTop = size * 0.14;
+      const yBot = size * 0.86;
+      const refX = placement === "end" ? size - sw * 0.35 : sw * 0.35;
+      return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(pad)} ${fmt(half)} L ${fmt(half)} ${fmt(yTop)} L ${fmt(size - pad)} ${fmt(half)} L ${fmt(half)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
+    }
+
     case "circle": {
       const r = Math.max(1, (size - sw) * 0.42);
       const refX = placement === "end" ? half + r : half - r;
       return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><circle cx="${fmt(half)}" cy="${fmt(half)}" r="${fmt(r)}" fill="${strokeEsc}" stroke="none"/></marker>`;
+    }
+
+    case "circle_hollow": {
+      const r = Math.max(1, (size - sw) * 0.42);
+      const refX = placement === "end" ? half + r : half - r;
+      return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><circle cx="${fmt(half)}" cy="${fmt(half)}" r="${fmt(r)}" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}"/></marker>`;
     }
 
     case "bar": {

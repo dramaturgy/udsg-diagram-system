@@ -2256,6 +2256,22 @@ function isLaneLikeRegion(
 }
 
 /**
+ * Whether a Region is a transparent grouping/annotation surface (`zone.*`:
+ * `zone.boundary`, `zone.lane`, `zone.overlap.*`, and the new `zone.frame`).
+ * Grouping zones already behave as transparent overlap surfaces for
+ * `REGION_OVERLAP`; letting in-content edge labels sit inside them is the same
+ * general annotation semantics (frames, flowchart groups, and Venn zones all
+ * legitimately contain labels).
+ */
+function isGroupingZoneRegion(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID
+): boolean {
+  const region = sceneGraph.entities.regions[regionId];
+  return Boolean(region && region.semanticRole.startsWith("zone."));
+}
+
+/**
  * Collects `zone.lane` / zero-corner stretch Region border edges as lane divider
  * "hairlines". Coincident edges (flush stacked lanes share one boundary) collapse
  * into a single divider carrying every contributing Region ID.
@@ -2369,6 +2385,7 @@ function collectLabelObstacles(
     if (freeWrapperIds.has(regionId)) continue;
     if (stretchRegionIds.has(regionId)) continue;
     if (laneRegionIds.has(regionId)) continue;
+    if (isGroupingZoneRegion(sceneGraph, regionId)) continue;
 
     const geom = pass3Regions.get(regionId);
     if (!geom) continue;

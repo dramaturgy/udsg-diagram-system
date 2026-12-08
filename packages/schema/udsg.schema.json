@@ -212,8 +212,8 @@
                 }
               }
             },
-            "startMarker": { "enum": ["none", "arrow_open", "arrow_filled", "diamond", "circle", "bar"] },
-            "endMarker": { "enum": ["none", "arrow_open", "arrow_filled", "diamond", "circle", "bar"] }
+            "startMarker": { "enum": ["none", "arrow_open", "arrow_filled", "triangle_hollow", "diamond", "diamond_hollow", "circle", "circle_hollow", "bar"] },
+            "endMarker": { "enum": ["none", "arrow_open", "arrow_filled", "triangle_hollow", "diamond", "diamond_hollow", "circle", "circle_hollow", "bar"] }
           }
         }
       ],
@@ -352,7 +352,9 @@
             "axis": { "enum": ["x", "y"] },
             "startRefId": { "$ref": "#/$defs/EntityID" },
             "endRefId": { "$ref": "#/$defs/EntityID" },
-            "thickness": { "type": ["number", "string"] }
+            "thickness": { "type": ["number", "string"] },
+            "paddingToken": { "type": "string", "minLength": 1 },
+            "spanMode": { "enum": ["span", "at-start", "at-end", "center"] }
           }
         },
         {

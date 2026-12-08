@@ -740,6 +740,98 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(withMode("equal-spacing"))).toBe(false);
   });
 
+  it("validates hollow relationship markers (triangle_hollow | diamond_hollow | circle_hollow) and rejects unknown marker types", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.paths.path_rel = {
+      id: "path_rel",
+      kind: "path",
+      zIndex: 1,
+      semanticRole: "connector.sync",
+      fieldId: "field_root",
+      curveType: "orthogonal",
+      start: { targetIds: ["reg_a"] },
+      end: { targetIds: ["reg_b"] },
+      startMarker: "diamond_hollow",
+      endMarker: "triangle_hollow",
+    };
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // circle_hollow is also accepted on either endpoint
+    const circleHollow = structuredClone(graph) as unknown as {
+      entities: { paths: Record<string, Record<string, unknown>> };
+    };
+    circleHollow.entities.paths.path_rel!.startMarker = "circle_hollow";
+    circleHollow.entities.paths.path_rel!.endMarker = "none";
+    expect(isValidSceneGraph(circleHollow)).toBe(true);
+
+    // Unknown marker type is rejected on both endpoints
+    const unknownEnd = structuredClone(graph) as unknown as {
+      entities: { paths: Record<string, Record<string, unknown>> };
+    };
+    unknownEnd.entities.paths.path_rel!.endMarker = "arrow_hollow";
+    expect(isValidSceneGraph(unknownEnd)).toBe(false);
+
+    const unknownStart = structuredClone(graph) as unknown as {
+      entities: { paths: Record<string, Record<string, unknown>> };
+    };
+    unknownStart.entities.paths.path_rel!.startMarker = "square";
+    expect(isValidSceneGraph(unknownStart)).toBe(false);
+  });
+
+  it("validates IntervalConstraint paddingToken + spanMode while rejecting invalid spanMode values", () => {
+    const base = (): UniversalDiagramSceneGraph => {
+      const g = createMinimalSceneGraph();
+      g.entities.regions.reg_band = {
+        id: "reg_band",
+        kind: "region",
+        zIndex: 1,
+        semanticRole: "entity.primary",
+        fieldId: "field_root",
+        clipChildren: false,
+        definition: { mode: "derived", sourceOperatorId: "cst_interval_band" },
+      };
+      g.operators.constraints.push({
+        id: "cst_interval_band",
+        type: "interval",
+        targetRegionId: "reg_band",
+        axis: "x",
+        startRefId: "reg_a",
+        endRefId: "reg_b",
+        thickness: "space.none",
+      });
+      return g;
+    };
+
+    // Omitted optional fields remain valid (legacy "span" default)
+    expect(isValidSceneGraph(base())).toBe(true);
+
+    // paddingToken + every spanMode is accepted
+    for (const spanMode of ["span", "at-start", "at-end", "center"]) {
+      const g = base();
+      const cst = g.operators.constraints[0] as {
+        paddingToken?: string;
+        spanMode?: string;
+      };
+      cst.paddingToken = "space.xl";
+      cst.spanMode = spanMode;
+      expect(isValidSceneGraph(g)).toBe(true);
+    }
+
+    // Unknown spanMode rejected
+    const badMode = base();
+    (
+      badMode.operators.constraints[0] as { spanMode?: string }
+    ).spanMode = "at-middle";
+    expect(isValidSceneGraph(badMode)).toBe(false);
+
+    // Empty paddingToken rejected
+    const emptyPad = base();
+    (
+      emptyPad.operators.constraints[0] as { paddingToken?: string }
+    ).paddingToken = "";
+    expect(isValidSceneGraph(emptyPad)).toBe(false);
+  });
+
   describe("rejects payloads that violate udsg.types.ts invariants", () => {
     it("rejects unsupported schema versions and missing root fields", () => {
       const wrongVersion = { ...createMinimalSceneGraph(), version: "2.0.0" };

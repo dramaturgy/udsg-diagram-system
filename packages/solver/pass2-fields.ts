@@ -173,11 +173,32 @@ function evaluateFieldIntervals(
     const minCoord = Math.min(cStart, cEnd);
     const maxCoord = Math.max(cStart, cEnd);
     const minSpan = resolver.resolveNumericToken("space.md", 16);
-    const span =
-      cst.startRefId === cst.endRefId
-        ? minSpan
-        : Math.max(0, maxCoord - minCoord);
+    const pad = cst.paddingToken
+      ? resolver.resolveNumericToken(cst.paddingToken, 0)
+      : 0;
     const thickness = resolver.resolveNumericToken(cst.thickness, 8);
+    const spanMode = cst.spanMode ?? "span";
+
+    // Along-axis placement/size (`pos`/`dim`). `"span"` (default) keeps the legacy
+    // byte-identical behavior; the positional modes emit a thin `thickness` band.
+    let pos: number;
+    let dim: number;
+    if (spanMode === "at-start") {
+      pos = minCoord - pad;
+      dim = thickness;
+    } else if (spanMode === "at-end") {
+      pos = maxCoord + pad - thickness;
+      dim = thickness;
+    } else if (spanMode === "center") {
+      pos = (minCoord + maxCoord - thickness) / 2;
+      dim = thickness;
+    } else if (cst.startRefId === cst.endRefId) {
+      pos = minCoord;
+      dim = minSpan;
+    } else {
+      pos = minCoord - pad;
+      dim = Math.max(0, maxCoord - minCoord) + 2 * pad;
+    }
 
     let locked = intervalLockedAxes.get(cst.targetRegionId);
     if (!locked) {
@@ -187,8 +208,8 @@ function evaluateFieldIntervals(
     locked.add(cst.axis);
 
     if (cst.axis === "y") {
-      box.y = minCoord;
-      box.height = span;
+      box.y = pos;
+      box.height = dim;
       if (!locked.has("x")) {
         box.width = thickness;
         const xTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.x;
@@ -205,8 +226,8 @@ function evaluateFieldIntervals(
         }
       }
     } else {
-      box.x = minCoord;
-      box.width = span;
+      box.x = pos;
+      box.width = dim;
       if (!locked.has("y")) {
         box.height = thickness;
         const yTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.y;

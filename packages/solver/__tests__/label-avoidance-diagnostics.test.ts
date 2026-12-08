@@ -67,6 +67,8 @@ function rootField(): UniversalDiagramSceneGraph["entities"]["fields"] {
 interface LabelSceneOptions {
   blockDelta: { dx: number; dy: number };
   anchorOffset?: { dx: number; dy: number };
+  /** semanticRole of the offset blocker Region (default `entity.secondary`). */
+  blockRole?: string;
 }
 
 /**
@@ -112,7 +114,12 @@ function buildLabelScene(
       regions: {
         reg_a: paramRegion("reg_a", "entity.primary", 120, 60),
         reg_b: paramRegion("reg_b", "entity.primary", 120, 60),
-        reg_block: paramRegion("reg_block", "entity.secondary", 300, 18),
+        reg_block: paramRegion(
+          "reg_block",
+          options.blockRole ?? "entity.secondary",
+          300,
+          18
+        ),
       },
       paths: {
         path_ab: {
@@ -1183,5 +1190,68 @@ describe("4-Pass Solver — Vertical Label Lateral Clearance & 48px Connector Gu
     });
     const flowchartSolved = solveSceneGraph(flowchart, createResolver());
     expect(warningsFor(flowchartSolved.warnings, "SHORT_SEGMENT")).toEqual([]);
+  });
+});
+
+// ============================================================================
+// MILESTONE-16 §4: GROUPING-ZONE LABEL TRANSPARENCY
+// ============================================================================
+
+describe("4-Pass Solver — Grouping-Zone Label Transparency (Milestone-16 §4)", () => {
+  it("lets an edge label sit inside zone.* grouping surfaces without displacement or LABEL_OVERLAP", () => {
+    for (const role of ["zone.boundary", "zone.frame", "zone.overlap.venn_a"]) {
+      const graph = buildLabelScene({
+        blockDelta: { dx: 0, dy: 2 },
+        blockRole: role,
+      });
+      assertValidSceneGraph(graph);
+      const solved = solveSceneGraph(graph, createResolver());
+      const label = solved.glyphs.glyph_lbl!;
+
+      // Grouping zones are transparent: no avoidance displacement, no LABEL_OVERLAP
+      const legacy = legacyHorizontalLabelBox(solved, "path_ab", "glyph_lbl");
+      expect(label.bounds.x, role).toBeCloseTo(legacy.x, 2);
+      expect(label.bounds.y, role).toBeCloseTo(legacy.y, 2);
+      expect(warningsFor(solved.warnings, "LABEL_OVERLAP"), role).toEqual([]);
+    }
+  });
+
+  it("exempts zone.* surfaces from LABEL_OVERLAP while a non-zone card still warns", () => {
+    const offset = { dx: 40, dy: -10 };
+
+    for (const role of ["zone.boundary", "zone.frame"]) {
+      const zoneSolved = solveSceneGraph(
+        buildLabelScene({
+          blockDelta: { dx: 0, dy: 2 },
+          blockRole: role,
+          anchorOffset: offset,
+        }),
+        createResolver()
+      );
+      expect(warningsFor(zoneSolved.warnings, "LABEL_OVERLAP"), role).toEqual([]);
+    }
+
+    const cardSolved = solveSceneGraph(
+      buildLabelScene({
+        blockDelta: { dx: 0, dy: 2 },
+        blockRole: "entity.secondary",
+        anchorOffset: offset,
+      }),
+      createResolver()
+    );
+    const overlaps = warningsFor(cardSolved.warnings, "LABEL_OVERLAP");
+    expect(overlaps).toHaveLength(1);
+    expect(overlaps[0]!.entityIds).toEqual(["glyph_lbl", "path_ab", "reg_block"]);
+  });
+
+  it("is deterministic across repeated solves with grouping zones", () => {
+    const graph = buildLabelScene({
+      blockDelta: { dx: 0, dy: 2 },
+      blockRole: "zone.frame",
+    });
+    const first = solveSceneGraph(graph, createResolver());
+    const second = solveSceneGraph(graph, createResolver());
+    expect(second.glyphs.glyph_lbl!.bounds).toEqual(first.glyphs.glyph_lbl!.bounds);
+    expect(second.warnings).toEqual(first.warnings);
   });
 });

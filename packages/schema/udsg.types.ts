@@ -124,7 +124,16 @@ export interface Region extends BaseEntity {
  * Zero-thickness 1D vector trajectory.
  */
 export type PathCurveType = "linear" | "orthogonal" | "bezier" | "arc";
-export type MarkerType = "none" | "arrow_open" | "arrow_filled" | "diamond" | "circle" | "bar";
+export type MarkerType =
+  | "none"
+  | "arrow_open"
+  | "arrow_filled"
+  | "triangle_hollow"
+  | "diamond"
+  | "diamond_hollow"
+  | "circle"
+  | "circle_hollow"
+  | "bar";
 
 export interface PathEndpoint {
   /** Ordered fallback list of target Entity IDs (e.g., [ActivationRegion, LifelinePath]) */
@@ -260,6 +269,19 @@ export interface IntervalConstraint {
   endRefId: EntityID;
   /** Cross-axis thickness in pixels or token reference */
   thickness: number | string;
+  /**
+   * Optional padding token applied along `axis` under `spanMode: "span"`
+   * (expands both ends) or as the outward offset for `"at-start"` / `"at-end"`.
+   */
+  paddingToken?: string;
+  /**
+   * Along-axis sizing strategy:
+   * - `"span"` (default): the derived Region spans `[minCoord - pad, maxCoord + pad]`.
+   * - `"at-start"`: a thin band of size `thickness` pinned at `minCoord - pad`.
+   * - `"at-end"`: a thin band of size `thickness` pinned at `maxCoord + pad`.
+   * - `"center"`: a thin band of size `thickness` centered between the refs.
+   */
+  spanMode?: "span" | "at-start" | "at-end" | "center";
 }
 
 export interface OffsetConstraint {
