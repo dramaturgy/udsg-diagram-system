@@ -44,7 +44,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 ## 4. Mandatory Engineering Guardrails & Sync Checklists
 
 ### Golden Fixture & Test Integrity
-- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate a golden when explicitly scoped by a milestone, and visually inspect any new or updated `.png`.
+- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate goldens when explicitly scoped by a milestone **or** an intentional user-requested renderer/asset change (e.g., SVG `@font-face` embedding, font upgrades, or theme changes) where the output diff is expected, verified, and visually inspected in `.png` (keeping `examples/__tests__/golden.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` aligned).
 - **Never Weaken Tests:** Do not relax thresholds, assertions, or warning checks to hide regressions.
 
 ### Diagnostic Discipline

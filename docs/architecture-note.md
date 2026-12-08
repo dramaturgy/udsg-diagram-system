@@ -1,116 +1,195 @@
 # UDSG Architecture Notes & Reference Specification
 
-This document captures the foundational design rationale, mathematical primitives, and domain stress-test decompositions for the **Universal Diagram Scene Graph (UDSG)**. It serves as the canonical architectural reference for implementing `packages/compiler`, `packages/solver`, and `packages/renderer`.
+This document is the canonical architectural blueprint for the **Universal Diagram Scene Graph (UDSG)** engine. It captures the foundational design thesis, package boundaries, extension rules, mathematical bedrock, 4-pass solver invariants, diagnostic principles, and token/renderer contracts.
+
+> **How to Read This Document:** UDSG is an open-ended, continuously evolving engine aimed at universal diagram support. This note separates **enduring architectural invariants** (layer boundaries, pass ordering, pure determinism, no domain leakage) from **illustrative current implementations** (today's macros, shapes, warning codes, bundled fonts, and solver constants). Treat current lists and defaults as replaceable snapshots with source-of-truth pointers—not ceilings on what UDSG can support.
 
 ---
 
-## 1. Core Architectural Thesis
+## 1. Core Architectural Thesis & End-to-End Pipeline
 
 Traditional diagramming systems fail as universal AI targets because they operate at the wrong level of abstraction:
 - **Raw SVG / Canvas Coordinates:** LLMs are strong at semantic structure and relationships, but weak at spatial math (`x, y` layout, Bézier control points, collision avoidance) and token-consistent styling.
-- **Graph-Theoretic Models (Nodes & Edges):** Boxes-and-arrows models handle flowcharts and network topologies well, but break down on Sankey ribbons, Venn intersections, radar grids, UML activation bars, and nested statecharts without special-case hacks.
+- **Graph-Theoretic Models (Nodes & Edges):** Boxes-and-arrows models handle flowcharts well, but break down on Sankey ribbons, Venn intersections, radar grids, UML activation bars, co-circular rings, and nested statecharts without special-case hacks.
 
-**UDSG solves this by separating concerns into a deterministic pipeline:**
-1. **AI Agent (Intent):** Emits high-level **Domain Macros** or **RFC 6902 JSON Patches** referencing semantic roles (`entity.primary`, `connector.async`)—never raw coordinates or hex colors.
-2. **Macro Compiler (`packages/compiler`):** Translates domain macros into a normalized Scene Graph built from **4 atomic primitives** and **2 relational operators**.
-3. **4-Pass Deterministic Solver (`packages/solver`):** Computes bottom-up intrinsic sizes, resolves multi-axis field coordinates, evaluates boolean geometry, and routes obstacle-aware paths.
-4. **Token Resolver & Renderer (`packages/tokens` + `packages/renderer`):** Binds `semanticRole` keys to an active theme dictionary and outputs crisp `.svg` / `.png` alongside a stateful `.udsg.json` sidecar file.
+**UDSG separates concerns into a deterministic five-stage pipeline:**
+1. **Declarative Intent:** A caller provides a high-level **Domain Macro**, a raw `UniversalDiagramSceneGraph`, or an **RFC 6902 JSON Patch**—referencing `semanticRole` keys and declarative constraints rather than raw coordinates or hex colors.
+2. **Macro Compiler & Integrity Gate (`packages/compiler`):** Expands domain macros into normalized atomic primitives (`compileDiagramInput` / `compileMacro`) and applies atomic RFC 6902 edits (`applySceneGraphPatch`). Both gates enforce Draft 2020-12 JSON Schema (`assertValidSceneGraph` via `Ajv2020`) and exhaustive ID/reference integrity (`assertReferentialIntegrity`).
+3. **4-Pass Deterministic Solver & Diagnostics (`packages/solver`):** `solveSceneGraph(sceneGraph, resolver)` executes Passes 1 $\rightarrow$ 4 purely and synchronously, producing a `SolvedSceneGraph` with rounded geometry and non-fatal layout diagnostics (`warnings: LayoutWarning[]`).
+4. **Token Resolver & Renderer (`packages/tokens` + `packages/renderer`):** `DesignTokenResolver` binds `semanticRole`s + `tokenOverrides` to an active `TokenDictionary`. `renderSvg` and `renderPng` serialize `SolvedSceneGraph` deterministically into `.svg` and raster `.png` outputs using repository-bundled fonts.
+5. **Delivery Surfaces (`packages/cli`, `packages/mcp-server`, `packages/opencode-plugin`):** Standalone `udsg` CLI, local stdio MCP server (returning compact `layout` telemetry, `warnings[]`, and base64 PNGs), and the self-contained `opencode-plugin-udsg` bundle.
 
 ---
 
-## 2. The Bedrock Model: 4 Primitives + 2 Operators
+## 2. Package Dependency DAG & Responsibility Boundaries
 
-Every visual artifact—regardless of domain—reduces to four indivisible primitives and two relational operators.
+Workspace dependencies form a strict acyclic graph:
+
+```
+@udsg/schema  ──▶  @udsg/tokens
+      │                 │
+      ├─────────────────┼──▶  @udsg/compiler
+      │                 │           │
+      └─────────────────┼──▶  @udsg/solver  ──▶  @udsg/renderer
+                        │           │                   │
+                        └───────────┴───────────────────┴──▶  @udsg/cli
+                                                        └──▶  @udsg/mcp-server
+                                                                    │
+                                                        opencode-plugin-udsg
+```
+
+| Layer | Owns | Must Never Contain |
+| :--- | :--- | :--- |
+| **`packages/schema/`** | Canonical scene-graph types (`udsg.types.ts`), 1:1 Draft 2020-12 `udsg.schema.json`, `validator.ts` | Solver math, theme values, macro-specific types |
+| **`packages/tokens/`** | `TokenDictionary` schema, theme catalog, alias/inheritance resolver, `resolveNumericToken` | Entity geometry or rendering code |
+| **`packages/compiler/`** | Domain macros (`packages/compiler/macros/*`), style inheritance, RFC 6902 patch engine, `assertReferentialIntegrity` | Raw solver geometry, SVG serialization |
+| **`packages/solver/`** | Domain-agnostic 4-pass layout, `polygon-clipping`, `@dagrejs/dagre`, routing, `diagnostics.ts` | Macro/domain hacks (e.g., `if (id.includes("uml"))` or macro-name switches) |
+| **`packages/renderer/`** | Pure serialization of `SolvedSceneGraph` to SVG & PNG, icon registry, bundled static fonts | Layout calculations, path routing, or schema mutation |
+| **`packages/cli/`, `mcp-server/`, `opencode-plugin/`** | File I/O, CLI flags, stdio JSON-RPC framing (`stdout` JSON-RPC only; `stderr` logs), compact MCP `layout` telemetry, standalone `esbuild` bundle | Core solver or compiler logic |
+
+---
+
+## 3. How UDSG Evolves: Extension Decision Protocol
+
+When extending UDSG for a new diagram family, visual idiom, or engine upgrade, follow this three-tier escalation rule:
+
+1. **Tier 1 — Compose with Existing Primitives & Constraints (New Macro in `packages/compiler/macros/`):**
+   First test whether the new domain (e.g., Gantt timelines, ER diagrams, treemaps, chord diagrams, flamegraphs, circuit schematics) can compile cleanly down to the existing 4 primitives and relational operators. Domain defaults, ID conventions, and branch style rules belong strictly in the macro layer.
+2. **Tier 2 — Generalize a Primitive, Operator, or Solver Pass (`packages/schema/` + `packages/solver/`):**
+   Only when a new domain exposes a genuine, **domain-agnostic** geometric or layout gap (just as balanced trees motivated `HierarchyConstraint`, Venn sets motivated `BooleanGeometry`, and funnels motivated `trapezoid`), extend the bedrock schema and general solver passes. Never leak diagram-specific conditionals into `packages/solver/` or `packages/renderer/`. Keep `UniversalDiagramSceneGraph.version` backward-compatible (`"1.0.0"`) for additive schema extensions.
+3. **Tier 3 — Upgrade Assets, Heuristics & Metrics (`packages/tokens/`, `packages/renderer/`, `packages/solver/`):**
+   Theme palettes, bundled font families, Pass-1 text measurement factors, Pass-4 routing heuristics, and `diagnostics.ts` thresholds are tunable engineering choices—not architectural laws. Replace or improve them freely as long as layer contracts stay synchronized (e.g., font upgrades sync Pass-1 calibration + renderer font loading + plugin asset copy; routing upgrades preserve determinism and existing golden regression tests).
+
+---
+
+## 4. The Extensible Bedrock Model: 4 Primitives + 2 Operators
+
+Every visual artifact compiles to four atomic primitives and two relational operators stored in flat `EntityID`-keyed registries (`entities.fields`, `entities.regions`, `entities.paths`, `entities.glyphs`). See `packages/schema/udsg.types.ts` for the live canonical type unions.
 
 ### A. The 4 Atomic Primitives
 
 1. **`Field` (Coordinate & Partitioning Space)**
-   - Defines how coordinates behave inside the root canvas (`parentRegionId: null`) or inside a nested container `Region`.
-   - **Modes:**
-     - `cartesian`: Standard continuous 2D `(x, y)` plane.
-     - `polar`: Radial `(r, θ)` plane defined by origin, angle sweep, and inner radius ratio.
-     - `track`: Space partitioned into discrete ordered bands (`x`, `y`, `angular`, or `radial` tracks).
-     - `topological`: Graph space governed by adjacency and flow direction (`TB`, `LR`, `BT`, `RL`).
-   - **Boundary Policy:** `strict` (opaque obstacle) or `permeable` (allows cross-boundary `Paths` to traverse parent borders).
+   - Defines coordinate rules inside the root canvas (`parentRegionId: null`) or nested inside a composite `Region` (`parentRegionId`).
+   - **Modes:** `cartesian` (2D `(x, y)`), `polar` (radial `(r, θ)` via `polarConfig`), `track` (discrete ordered bands along `x`, `y`, `angular`, or `radial` via `tracks[]`), and `topological` (layered DAG flow with `direction`: `TB` | `LR` | `BT` | `RL`).
+   - **Boundary Policy (`collisionPolicy`):** `"strict"` (opaque obstacle to external paths) or `"permeable"` (allows cross-boundary `Path`s to traverse parent borders).
 
 2. **`Region` (2D Bounded Surface)**
-   - Any closed 2D area capable of holding fill, stroke, clipping masks, or an embedded child `Field`.
+   - Closed 2D surface holding fill, stroke, `clipChildren` clipping masks, or an embedded child `Field`.
    - **Definition Modes:**
-     - `parametric`: Standard closed shapes (`rectangle`, `ellipse`, `diamond`, `hexagon`, `cylinder`).
-     - `boundary_driven`: Closed perimeter formed by an ordered loop of `Path` IDs (e.g., Sankey ribbons).
-     - `derived`: Dynamically computed by a `BooleanGeometry` operator or `Interval` constraint.
+     - `parametric`: Built-in geometric primitives (currently `rectangle`, `circle`, `ellipse`, `diamond`, `hexagon`, `cylinder`, `trapezoid` with optional `topWidthRatio`).
+     - `boundary_driven`: Closed perimeter formed by an ordered loop of `boundaryPathIds[]` (e.g., Sankey ribbons, radar series).
+     - `derived`: Dynamically materialized from a `BooleanGeometry` operator or an `IntervalConstraint` (`sourceOperatorId`).
 
 3. **`Path` (1D Trajectory)**
-   - Zero-thickness vector curve (`linear`, `orthogonal`, `bezier`, `arc`) with optional directional markers (`startMarker`, `endMarker`).
-   - Endpoints (`start`, `end`) specify an **ordered fallback array** of `targetIds[]`, allowing dynamic attachment priority.
+   - Zero-thickness vector curve (`"linear"`, `"orthogonal"`, `"bezier"`, `"arc"`) with optional directional markers (`startMarker`, `endMarker`).
+   - Endpoints (`start`, `end`) specify an **ordered fallback array** `targetIds[]`, optional `port` (`"auto" | "top" | "bottom" | "left" | "right" | "center"`), and optional normalized edge fraction `t` (`0.0–1.0`).
+   - Optional `waypoints[]` override auto-routing **only between** resolved ports—they never move an endpoint off its resolved port.
 
 4. **`Glyph` (Atomic Content Mark)**
-   - Indivisible visual content anchored to a coordinate or distributed along a `Path` / `Region`:
-     - `text`: Plain or wrapped typographic run with intrinsic line-wrapping metrics.
-     - `vector_icon`: Scalable icon referenced by `iconKey` from the icon registry.
-     - `raster_image`: Embedded external image with locked `aspectRatio`.
+   - Indivisible visual content mark with optional clockwise `rotation` (degrees): `text` (`maxWidth`, `align`), `vector_icon` (`iconKey`), or `raster_image` (`uri`, `aspectRatio`).
 
 ### B. The 2 Relational Operators
 
-1. **`BooleanGeometry`**
-   - Evaluates overlapping `Regions` within the same `Field` to produce a new first-class `derived` `Region` (which can hold its own `semanticRole`, fill, and `Glyph` labels):
-     - `union(A, B) -> C`
-     - `intersect(A, B) -> C`
-     - `subtract(A, B) -> C`
-
-2. **`SpatialConstraints`**
-   - Declarative layout equations resolved deterministically:
-     - **`contain`:** Expands `parentRegionId` to enclose `childIds[]` plus `paddingToken` (`stack_v`, `stack_h`, `grid`, `free`).
-     - **`track`:** Pins an entity to a discrete band (`trackId`) inside a `track` Field.
-     - **`anchor`:** Attaches a `Glyph` (e.g., edge label or badge) to a normalized `t` position (`0.0–1.0`) or cardinal anchor on a target `Path` or `Region`.
-     - **`interval`:** Derives a `Region`'s span along an axis (`x` or `y`) from the distance between two external references (`startRefId`, `endRefId`).
-     - **`offset`:** Maintains a fixed `(dx, dy)` delta from a `referenceEntityId`.
-     - **`distribute`:** Enforces monotonic ordering and `gapToken` spacing across a sequence of entities.
+1. **`BooleanGeometry`:** Evaluates overlapping `Region`s within the same `Field` (`union`, `intersect`, `subtract`) to populate a first-class `derived` `Region` (`outputRegionId`).
+2. **`SpatialConstraint`:** Declarative layout equations evaluated across the 4 solver passes (see `udsg.types.ts` for exact fields):
+   - **`contain`:** Expands `parentRegionId` around `childIds[]` (`stack_v`, `stack_h`, `grid`, `free`) with `paddingToken` and `gapToken`.
+   - **`track`:** Pins an entity to a discrete `trackId` (`alignInTrack`: `"start" | "center" | "end" | "stretch"`).
+   - **`anchor`:** Attaches a `Glyph` (or badge) to a `Path` (`0.0–1.0`) or `Region` (cardinal/corner presets or perimeter fraction) with optional additive `offset?: { dx, dy }`.
+   - **`interval`:** Derives a `derived` `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`.
+   - **`offset`:** Maintains a fixed top-left $\rightarrow$ top-left `(dx, dy)` delta from `referenceEntityId`.
+   - **`distribute`:** Enforces `gapToken` spacing and optional `monotonic` ordering along `"x"`, `"y"`, or `"angular"` (supporting `spacingMode`: `"equal-angle"` vs. `"equal-gap"`).
+   - **`align`:** Aligns `entityIds[1..n]` (`"start" | "center" | "end"`) to `entityIds[0]` along `"x"` or `"y"`.
+   - **`hierarchy`:** Bottom-up tree layout centering `parentId` over `childIds[]` and packing sibling subtrees along `"x"` or `"y"` with `gapToken`.
 
 ---
 
-## 3. Domain Stress-Test Decompositions
+## 5. Illustrative Domain Decompositions (Non-Exhaustive)
 
-All standard diagram types compile down to the exact same 4 primitives and 2 operators without custom solver logic:
+UDSG is designed to support arbitrary diagram types. The table below is **not** a closed catalog—it shows representative stress-tests proving how diverse visual structures decompose onto the same 4 primitives and 2 operators with zero domain-specific solver branches (current built-in macros live in `packages/compiler/macros/`):
 
-| Diagram Type | `Field` Configuration | Primitive & Operator Composition |
+| Diagram Idiom | `Field` Configuration | Primitive & Operator Composition |
 | :--- | :--- | :--- |
-| **Flowchart Swimlanes** | `mode: "track"` (horizontal or vertical lane bands) | Nodes are parametric `Regions` constrained to a lane via `track` along the cross-axis, while ordered sequentially via `distribute` / topological flow along the primary axis. |
-| **Radar Chart** | `mode: "polar"` | Axes are radial `Paths`; gridlines are concentric circular `Paths`; each data series is a `boundary_driven` polygonal `Region` whose vertices are constrained to `(r, θ)` points along each axis. |
-| **Sankey Diagram** | `mode: "track"` (columns of nodes) | Each flow ribbon is a `boundary_driven` `Region` bounded by two offset cubic Bézier `Paths` (top & bottom edges) and two vertical `Paths` (left & right caps), where vertical separation is proportional to flow scalar value. |
-| **Venn Diagram** | `mode: "cartesian"` | Base sets are overlapping circular `Regions`. A `BooleanGeometry` (`intersect`) operator generates a first-class derived `Region` for the overlap, styled with `zone.overlap.intersection` and labeled via an anchored text `Glyph`. |
-| **UML Sequence Diagram** | Hybrid `Field`: `track` X-axis (participants) + monotonic `Y`-axis (time) | **Header:** `Region` + `Glyph` pinned to `Y = 0` on `Track X`.<br>**Lifeline Stem:** Dashed vertical `Path` anchored to header bottom.<br>**Activation Bar:** Narrow `Region` with `X` centered on the stem and `Y` bounds driven by an `interval` constraint between call and return message `Paths`.<br>**Messages:** Horizontal `Paths` using fallback `targetIds: [activationRegionId, lifelinePathId]`.<br>**Self-Calls:** Child activation `Region` with an `offset` constraint (`+Δx`) and `+1` `zIndex`. |
-| **Hierarchical Statechart** | Recursive `mode: "topological"` `Fields` with `collisionPolicy: "permeable"` | **Simple State:** `Region` with `contain` constraint around text `Glyph`.<br>**Composite State:** Parent `Region` split by a separator `Path` into header `Glyph` and inner child `Field`.<br>**Parallel Regions:** Inner `Field` set to `mode: "track"` separated by dashed `Paths`.<br>**Transitions:** `Paths` that route around sibling obstacles while crossing permeable ancestor `Field` borders. |
+| **Flowcharts & Swimlanes** *(e.g., `flowchart` macro)* | `topological` (with `groups`), or `track` (cross-axis lanes + DFS forward-edge `distribute` chains + optional `column` `AlignConstraint`) | Parametric node `Region`s + `contain` labels; `zone.boundary` / flush `zone.lane` containers; `orthogonal` `Path`s + `anchor` edge labels. |
+| **Temporal Lifelines** *(e.g., `sequence` macro)* | `track` X-axis (participants) + header track + monotonic `Y` `distribute` | Participant headers; dashed `connector.lifeline` stems; `interval`-driven `derived` activation bars; `targetIds` fallback lists; `offset` self-call bars. |
+| **Polar Cycles & Satellites** *(e.g., `ring` macro)* | `polar` with `radial` + `angular` tracks | `equal-gap` angular `distribute`; `shape: "circle"` badges; port-omitted co-circular `arc` `Path`s; `connector.async` `orthogonal` satellite callouts. |
+| **Balanced Hierarchies & Trees** *(e.g., `tree` macro)* | `track` (flush tier `zone.lane` bands + margin badges) or `cartesian` | `HierarchyConstraint` subtree-span packing + depth `distribute`; explicit opposite `port` `connector.sync` edges triggering shared-trunk bus routing. |
+| **Pyramids, Funnels & Matrices** | `cartesian` (`axis: "y"` `distribute`) or 2D `track` matrix | Sloped `trapezoid` (`topWidthRatio`) tiers; flush zero-gap `zone.lane` matrix bands with rotated (`rotation`) row headers. |
+| **Radial & Ribbon Charts** | `polar` (radar) / `track` columns (Sankey) | `boundary_driven` `Region`s bounded by radial/arc grid `Path`s (radar) or offset cubic `bezier` ribbons + vertical cap `Path`s (Sankey). |
+| **Set Overlaps & Nested Statecharts** | `cartesian` (Venn) or recursive `permeable` `topological` `Field`s | `BooleanGeometry` (`intersect`, `union`, `subtract`) $\rightarrow$ `derived` `zone.overlap.*` `Region`s; nested `Field`s (`parentRegionId`) with reserved header title bands. |
 
 ---
 
-## 4. The 4-Pass Deterministic Solver Pipeline
+## 6. The 4-Pass Deterministic Solver Pipeline & Invariants
 
-To eliminate circular layout dependencies (e.g., parent containers sizing around children while children align inside parents), `packages/solver` executes four strict passes in order:
+To eliminate circular layout dependencies (containers sizing around children while children align inside parents and connectors dodge final boxes), `packages/solver/solver.ts` executes four pure, synchronous passes over a deep-immutable input scene graph.
 
+### Global Solver Contract
+- Final coordinates are rounded consistently (`1e-2`, `-0` normalized to `0`), iteration orders are deterministically ID-sorted, and post-Pass-4 canvas normalization shifts fields, track bands, polygons, paths, and `shiftCurveGeometry` (including `arc` `center` coordinates) uniformly.
+- Numeric spacing, snap, and penalty constants below represent **current defaults** inside `packages/solver/`—they may be tuned as heuristics improve, provided pass invariants and determinism hold.
+
+### Pass Boundaries & Pass-to-Pass Guardrails
 1. **Pass 1 — Bottom-Up Intrinsic Measurement (`pass1-measure.ts`):**
-   - Measure leaf `Glyphs` (text line-wrapping using resolved font tokens, icon aspect ratios).
-   - Propagate `contain` constraints from innermost leaf `Regions` upward to compute minimum bounding boxes for all composite containers.
+   - Measures `Glyph`s deterministically: character-advance word-wrapping calibrated to the renderer's bundled static fonts, icon/image aspect ratios, and rotated AABB bounds ($W = w_0 |\cos\theta| + h_0 |\sin\theta|,\ H = w_0 |\sin\theta| + h_0 |\cos\theta|$) while preserving `unrotatedWidth` and `unrotatedHeight` for the renderer.
+   - Evaluates `ContainConstraint`s post-order (`stack_v`, `stack_h`, `grid`, `free`) with inscribed-bounds expansions for non-rectangular shapes (`diamond`, `ellipse`, `hexagon`, `cylinder`, `trapezoid`, and 1:1 `diameter` locking for `circle`).
+   - Reserves **top header bands** (`headerBandHeight`, `headerMinWidth`) on container `Region`s hosting both child `Region`s and a `"top"` / `"top-left"` / `"top-right"` anchored title `Glyph`.
+
 2. **Pass 2 — Top-Down Field & Constraint Solve (`pass2-fields.ts`):**
-   - Resolve `track`, `distribute`, `offset`, and `interval` constraints within each `Field` (Cartesian, Polar, Track, or Topological DAG via `@dagrejs/dagre`).
+   - Solves `topological` (`@dagrejs/dagre` + compound clusters), `track` (unified X/Y tracks, zero-gap `zone.lane` / `cornerRadius === 0` flush stacking, margin badge gutters), `cartesian`, and `polar` fields (content-proportional tight bounds + damped fixed-point `equal-gap` exact circle-occlusion coverage `ringArcCoverage` with uniform fallback to prevent $2\pi$ overflow).
+   - Evaluates `HierarchyConstraint` (bottom-up asymmetric subtree spans, odd-fan-out middle-child centering vs. even midpoint centering, cycle guard) immediately before `AlignConstraint` (`entityIds[0]` anchor).
+   - Evaluates `IntervalConstraint` and `OffsetConstraint` (`top-left → top-left`), then propagates nested embedded child `Field` coordinates (`parentRegionId`).
+   - **Guardrail #2 (`intervalLockedAxes`):** `OffsetConstraint`, `AlignConstraint`, and `HierarchyConstraint` must never overwrite an axis owned by an `IntervalConstraint` (preserving derived span geometry such as UML self-call bars).
+   - **Guardrail #4 (Deferred Anchors):** All `AnchorConstraint`s are deferred to Pass 4 so labels and titles attach to finalized geometry.
+
 3. **Pass 3 — Boolean Geometry Evaluation (`pass3-booleans.ts`):**
-   - Now that base `Region` coordinates are finalized, execute polygon clipping (`union`, `intersect`, `subtract`) to materialize `derived` `Regions`.
-4. **Pass 4 — Boundary-Aware Routing & Label Collision (`pass4-routing.ts`):**
-   - Resolve `PathEndpoint.targetIds` fallback priority lists.
-   - Route orthogonal/curved `Paths` around `strict` obstacles while traversing `permeable` parent `Fields`.
-   - Resolve `anchor` constraints for edge `Glyphs` (`t = 0.5`) with collision avoidance against path strokes.
+   - Discretizes solved `parametric`, `derived`, and `boundary_driven` `Region`s into closed polygon rings (`geometry.ts`) and evaluates `operators.booleans` (`union`, `intersect`, `subtract`) in topological dependency order via `polygon-clipping`, computing tight `BoundingBox`es and interior-verified visual centroids.
+
+4. **Pass 4 — Obstacle-Aware Routing & Anchor Placement (`pass4-routing.ts`):**
+   - **Port & Axial Precedence (Guardrail #3):** Resolves `PathEndpoint.targetIds[]` fallback lists in topological wave order. Evaluates explicit cardinal `port` locks **before** auto-port cost selection and **before** Pass-2 `pathAxialCoords` locks (preserving Pass-2 sequence axial alignment). Pointed `diamond` cardinal ports pin at `t = 0.5`; eligible shared faces distribute across `[0.2, 0.8]` sorted by opposite cross-axis coordinate.
+   - **Shared-Trunk Orthogonal Bus Routing:** Multi-path `orthogonal` `connector.sync` fan-outs with explicit opposite `port`s, exclusive face ownership, no `waypoints`/`start.t`/edge-label/`pathAxialCoords`, and sufficient forward clearance unify onto a shared `t = 0.5` stem and a crossbar bisecting the widest `zone.lane`-divider-free sub-corridor (tying toward parent), falling back cleanly to `[0.2, 0.8]` re-spread if obstructed.
+   - **Co-Circular vs. Chord-Bulge `arc` Routing:** Same-radius auto `arc`s in `polar` fields intersect $(cx, cy, R)$ directly against solved `pass3` card perimeters in cyclic stage order (`largeArcFlag = Δθ > π`), falling back to outward-bowing chord-bulge routing when obstructed or when radii/ports differ.
+   - **Routing Order, Obstacles & Polyline Hygiene:** Routes `connector.async` after non-async paths with already-routed segments as keep-out obstacles. Uses H/V channel A* respecting `strict` vs. `permeable` `Field` boundaries, stub capping (`capStubToOppositeRegion`), obstacle-free collinear snapping (preserving diamond tips), `dedupeConsecutivePoints`, and `removeReversalSpikes`.
+   - **Anchor Placement & Avoidance:** Clamps container titles inside Pass-1 header bands; insets non-container edge/corner anchors; places vertical-segment edge labels laterally on the clear side; and searches collision-free placements against non-lane `Region`s, `zone.lane` hairlines, and non-host routed segments, honoring explicit additive `AnchorConstraint.offset` directly.
 
 ---
 
-## 5. Design Tokens & Stateful Revision Protocol
+## 7. Post-Layout Diagnostics & Exemption Policy (`packages/solver/diagnostics.ts`)
 
-### Token Resolution Hierarchy
-Entities never store raw styles. `DesignTokenResolver` (`packages/tokens/token-resolver.ts`) resolves visual properties in strict precedence order:
+`solveSceneGraph` aggregates Pass-4 checks and `detectPostLayoutWarnings` into `SolvedSceneGraph.warnings: LayoutWarning[]` (deterministically sorted by code, `entityIds`, and `indices`). Diagnostics never throw, never mutate geometry, and never write to `stdout`.
+
+Current active `LayoutWarningCode`s in `packages/solver/diagnostics.ts` (extensible as new layout quality checks are added):
+- **`LABEL_OVERLAP`:** Anchored label AABB overlaps a non-lane `Region`, another anchored label, or a non-host routed segment (exempts the label's own host segment, `zone.lane`/wrapper regions, and own endpoint proximity).
+- **`LABEL_ON_HAIRLINE`:** Anchored label AABB straddles a `zone.lane` divider line.
+- **`WAYPOINT_STALE`:** Explicit `waypoints[]` point falls outside the expanded union AABB of `start`/`end` regions.
+- **`SEGMENT_ON_BORDER`:** Non-endpoint routed segment runs along a `Region` border (exempts own `start`/`end` target `Region`s).
+- **`PATH_COLLINEAR_OVERLAP`:** Distinct segments share a collinear overlap (exempts only `(0,0)` shared stem and `(1,1)` shared crossbar for same-group emitted shared-trunk bus paths).
+- **`PATH_CROSSING`:** Distinct routed segments intersect strictly in both interiors (shared endpoints, T-junctions, and collinear overlaps excluded).
+- **`SHORT_SEGMENT`:** Non-UML `orthogonal`/`linear` polyline connector total routed length falls below the minimum connector threshold (`MIN_CONNECTOR_SEGMENT_PX`, currently `48px`; excludes sampled `bezier`/`arc` geometry, explicit `waypoints[]`, and UML lifelines/`derived` activation targets).
+- **`REGION_OVERLAP`:** Peer `Region`s in the same `Field` have non-trivial polygon intersection (exempts direct/transitive `contain` and nested-`Field` ancestry, `derived`/`boundary_driven` regions, and `zone.overlap.*`).
+
+> **Architectural Rule:** Never add ad-hoc detector exemptions to silence a warning from a macro or layout change—tune the macro or routing so the solved geometry is genuinely clean.
+
+---
+
+## 8. Design Tokens, Renderer, Fonts & Stateful Revision Protocol
+
+### Token Resolution Hierarchy (`packages/tokens/token-resolver.ts`)
+`DesignTokenResolver` resolves visual properties deterministically in strict precedence order:
 1. `DEFAULT_FALLBACK_STYLE`
-2. Base `semanticRole` inheritance (e.g., `entity.status.danger` inherits unset properties from `entity.primary`)
-3. Active `TokenDictionary` alias dereferencing (`{primitives.color.blue.500}`)
-4. Entity-level `tokenOverrides` (used for surgical user highlights)
+2. Hierarchical `semanticRole` inheritance (e.g., `entity.status.danger` $\rightarrow$ `entity.primary`; `zone.lane` $\rightarrow$ `zone.boundary`)
+3. Active `TokenDictionary` multi-hop alias dereferencing (`{primitives.color.blue.500}`, and shorthand `resolveNumericToken("space.md")` $\rightarrow$ `"{primitives.space.md}"`)
+4. Entity-level `tokenOverrides` (explicit overrides)
 
-### Sidecar State & JSON Patch Workflow
-- Every rendered asset (`docs/diagram.svg` / `docs/diagram.png`) is paired with a normalized **`docs/diagram.udsg.json`** sidecar file.
-- Because `entities` are stored as flat dictionaries keyed by `EntityID`, user edit requests compile into **RFC 6902 JSON Patch** operations (`add`, `replace`, `remove`) validated by `packages/compiler/patch-engine.ts` for referential integrity before re-running Passes 1–4.
+Canonical semantics distinguish neutral surface cards (`entity.primary`) from theme highlights (`entity.accent`) and zero-gap flush bands (`zone.lane`).
+
+### Deterministic Renderer & Bundled Font Contract (`packages/renderer/`)
+- **Paint Order & SVG $\rightarrow$ PNG Pipeline (`svg-renderer.ts` $\rightarrow$ `png-renderer.ts`):** `renderSvg` emits `<defs>` directional `<marker orient="auto">` definitions, `<clipPath id="clip_<regionId>">` masks, and any font/style declarations, then paints elements in strict `(zIndex ASC, primitiveOrder ASC, id ASC)` order with `1e-2`-rounded coordinates and XML-escaped attributes. `renderPng(solved)` rasterizes the output of `renderSvg(solved)` directly via `@resvg/resvg-js`, so any SVG `<defs>`/`<style>` additions (e.g., `@font-face` rules) must remain **byte-deterministic** and preserve `Resvg` rasterization parity.
+- **Rotation Transform Ordering:** Lays out `<text>`/`<tspan>` lines, edge-label `<rect>` pills, `vector_icon` groups, and `<image>` bounds inside `(unrotatedWidth, unrotatedHeight)` centered at `(cx, cy)` before applying `transform="rotate(<deg> <cx> <cy>)"`.
+- **Shared Bundled Font & OpenType Parity Contract (`packages/renderer/`):** Bundled font files live under `packages/renderer/fonts/` (mirrored into `packages/opencode-plugin/fonts/` by `build.mjs`) and are resolved relative to the renderer module across source/Vitest, `dist/`, and standalone plugin bundles. PNG rasterization sets **`loadSystemFonts: false`** so OS fonts never leak into renders. Note the distinction between **OpenType `name`-table families** (used by `resvg`'s `fontFiles`—why `normalizeSvgFontFamily` appends OpenType family names such as `"Inter 18pt"`) and **CSS `font-family` bindings** (e.g., if SVG rendering adds `@font-face` rules); SVG font delivery/portability remains flexible as long as SVG and PNG stay visually aligned. Built-in themes and bundled fonts may be swapped, upgraded, or expanded at any time, provided three invariants stay in sync:
+  1. The `packages/renderer/` font files and loader/registry (currently in `png-renderer.ts`, shareable with `svg-renderer.ts`, plus `packages/opencode-plugin/build.mjs` asset copy).
+  2. Theme `fontFamily` tokens (`packages/tokens/themes/`) and OpenType/CSS family mapping (`normalizeSvgFontFamily` / any `@font-face` declarations in `svg-renderer.ts`).
+  3. Character-advance measurement calibration in `packages/solver/pass1-measure.ts`.
+
+### Sidecar State, Patching & MCP Telemetry
+- Every rendered diagram keeps its companion `<name>.udsg.json` (`version: "1.0.0"`).
+- Structural or style edits compile into **RFC 6902 JSON Patch** operations (`packages/compiler/patch-engine.ts`), atomically gated by `Ajv2020` and `assertReferentialIntegrity` before re-running Passes 1–4.
+- `packages/mcp-server/` exposes a compact `layout` summary (`regions`/`glyphs` AABBs and `paths` `startPort`/`endPort`/`bendCount`) plus `warnings[]` directly from `SolvedSceneGraph` so callers verify geometry without parsing `.svg` output.
