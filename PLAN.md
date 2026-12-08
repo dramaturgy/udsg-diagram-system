@@ -899,6 +899,8 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ## Milestone-16 — `v1.3.0` Tier-2 Primitives for UML Structure & Frames | status: PLAN
 
+**Commit:** `563d86d` (Plan refinement)
+
 ### Scope (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/tokens/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`)
 
 **Why:** the audit (read-only probes against built `v1.2.5` packages) found six enum-sized gaps that block clean UML structure/frame composition: missing hollow relationship markers, no declarative border-mounted connectable sub-regions (ports/pins/tabs), no padded/positional span mode for derived frames (`alt`/`opt`/`ref`), grouping zones that block edge labels (`LABEL_OVERLAP`) inside frames/groups, no folded-corner surface for notes, and no `person`/`zone.frame` assets.
