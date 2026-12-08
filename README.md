@@ -62,7 +62,7 @@ LLMs are great at understanding system structure and relationships, but notoriou
 
 - **2 Relational Operators:**
   - **`BooleanGeometry`**: `union`, `intersect`, `subtract` (turns overlapping regions like Venn intersections into first-class styleable regions).
-  - **`SpatialConstraints`**: `contain`, `track`, `anchor`, `interval`, `offset`, `distribute`.
+  - **`SpatialConstraints`**: `contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`.
 
 ---
 

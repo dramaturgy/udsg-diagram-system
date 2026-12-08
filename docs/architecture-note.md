@@ -76,17 +76,17 @@ Every visual artifact compiles to four atomic primitives and two relational oper
 2. **`Region` (2D Bounded Surface)**
    - Closed 2D layout surface holding fill, stroke, `clipChildren` clipping masks, or an embedded child `Field`. Every `Region` maintains a closed 2D boundary polygon (`geometry.ts`) for Pass-1 inscribed sizing, Pass-3 boolean clipping, Pass-4 port/obstacle geometry, and `<clipPath>` masking; `svg-renderer.ts` may pair that closed footprint with composite `<g>` strokes (e.g., secondary rims, double borders, or selective open/parallel strokes over a filled surface, mirroring `cylinder`'s `bodyPath` + `rimPath` pattern).
    - **Definition Modes:**
-     - `parametric`: Built-in geometric primitives (currently `rectangle`, `circle`, `ellipse`, `diamond`, `hexagon`, `cylinder`, `trapezoid` with optional `topWidthRatio`).
+     - `parametric`: Built-in geometric primitives (currently `rectangle`, `circle`, `ellipse`, `diamond`, `hexagon`, `cylinder`, `trapezoid` with optional `topWidthRatio`, and `folded_corner` with optional `foldRatio`).
      - `boundary_driven`: Closed perimeter formed by an ordered loop of `boundaryPathIds[]` (e.g., Sankey ribbons, radar series).
      - `derived`: Dynamically materialized from a `BooleanGeometry` operator or an `IntervalConstraint` (`sourceOperatorId`).
 
 3. **`Path` (1D Trajectory)**
-   - Zero-thickness vector curve (`"linear"`, `"orthogonal"`, `"bezier"`, `"arc"`) with optional directional markers (`startMarker`, `endMarker`).
+   - Zero-thickness vector curve (`"linear"`, `"orthogonal"`, `"bezier"`, `"arc"`) with optional directional markers (`startMarker`, `endMarker`): filled/open arrows, hollow/filled `triangle`/`diamond`/`circle` relationship heads (`triangle_hollow`, `diamond_hollow`, `circle_hollow`), and `bar`.
    - Endpoints (`start`, `end`) specify an **ordered fallback array** `targetIds[]`, optional `port` (`"auto" | "top" | "bottom" | "left" | "right" | "center"`), and optional normalized edge fraction `t` (`0.0–1.0`).
    - Optional `waypoints[]` override auto-routing **only between** resolved ports—they never move an endpoint off its resolved port.
 
 4. **`Glyph` (Atomic Content Mark)**
-   - Indivisible visual content mark with optional clockwise `rotation` (degrees): `text` (`maxWidth`, `align`), `vector_icon` (`iconKey`), or `raster_image` (`uri`, `aspectRatio`).
+   - Indivisible visual content mark with optional clockwise `rotation` (degrees): `text` (`maxWidth`, `align`, `decoration: "none" | "underline"`), `vector_icon` (`iconKey`), or `raster_image` (`uri`, `aspectRatio`). Underlines are emitted as explicit per-line strokes (rasterizers ignore SVG `text-decoration`).
 
 ### B. The 2 Relational Operators
 
@@ -95,11 +95,12 @@ Every visual artifact compiles to four atomic primitives and two relational oper
    - **`contain`:** Expands `parentRegionId` around `childIds[]` (`stack_v`, `stack_h`, `grid`, `free`) with `paddingToken` and `gapToken`.
    - **`track`:** Pins an entity to a discrete `trackId` (`alignInTrack`: `"start" | "center" | "end" | "stretch"`).
    - **`anchor`:** Attaches a `Glyph` (or badge) to a `Path` (`0.0–1.0`) or `Region` (cardinal/corner presets or perimeter fraction) with optional additive `offset?: { dx, dy }`.
-   - **`interval`:** Derives a `derived` `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`.
+   - **`interval`:** Derives a `derived` `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`, with optional `paddingToken` (span expansion / outward offset) and `spanMode` (`"span" | "at-start" | "at-end" | "center"` for thin positional bands); one interval per axis composes a 2-D span.
    - **`offset`:** Maintains a fixed top-left $\rightarrow$ top-left `(dx, dy)` delta from `referenceEntityId`.
    - **`distribute`:** Enforces `gapToken` spacing and optional `monotonic` ordering along `"x"`, `"y"`, or `"angular"` (supporting `spacingMode`: `"equal-angle"` vs. `"equal-gap"`).
    - **`align`:** Aligns `entityIds[1..n]` (`"start" | "center" | "end"`) to `entityIds[0]` along `"x"` or `"y"`.
    - **`hierarchy`:** Bottom-up tree layout centering `parentId` over `childIds[]` and packing sibling subtrees along `"x"` or `"y"` with `gapToken`.
+   - **`mount`:** Straddles `entityId` (a port/pin/tab `Region`) on a named edge of `parentRegionId` (`position`, optional `at` edge fraction, optional additive `offset`); the mounted `Region` stays a connectable routing target (auto ports bias toward `mount.position`) and its declared straddle is ancestry-exempt from `REGION_OVERLAP`.
 
 ---
 
@@ -116,6 +117,7 @@ UDSG is designed to support arbitrary diagram types. The table below is **not** 
 | **Pyramids, Funnels & Matrices** | `cartesian` (`axis: "y"` `distribute`) or 2D `track` matrix | Sloped `trapezoid` (`topWidthRatio`) tiers; flush zero-gap `zone.lane` matrix bands with rotated (`rotation`) row headers. |
 | **Radial & Ribbon Charts** | `polar` (radar) / `track` columns (Sankey) | `boundary_driven` `Region`s bounded by radial/arc grid `Path`s (radar) or offset cubic `bezier` ribbons + vertical cap `Path`s (Sankey). |
 | **Set Overlaps & Nested Statecharts** | `cartesian` (Venn) or recursive `permeable` `topological` `Field`s | `BooleanGeometry` (`intersect`, `union`, `subtract`) $\rightarrow$ `derived` `zone.overlap.*` `Region`s; nested `Field`s (`parentRegionId`) with reserved header title bands. |
+| **UML Classifiers, Notes & Frames** | `cartesian` (diagonal `interval` bounds) or `topological` | Compartment box = one `Region` + same-region `linear` divider `Path`s; hollow marker relationship `Path`s (`triangle_hollow` / `diamond_hollow` / `circle_hollow`); `folded_corner` note `Region`s; `mount` ports/tabs; `zone.frame` frames (`derived` + dual-axis `interval` + guard `anchor`); `text` `decoration: "underline"` object names. |
 
 ---
 
@@ -130,7 +132,7 @@ To eliminate circular layout dependencies (containers sizing around children whi
 ### Pass Boundaries & Pass-to-Pass Guardrails
 1. **Pass 1 — Bottom-Up Intrinsic Measurement (`pass1-measure.ts`):**
    - Measures `Glyph`s deterministically: character-advance word-wrapping calibrated to the renderer's bundled static fonts, icon/image aspect ratios, and rotated AABB bounds ($W = w_0 |\cos\theta| + h_0 |\sin\theta|,\ H = w_0 |\sin\theta| + h_0 |\cos\theta|$) while preserving `unrotatedWidth` and `unrotatedHeight` for the renderer.
-   - Evaluates `ContainConstraint`s post-order (`stack_v`, `stack_h`, `grid`, `free`) with inscribed-bounds expansions for non-rectangular shapes (`diamond`, `ellipse`, `hexagon`, `cylinder`, `trapezoid`, and 1:1 `diameter` locking for `circle`).
+   - Evaluates `ContainConstraint`s post-order (`stack_v`, `stack_h`, `grid`, `free`) with inscribed-bounds expansions for non-rectangular shapes (`diamond`, `ellipse`, `hexagon`, `cylinder`, `trapezoid`, `folded_corner`, and 1:1 `diameter` locking for `circle`).
    - Reserves **top header bands** (`headerBandHeight`, `headerMinWidth`) on container `Region`s hosting both child `Region`s and a `"top"` / `"top-left"` / `"top-right"` anchored title `Glyph`.
 
 2. **Pass 2 — Top-Down Field & Constraint Solve (`pass2-fields.ts`):**
@@ -164,7 +166,7 @@ Current active `LayoutWarningCode`s in `packages/solver/diagnostics.ts` (extensi
 - **`PATH_COLLINEAR_OVERLAP`:** Distinct segments share a collinear overlap (exempts only `(0,0)` shared stem and `(1,1)` shared crossbar for same-group emitted shared-trunk bus paths).
 - **`PATH_CROSSING`:** Distinct routed segments intersect strictly in both interiors (shared endpoints, T-junctions, and collinear overlaps excluded).
 - **`SHORT_SEGMENT`:** Non-UML `orthogonal`/`linear` polyline connector total routed length falls below the minimum connector threshold (`MIN_CONNECTOR_SEGMENT_PX`, currently `48px`; excludes sampled `bezier`/`arc` geometry, explicit `waypoints[]`, and UML lifelines/`derived` activation targets).
-- **`REGION_OVERLAP`:** Peer `Region`s in the same `Field` have non-trivial polygon intersection (exempts direct/transitive `contain` and nested-`Field` ancestry, `derived`/`boundary_driven` regions, and `zone.overlap.*`). Note that `ContainConstraint` encloses children *inside* parent padding while `REGION_OVERLAP` flags uncontained overlapping peers: small border-mounted marks should use `AnchorConstraint`-positioned `Glyph`s, whereas connectable border-straddling sub-regions (if needed across domains) motivate a general Tier-2 attachment constraint rather than an ad-hoc `REGION_OVERLAP` exemption.
+- **`REGION_OVERLAP`:** Peer `Region`s in the same `Field` have non-trivial polygon intersection (exempts direct/transitive `contain` and nested-`Field` ancestry, `mount` border-straddle ancestry, `derived`/`boundary_driven` regions, and a `zone.*` grouped over non-zone content). Note that `ContainConstraint` encloses children *inside* parent padding while `REGION_OVERLAP` flags uncontained overlapping peers: small border-mounted marks should use `AnchorConstraint`-positioned `Glyph`s, whereas connectable border-straddling sub-regions use the general Tier-2 `MountConstraint` (registered as ancestry) rather than an ad-hoc `REGION_OVERLAP` exemption.
 
 > **Architectural Rule:** Never add ad-hoc detector exemptions to silence a warning from a macro or layout change—tune the macro or routing so the solved geometry is genuinely clean.
 
