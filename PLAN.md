@@ -1060,9 +1060,17 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ---
 
-## Milestone-17 — `v1.3.1` `sequence` Combined Fragments (alt / opt / loop / par / ref) | status: PLAN
+## Milestone-17 — `v1.3.1` `sequence` Combined Fragments (alt / opt / loop / par / ref) | status: DONE
 
-**Commit:** `d2a6c81` (Plan refinement)
+**Commit:** `777f342` (Implementation: §0–§4 + `v1.3.1` release)
+
+### Verification (executor)
+
+- **Pre-verified findings re-confirmed** against the built `v1.3.0` packages (read-only probes): (1) a single-ref `IntervalConstraint` (`startRefId === endRefId`) ignored `paddingToken` and collapsed to `minSpan` (`16px`); (2) a non-adjacent `a → c` message emitted `PATH_CROSSING` + `LABEL_OVERLAP` against `b`'s lifeline while adjacent messages solved clean; (3) a `thickness: 1` `derived` `zone.frame` band rendered as a crisp `1px` dashed rule.
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **24 files / 220 tests** (baseline 24/213; +7: 2 in `interval-span.test.ts`, 5 in `sequence.macro.test.ts`), `npm run test:schema` **19 tests**, `npm run test:golden` **6 fixtures**.
+- **Golden byte-parity:** all 5 existing `examples/` goldens (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) remain **byte-identical** — none regenerated. `examples/sequence-fragments.{macro.json,udsg.json,svg,png}` is a **newly committed** 6th golden (`alt` with two operands + nested `opt` + `ref`), `warnings: []` and visually verified (crisp dashed divider, tab/guard clearance, nested frame strictly inside the outer frame, opaque `ref` box hiding dashed lifelines, no overlapping frames).
+- **Determinism:** fragment compilation, solves, and the golden render re-run byte-identically (`JSON.stringify` / `Buffer.compare`); `fragments` omitted/empty compiles byte-identically to the pre-M17 output.
+- **Guardrail preservation:** no `LayoutWarningCode` or `packages/solver/diagnostics.ts` change; the divider uses `semanticRole: "zone.frame"` (never `zone.lane`, never a `Path`) and `thickness: 1`; `evaluateFieldIntervals` keeps the legacy single-ref `minSpan` byte-for-byte when `paddingToken` is omitted (activation bars untouched).
 
 ### Scope (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`, `packages/compiler/macros/sequence.macro.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
 
@@ -1081,14 +1089,14 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ### Implementation Plan
 
-#### 0. Single-Ref `IntervalConstraint` Padding Fix (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/interval-span.test.ts`) | status: TODO
+#### 0. Single-Ref `IntervalConstraint` Padding Fix (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/interval-span.test.ts`) | status: DONE
 
 - In `evaluateFieldIntervals` (`pass2-fields.ts:285-291`), when `spanMode === "span"` and `cst.startRefId === cst.endRefId`:
   - If `cst.paddingToken` is **omitted**, preserve the legacy `pos = minCoord; dim = minSpan;` branch unchanged (all activation bars and `examples/auth-sequence.*` remain byte-identical).
   - If `cst.paddingToken` **is** provided, resolve `pad` and emit `{ pos = minCoord - pad, dim = 2 * pad }` (matching `minCoord === maxCoord` when start/end differ).
 - Add regression cases in `packages/solver/__tests__/interval-span.test.ts`: single-ref `"span"` with `paddingToken` expands symmetrically `[c - pad, c + pad]` on both axes, while omitted `paddingToken` keeps `minSpan` (`16px`).
 
-#### 1. Fragment Input & Compilation (`packages/compiler/macros/sequence.macro.ts`, `packages/compiler/index.ts`) | status: TODO
+#### 1. Fragment Input & Compilation (`packages/compiler/macros/sequence.macro.ts`, `packages/compiler/index.ts`) | status: DONE
 
 - Export `SequenceFragmentKind`, `SequenceFragmentOperand`, and `SequenceFragment` from `sequence.macro.ts` (re-exported automatically by `packages/compiler/index.ts`), and add `fragments?: SequenceFragment[]` to `SequenceMacroInput`:
   ```jsonc
@@ -1134,7 +1142,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
   - Operand invariants: `op[k].fromIdx <= op[k].toIdx`, **strict** `op[k].fromIdx > op[k - 1].toIdx` (`===` collapses divider onto message → `SEGMENT_ON_BORDER`), contiguous/bounded `op[0].fromIdx === frag.fromIdx`, `op[last].toIdx === frag.toIdx`, `op[k].fromIdx === op[k - 1].toIdx + 1`.
   - Nesting validation: fragments compose by containment; reject improperly crossing fragments (overlapping message ranges AND intersecting participant ranges where neither contains the other).
 
-#### 2. Acceptance Bar (`packages/compiler/__tests__/sequence.macro.test.ts`) | status: TODO
+#### 2. Acceptance Bar (`packages/compiler/__tests__/sequence.macro.test.ts`) | status: DONE
 
 - Compile and solve a scene with `alt` (2 operands) + nested `opt` (on an interior sub-range / message) + `ref` + single-participant/single-message `opt`; assert:
   - Solved frame, divider, tab, and guard bounds (`frame` encloses target lifelines/messages + padding; `dividers` sit strictly between operand boundary messages; `tab` sits at frame top-left clear of `glyph_msg_<from>`; nested `opt` sits strictly inside outer `alt` with disjoint borders/tabs; trailing fragment does not extend past `reg_lifeline_end`).
@@ -1142,7 +1150,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
   - Byte-identical repeated solves (`JSON.stringify` / `Buffer.compare`) and byte-identical compilation when `fragments` is omitted/empty.
   - Validation tests covering every error rule above (`[UDSG SequenceMacro]` prefix), plus `examples/auth-sequence.*` untouched & byte-identical.
 
-#### 3. Golden, Skill Docs & Recipes | status: TODO
+#### 3. Golden, Skill Docs & Recipes | status: DONE
 
 - New golden `examples/sequence-fragments.{macro.json,udsg.json,svg,png}` (`alt` with two operands + nested `opt` + `ref` frame; adjacent-lifeline messages so `warnings: []`), PNG visually verified + new 6th golden block in `examples/__tests__/golden.test.ts` (all 5 existing goldens `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart` remain strictly byte-identical).
 - Skill doc updates + bump **all 5** doc headers (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`, `references/semantic-roles.md`) from `v1.3.0` → `v1.3.1` (required by `skill-recipes.test.ts`):
@@ -1151,7 +1159,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
   - `SKILL.md`: fragments bullet in Stage 1 (`Temporal Interactions`) + Quick Reference note.
   - `references/udsg-spec.md` & `references/semantic-roles.md`: `v1.3.1` header bump (plus note on single-ref `interval` `paddingToken` expansion in `udsg-spec.md`).
 
-#### 4. Release Version Bump (`1.3.0` → `1.3.1`) & Re-bundle | status: TODO
+#### 4. Release Version Bump (`1.3.0` → `1.3.1`) & Re-bundle | status: DONE
 
 - Bump `1.3.0` → `1.3.1` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.0` → `v1.3.1` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.0` assertions → `1.3.1`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (`6` goldens), then mark Milestone-17 and all `status:` markers `DONE` with commit hash and exact test counts.
