@@ -710,3 +710,102 @@ describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
     });
   });
 });
+
+describe("EncloseConstraint referential integrity (Milestone-17 Iteration-1)", () => {
+  const region = (id: string, fieldId: string): UniversalDiagramSceneGraph["entities"]["regions"][string] => ({
+    id,
+    kind: "region",
+    zIndex: 1,
+    semanticRole: "entity.primary",
+    fieldId,
+    clipChildren: false,
+    definition: { mode: "parametric", shape: "rectangle" },
+  });
+
+  const base = (): UniversalDiagramSceneGraph => ({
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "cartesian",
+          collisionPolicy: "permeable",
+        },
+      },
+      regions: {
+        reg_a: region("reg_a", "field_root"),
+        reg_b: region("reg_b", "field_root"),
+      },
+      paths: {},
+      glyphs: {
+        glyph_a: {
+          id: "glyph_a",
+          kind: "glyph",
+          zIndex: 2,
+          semanticRole: "glyph.label.node",
+          fieldId: "field_root",
+          content: { contentType: "text", text: "A", align: "center" },
+        },
+      },
+    },
+    operators: { booleans: [], constraints: [] },
+  });
+
+  it("accepts a Region-to-Region enclose and rejects dangling/self/non-Region references", () => {
+    const valid = base();
+    valid.operators.constraints.push({
+      id: "cst_enclose",
+      type: "enclose",
+      entityId: "reg_a",
+      targetId: "reg_b",
+      axis: "x",
+    });
+    expect(validateReferentialIntegrity(valid).valid).toBe(true);
+
+    const danglingEntity = base();
+    danglingEntity.operators.constraints.push({
+      id: "cst_enclose",
+      type: "enclose",
+      entityId: "ghost",
+      targetId: "reg_b",
+      axis: "x",
+    });
+    expect(validateReferentialIntegrity(danglingEntity).valid).toBe(false);
+
+    const danglingTarget = base();
+    danglingTarget.operators.constraints.push({
+      id: "cst_enclose",
+      type: "enclose",
+      entityId: "reg_a",
+      targetId: "ghost",
+      axis: "x",
+    });
+    expect(validateReferentialIntegrity(danglingTarget).valid).toBe(false);
+
+    const self = base();
+    self.operators.constraints.push({
+      id: "cst_enclose",
+      type: "enclose",
+      entityId: "reg_a",
+      targetId: "reg_a",
+      axis: "x",
+    });
+    expect(validateReferentialIntegrity(self).valid).toBe(false);
+
+    const glyphEntity = base();
+    glyphEntity.operators.constraints.push({
+      id: "cst_enclose",
+      type: "enclose",
+      entityId: "glyph_a",
+      targetId: "reg_b",
+      axis: "x",
+    });
+    expect(validateReferentialIntegrity(glyphEntity).valid).toBe(false);
+  });
+});

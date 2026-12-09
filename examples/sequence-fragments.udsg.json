@@ -211,7 +211,7 @@
       "reg_frag_tab_alt_auth": {
         "id": "reg_frag_tab_alt_auth",
         "kind": "region",
-        "zIndex": 4,
+        "zIndex": 9,
         "semanticRole": "entity.secondary",
         "fieldId": "field_root",
         "definition": {
@@ -270,7 +270,7 @@
       "reg_frag_tab_opt_cache": {
         "id": "reg_frag_tab_opt_cache",
         "kind": "region",
-        "zIndex": 4,
+        "zIndex": 9,
         "semanticRole": "entity.secondary",
         "fieldId": "field_root",
         "definition": {
@@ -292,8 +292,8 @@
         "semanticRole": "zone.frame",
         "fieldId": "field_root",
         "definition": {
-          "mode": "derived",
-          "sourceOperatorId": "cst_frag_x_ref_verify"
+          "mode": "parametric",
+          "shape": "rectangle"
         },
         "clipChildren": false,
         "tokenOverrides": {
@@ -310,7 +310,7 @@
       "reg_frag_tab_ref_verify": {
         "id": "reg_frag_tab_ref_verify",
         "kind": "region",
-        "zIndex": 4,
+        "zIndex": 9,
         "semanticRole": "entity.secondary",
         "fieldId": "field_root",
         "definition": {
@@ -693,7 +693,7 @@
       "glyph_frag_tab_alt_auth": {
         "id": "glyph_frag_tab_alt_auth",
         "kind": "glyph",
-        "zIndex": 5,
+        "zIndex": 9,
         "semanticRole": "glyph.label.edge",
         "fieldId": "field_root",
         "content": {
@@ -717,24 +717,12 @@
       "glyph_frag_tab_opt_cache": {
         "id": "glyph_frag_tab_opt_cache",
         "kind": "glyph",
-        "zIndex": 5,
+        "zIndex": 9,
         "semanticRole": "glyph.label.edge",
         "fieldId": "field_root",
         "content": {
           "contentType": "text",
           "text": "opt [cache miss]",
-          "align": "center"
-        }
-      },
-      "glyph_frag_tab_ref_verify": {
-        "id": "glyph_frag_tab_ref_verify",
-        "kind": "glyph",
-        "zIndex": 5,
-        "semanticRole": "glyph.label.edge",
-        "fieldId": "field_root",
-        "content": {
-          "contentType": "text",
-          "text": "ref",
           "align": "center"
         }
       },
@@ -747,6 +735,18 @@
         "content": {
           "contentType": "text",
           "text": "Verify Token",
+          "align": "center"
+        }
+      },
+      "glyph_frag_tab_ref_verify": {
+        "id": "glyph_frag_tab_ref_verify",
+        "kind": "glyph",
+        "zIndex": 9,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "ref",
           "align": "center"
         }
       }
@@ -965,7 +965,8 @@
         "startRefId": "path_msg_m1_post",
         "endRefId": "path_msg_m4_ok",
         "thickness": "space.none",
-        "paddingToken": "space.xxl"
+        "paddingStartToken": "space.xxl",
+        "paddingEndToken": "space.sm"
       },
       {
         "id": "cst_contain_frag_tab_alt_auth",
@@ -987,6 +988,13 @@
           "dx": 0,
           "dy": 0
         }
+      },
+      {
+        "id": "cst_enclose_frag_tab_alt_auth",
+        "type": "enclose",
+        "entityId": "reg_frag_tab_alt_auth",
+        "targetId": "reg_frag_alt_auth",
+        "axis": "x"
       },
       {
         "id": "cst_frag_div_x_alt_auth_1",
@@ -1037,7 +1045,8 @@
         "startRefId": "path_msg_m4_ok",
         "endRefId": "path_msg_m4_ok",
         "thickness": "space.none",
-        "paddingToken": "space.xl"
+        "paddingStartToken": "space.xl",
+        "paddingEndToken": "space.sm"
       },
       {
         "id": "cst_contain_frag_tab_opt_cache",
@@ -1061,22 +1070,30 @@
         }
       },
       {
+        "id": "cst_enclose_frag_tab_opt_cache",
+        "type": "enclose",
+        "entityId": "reg_frag_tab_opt_cache",
+        "targetId": "reg_frag_opt_cache",
+        "axis": "x"
+      },
+      {
+        "id": "cst_contain_frag_ref_verify",
+        "type": "contain",
+        "parentRegionId": "reg_frag_ref_verify",
+        "childIds": [
+          "glyph_frag_ref_ref_verify"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md"
+      },
+      {
         "id": "cst_frag_x_ref_verify",
         "type": "interval",
         "targetRegionId": "reg_frag_ref_verify",
         "axis": "x",
         "startRefId": "reg_part_client",
         "endRefId": "reg_part_db",
-        "thickness": "space.none",
-        "paddingToken": "space.xxl"
-      },
-      {
-        "id": "cst_frag_y_ref_verify",
-        "type": "interval",
-        "targetRegionId": "reg_frag_ref_verify",
-        "axis": "y",
-        "startRefId": "path_msg_m5_audit",
-        "endRefId": "path_msg_m6_ack",
         "thickness": "space.none",
         "paddingToken": "space.xxl"
       },
@@ -1102,11 +1119,11 @@
         }
       },
       {
-        "id": "cst_anchor_frag_ref_ref_verify",
-        "type": "anchor",
-        "entityId": "glyph_frag_ref_ref_verify",
+        "id": "cst_enclose_frag_tab_ref_verify",
+        "type": "enclose",
+        "entityId": "reg_frag_tab_ref_verify",
         "targetId": "reg_frag_ref_verify",
-        "position": "center"
+        "axis": "x"
       },
       {
         "id": "cst_distribute_timeline",
@@ -1117,6 +1134,7 @@
           "path_msg_m2_select",
           "path_msg_m3_row",
           "path_msg_m4_ok",
+          "reg_frag_ref_verify",
           "path_msg_m5_audit",
           "path_msg_m6_ack",
           "reg_lifeline_end_client"
@@ -1153,28 +1171,6 @@
         "entityIds": [
           "path_msg_m3_row",
           "path_msg_m4_ok"
-        ],
-        "axis": "y",
-        "monotonic": true,
-        "gapToken": "space.xxl"
-      },
-      {
-        "id": "cst_frag_gap_pre_ref_verify",
-        "type": "distribute",
-        "entityIds": [
-          "path_msg_m4_ok",
-          "path_msg_m5_audit"
-        ],
-        "axis": "y",
-        "monotonic": true,
-        "gapToken": "space.xxl"
-      },
-      {
-        "id": "cst_frag_gap_post_ref_verify",
-        "type": "distribute",
-        "entityIds": [
-          "path_msg_m6_ack",
-          "reg_lifeline_end_client"
         ],
         "axis": "y",
         "monotonic": true,

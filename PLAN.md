@@ -1164,6 +1164,39 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 - Bump `1.3.0` → `1.3.1` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.0` → `v1.3.1` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.0` assertions → `1.3.1`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (`6` goldens), then mark Milestone-17 and all `status:` markers `DONE` with commit hash and exact test counts.
 
+### Iteration-1 — Post-Release Review Fixes (A/B/C/D) & Learnings | status: DONE
+
+**Commit:** `TBD` (Iteration-1 fixes) — kept on `v1.3.1` (no version bump; a post-release review of the committed `examples/sequence-fragments.png`).
+
+#### Why
+
+A manual review of the rendered `sequence-fragments` golden (and the user's correction of the reviewer's mistaken "Observation D") surfaced four real defects in the M17 fragment rendering, only partly visible because the opaque `ref` box masks geometry behind it:
+
+- **A — adjacent fragment frames overlapped.** Every fragment frame padded its message range symmetrically by `space.xxl` (48px), so two adjacent outer frames needed `96px` of separation while the `m4 → m5` timeline gap is only ~73px. `alt.bottom` (418.4) sat 22.8px *below* `ref.top` (395.6); the `opt` bottom (402.4) was also inside the ref frame. `warnings: []` because `derived` frames are `REGION_OVERLAP`-exempt.
+- **B — the api activation bar painted over the `opt` tab.** Fragment tabs were `zIndex 4`, activations `6`, messages `8`, so the bar split the `opt [cache miss]` label.
+- **C — the `opt` tab overhung its frame.** The frame is interval-derived (`over: ["api"]` → `2 × space.xl = 64px`) while the tab is text-sized (~120px); nothing tied them.
+- **D — the `ref` frame contained enclosing-interaction messages.** `ref` was modeled like a range container, so `INSERT audit_log` / `1 row written` were drawn *inside* the opaque box — which is invalid UML: a `ref` is an opaque black-box placeholder that **never** contains the enclosing interaction's messages, and participating lifelines stop/resume at its edges.
+
+#### Fixes
+
+- **A — per-end `IntervalConstraint` padding (`packages/schema/`, `pass2-fields.ts`, `sequence.macro.ts`).** Added optional `paddingStartToken` / `paddingEndToken` (fall back to `paddingToken`); frames now pad the **top** `space.xxl` (clears the tab above the first message label) and the **bottom** `space.sm`. `alt.bottom`/`opt.bottom` move to `m4 + 8 = 378.4 < ref.top`, eliminating the overlap without wasting vertical space. Omitted per-end fields keep legacy behavior byte-for-byte.
+- **B — fragment tabs above lifeline artifacts.** Tab region + tab glyph `zIndex` raised `4`/`5` → `9`. Because `primitiveOrder` is regions `<` paths `<` glyphs, the tab text now paints above activations and messages.
+- **C — new general `EncloseConstraint` (`packages/schema/`, `patch-engine.ts`, `pass2-fields.ts`, `sequence.macro.ts`).** `{ type: "enclose", entityId, targetId, axis }` grows `targetId` along `axis` to enclose `entityId`, evaluated **after** `offset` placement and never shrinking the host. The macro emits `cst_enclose_frag_tab_<fragId>` so a narrow frame grows to fit its tab (the `opt` frame is now exactly `120px` wide).
+- **D — `ref` remodeled as a placeholder (`sequence.macro.ts`).** `SequenceFragment` for `kind: "ref"` now takes `afterMessageId` (not `fromMessageId`/`toMessageId`) and forbids `operands`; it emits a **parametric** opaque `zone.frame` box whose height is content-driven (`ContainConstraint` around the centered `ref` label), placed in its own `cst_distribute_timeline` slot. No `path_msg_*` lies inside it. Added a companion solver rule (**a zero cross-axis `thickness` never clobbers an intrinsic Pass-1 extent**) so an x-only interval leaves the content height intact.
+
+#### Learnings
+
+1. **OPAQUE ≠ CORRECT.** The ref box hid the `alt`/`ref` overlap (Bug A) behind its white fill and hid the enclosed messages (Bug D) — a "looks fine" render can still be geometrically/semantically wrong. Acceptance checks must assert **numeric frame disjointness** and **message/placeholder containment**, not just `warnings: []` (which cannot see `derived`-region overlaps).
+2. **Symmetric span padding is the wrong default for annotation frames.** The tab only needs top clearance; the bottom needs almost none. Asymmetric `paddingStart`/`paddingEnd` is the general fix (and useful for Gantt lead/trail spans).
+3. **A "host fits its annotation" relationship is a missing primitive.** Independent interval-sized hosts and text-sized corner tabs need an explicit `enclose` link; otherwise any wide annotation overhangs.
+4. **`ref` is a placeholder, not a container.** Its slot, opacity, and message-exclusion semantics differ fundamentally from `alt`/`opt`.
+
+#### Verification (executor)
+
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **24 files / 228 tests** (baseline 24/213 at M17 release; +15 across M17 + Iteration-1: 5 sequence-macro fragment, 2 single-ref interval, 3 per-end interval, 1 schema `enclose`/per-end, 3 solver `enclose`, 1 patch-engine `enclose`), `npm run test:schema` **20 tests**, `npm run test:golden` **6 fixtures**.
+- **Golden:** only `examples/sequence-fragments.*` regenerated (opaque `ref` placeholder between `m4`/`m5`, disjoint frames, tab fitting the frame, intact `opt` tab) and visually re-verified; the other **5** goldens remain byte-identical (`git diff --stat` shows only `sequence-fragments.*`).
+- **Determinism:** fragment compile/solve/render re-run byte-identically; `fragments` omitted/empty still byte-identical to pre-M17 output. Fragment tabs paint after activations/messages (SVG order: `reg_act_*` → `path_msg_*` → `reg_frag_tab_*`).
+
 ---
 
 ## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN

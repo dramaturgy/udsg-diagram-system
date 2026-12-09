@@ -264,8 +264,7 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
       "id": "verify",
       "kind": "ref",
       "over": ["client", "api"],
-      "fromMessageId": "m3_verified",
-      "toMessageId": "m4_res",
+      "afterMessageId": "m4_res",
       "ref": "Verify Token"
     }
   ]
@@ -280,10 +279,11 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
   - Alternatively, supply `"activations": [{ "id": "act1", "participant": "api", "startMessageId": "m1_req", "endMessageId": "m4_res" }]`.
 - **Combined fragments (`fragments[]`):**
   - `kind`: `"alt"` | `"opt"` | `"loop"` | `"par"` | `"critical"` | `"break"` | `"ref"` | `"seq"` | `"strict"` | `"ignore"` | `"assert"`.
-  - `over`: participant IDs; normalized to the declared index range (`["client","api"]`). A single participant produces a bordered frame around that one lifeline.
-  - `fromMessageId` / `toMessageId` bound the frame vertically (top edge above the first message, bottom edge below the last).
+  - `over`: participant IDs; normalized to the declared index range (`["client","api"]`). A single participant produces a bordered frame around that one lifeline (the frame grows via an `enclose` constraint to fit its folded-corner tab).
+  - Container kinds (`alt` / `opt` / `loop` / `par` / `critical` / `break` / `seq` / `strict` / `ignore` / `assert`) bound the frame with `fromMessageId` / `toMessageId` (top edge above the first message, bottom edge below the last; top padding `space.xxl`, bottom padding `space.sm`).
   - Multi-operand kinds (`alt` / `par` / `critical`) use `operands[]` (≥ 2, contiguous, covering `[fromMessageId..toMessageId]`); operand 0's `condition` renders on the tab, operands 1..k become dashed dividers with guard labels.
-  - Single-operand kinds (`opt` / `loop` / `break` / ...) use `condition` (optional) on the tab; `ref` requires `ref` (rendered centered in an opaque frame) and forbids `operands`.
+  - Single-operand kinds (`opt` / `loop` / `break` / ...) use `condition` (optional) on the tab.
+  - `ref` is a **placeholder**, not a container: use `afterMessageId` (never `fromMessageId`/`toMessageId`), require `ref`, and forbid `operands`. It renders as an opaque box with a centered interaction name and **contains no enclosing-interaction messages**.
   - Fragments compose by **containment**; improperly crossing fragments (partially overlapping message + participant ranges) are rejected with `[UDSG SequenceMacro]`.
   - Connect **adjacent** participants only — a message that skips an intermediate lifeline emits `PATH_CROSSING`.
 - **Deterministic Sidecar IDs (for later JSON Patches):**

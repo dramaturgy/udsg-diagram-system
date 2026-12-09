@@ -330,6 +330,8 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       expect(doc).toContain("circle_hollow");
       expect(doc).toContain("spanMode");
       expect(doc).toContain("paddingToken");
+      expect(doc).toContain("paddingStartToken");
+      expect(doc).toContain("enclose");
     }
     for (const doc of [skillMd, specMd, recipesMd]) {
       expect(doc).toContain("zone.frame");

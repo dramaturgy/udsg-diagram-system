@@ -4,6 +4,7 @@ import type {
   AnchorConstraint,
   ContainConstraint,
   DistributeConstraint,
+  EncloseConstraint,
   EntityID,
   Field,
   HierarchyConstraint,
@@ -263,9 +264,19 @@ function evaluateFieldIntervals(
     const minCoord = Math.min(cStart, cEnd);
     const maxCoord = Math.max(cStart, cEnd);
     const minSpan = resolver.resolveNumericToken("space.md", 16);
-    const pad = cst.paddingToken
+    const padDefault = cst.paddingToken
       ? resolver.resolveNumericToken(cst.paddingToken, 0)
       : 0;
+    const padStart = cst.paddingStartToken
+      ? resolver.resolveNumericToken(cst.paddingStartToken, padDefault)
+      : padDefault;
+    const padEnd = cst.paddingEndToken
+      ? resolver.resolveNumericToken(cst.paddingEndToken, padDefault)
+      : padDefault;
+    const hasPadding =
+      cst.paddingToken !== undefined ||
+      cst.paddingStartToken !== undefined ||
+      cst.paddingEndToken !== undefined;
     const thickness = resolver.resolveNumericToken(cst.thickness, 8);
     const spanMode = cst.spanMode ?? "span";
 
@@ -274,30 +285,29 @@ function evaluateFieldIntervals(
     let pos: number;
     let dim: number;
     if (spanMode === "at-start") {
-      pos = minCoord - pad;
+      pos = minCoord - padStart;
       dim = thickness;
     } else if (spanMode === "at-end") {
-      pos = maxCoord + pad - thickness;
+      pos = maxCoord + padEnd - thickness;
       dim = thickness;
     } else if (spanMode === "center") {
       pos = (minCoord + maxCoord - thickness) / 2;
       dim = thickness;
     } else if (cst.startRefId === cst.endRefId) {
-      if (cst.paddingToken !== undefined) {
-        // Milestone-17 §0: a single reference (`startRefId === endRefId`) with an
-        // explicit `paddingToken` expands symmetrically around the shared coordinate
-        // (`[c - pad, c + pad]`) instead of collapsing to the `minSpan` fallback.
-        // Omitting `paddingToken` preserves the legacy activation-bar behavior
-        // byte-for-byte.
-        pos = minCoord - pad;
-        dim = 2 * pad;
+      if (hasPadding) {
+        // A single reference (`startRefId === endRefId`) with an explicit padding
+        // token expands around the shared coordinate (`[c - padStart, c + padEnd]`)
+        // instead of collapsing to the `minSpan` fallback. Omitting padding tokens
+        // preserves the legacy activation-bar behavior byte-for-byte.
+        pos = minCoord - padStart;
+        dim = padStart + padEnd;
       } else {
         pos = minCoord;
         dim = minSpan;
       }
     } else {
-      pos = minCoord - pad;
-      dim = Math.max(0, maxCoord - minCoord) + 2 * pad;
+      pos = minCoord - padStart;
+      dim = Math.max(0, maxCoord - minCoord) + padStart + padEnd;
     }
 
     let locked = intervalLockedAxes.get(cst.targetRegionId);
@@ -310,7 +320,9 @@ function evaluateFieldIntervals(
     if (cst.axis === "y") {
       box.y = pos;
       box.height = dim;
-      if (!locked.has("x")) {
+      // A zero cross-axis `thickness` means the orthogonal axis is owned by
+      // another interval / an intrinsic (Pass-1) extent, so never clobber it.
+      if (thickness > 0 && !locked.has("x")) {
         box.width = thickness;
         const xTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.x;
         if (xTrackCst) {
@@ -328,7 +340,7 @@ function evaluateFieldIntervals(
     } else {
       box.x = pos;
       box.width = dim;
-      if (!locked.has("y")) {
+      if (thickness > 0 && !locked.has("y")) {
         box.height = thickness;
         const yTrackCst = trackByEntityAxis.get(cst.targetRegionId)?.y;
         if (yTrackCst) {
@@ -423,6 +435,50 @@ function evaluateFieldOffsets(
       if (!refPos) continue;
       targetGlyph.x = refPos.x + cst.delta.dx;
       targetGlyph.y = refPos.y + cst.delta.dy;
+    }
+  }
+}
+
+/**
+ * Collects the `EncloseConstraint`s whose `targetId` lives in `fieldId`.
+ */
+function enclosesForField(
+  sceneGraph: UniversalDiagramSceneGraph,
+  fieldId: EntityID
+): EncloseConstraint[] {
+  return sceneGraph.operators.constraints.filter(
+    (c): c is EncloseConstraint =>
+      c.type === "enclose" &&
+      sceneGraph.entities.regions[c.targetId]?.fieldId === fieldId
+  );
+}
+
+/**
+ * Grows each `EncloseConstraint.targetId` along `axis` so it fully encloses
+ * `entityId`, after `OffsetConstraint` placement. Never shrinks the target, so
+ * it is a safe post-pass over interval-derived frames / containers that must fit
+ * an annotation (e.g. a fragment frame growing to fit its corner tab).
+ */
+function evaluateFieldEncloses(
+  encloses: readonly EncloseConstraint[],
+  regionBounds: Map<EntityID, BoundingBox>
+): void {
+  for (const cst of encloses) {
+    const target = regionBounds.get(cst.targetId);
+    const entity = regionBounds.get(cst.entityId);
+    if (!target || !entity) continue;
+
+    const dimension = cst.axis === "x" ? "width" : "height";
+    const targetStart = target[cst.axis];
+    const targetEnd = targetStart + target[dimension];
+    const entityStart = entity[cst.axis];
+    const entityEnd = entityStart + entity[dimension];
+
+    if (entityStart < targetStart) {
+      target[cst.axis] = entityStart;
+    }
+    if (entityEnd > targetEnd) {
+      target[dimension] = entityEnd - target[cst.axis];
     }
   }
 }
@@ -1081,6 +1137,9 @@ function solveTopologicalField(
     pathAxialCoords,
     intervalLockedAxes
   );
+
+  // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
+  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 
@@ -1802,6 +1861,9 @@ function solveTrackField(
     intervalLockedAxes
   );
 
+  // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
+  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
+
   // Evaluate HierarchyConstraints bottom-up (parent-over-children centering + sibling packing)
   const fieldRegionIdSet = new Set(fieldRegions.map((r) => r.id));
   const hierarchies = sceneGraph.operators.constraints.filter(
@@ -2047,6 +2109,9 @@ function solveCartesianField(
     pathAxialCoords,
     intervalLockedAxes
   );
+
+  // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
+  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
 
   // AlignConstraint members are pass-2-positioned: keep them out of the free grid-pack
   for (const align of aligns) {
@@ -2784,6 +2849,9 @@ function solvePolarField(
     pathAxialCoords,
     intervalLockedAxes
   );
+
+  // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
+  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
 
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 

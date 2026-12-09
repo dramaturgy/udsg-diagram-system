@@ -95,12 +95,13 @@ Every visual artifact compiles to four atomic primitives and two relational oper
    - **`contain`:** Expands `parentRegionId` around `childIds[]` (`stack_v`, `stack_h`, `grid`, `free`) with `paddingToken` and `gapToken`.
    - **`track`:** Pins an entity to a discrete `trackId` (`alignInTrack`: `"start" | "center" | "end" | "stretch"`).
    - **`anchor`:** Attaches a `Glyph` (or badge) to a `Path` (`0.0–1.0`) or `Region` (cardinal/corner presets or perimeter fraction) with optional additive `offset?: { dx, dy }`.
-   - **`interval`:** Derives a `derived` `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`, with optional `paddingToken` (span expansion / outward offset) and `spanMode` (`"span" | "at-start" | "at-end" | "center"` for thin positional bands); one interval per axis composes a 2-D span.
+   - **`interval`:** Derives a `derived` `Region`'s span along `"x"` or `"y"` between `startRefId` and `endRefId`, with optional `paddingToken` (span expansion / outward offset), optional per-end `paddingStartToken` / `paddingEndToken`, and `spanMode` (`"span" | "at-start" | "at-end" | "center"` for thin positional bands); one interval per axis composes a 2-D span.
    - **`offset`:** Maintains a fixed top-left $\rightarrow$ top-left `(dx, dy)` delta from `referenceEntityId`.
    - **`distribute`:** Enforces `gapToken` spacing and optional `monotonic` ordering along `"x"`, `"y"`, or `"angular"` (supporting `spacingMode`: `"equal-angle"` vs. `"equal-gap"`).
    - **`align`:** Aligns `entityIds[1..n]` (`"start" | "center" | "end"`) to `entityIds[0]` along `"x"` or `"y"`.
    - **`hierarchy`:** Bottom-up tree layout centering `parentId` over `childIds[]` and packing sibling subtrees along `"x"` or `"y"` with `gapToken`.
    - **`mount`:** Straddles `entityId` (a port/pin/tab `Region`) on a named edge of `parentRegionId` (`position`, optional `at` edge fraction, optional additive `offset`); the mounted `Region` stays a connectable routing target (auto ports bias toward `mount.position`) and its declared straddle is ancestry-exempt from `REGION_OVERLAP`.
+   - **`enclose`:** Grows `targetId` along `"x"` or `"y"` to fully enclose `entityId` (evaluated after `offset` placement; never shrinks) — e.g. a host frame fitting its corner tab.
 
 ---
 
@@ -138,7 +139,7 @@ To eliminate circular layout dependencies (containers sizing around children whi
 2. **Pass 2 — Top-Down Field & Constraint Solve (`pass2-fields.ts`):**
    - Solves `topological` (`@dagrejs/dagre` + compound clusters), `track` (unified X/Y tracks, zero-gap `zone.lane` / `cornerRadius === 0` flush stacking, margin badge gutters), `cartesian`, and `polar` fields (content-proportional tight bounds + damped fixed-point `equal-gap` exact circle-occlusion coverage `ringArcCoverage` with uniform fallback to prevent $2\pi$ overflow).
    - Evaluates `HierarchyConstraint` (bottom-up asymmetric subtree spans, odd-fan-out middle-child centering vs. even midpoint centering, cycle guard) immediately before `AlignConstraint` (`entityIds[0]` anchor).
-   - Evaluates `IntervalConstraint` and `OffsetConstraint` (`top-left → top-left`), then propagates nested embedded child `Field` coordinates (`parentRegionId`).
+   - Evaluates `IntervalConstraint` and `OffsetConstraint` (`top-left → top-left`), then `EncloseConstraint` (grow a host to fit an offset annotation), then propagates nested embedded child `Field` coordinates (`parentRegionId`).
    - **Guardrail #2 (`intervalLockedAxes`):** `OffsetConstraint`, `AlignConstraint`, and `HierarchyConstraint` must never overwrite an axis owned by an `IntervalConstraint` (preserving derived span geometry such as UML self-call bars).
    - **Guardrail #4 (Deferred Anchors):** All `AnchorConstraint`s are deferred to Pass 4 so labels and titles attach to finalized geometry.
 

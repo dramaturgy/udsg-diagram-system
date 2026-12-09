@@ -356,6 +356,8 @@
             "endRefId": { "$ref": "#/$defs/EntityID" },
             "thickness": { "type": ["number", "string"] },
             "paddingToken": { "type": "string", "minLength": 1 },
+            "paddingStartToken": { "type": "string", "minLength": 1 },
+            "paddingEndToken": { "type": "string", "minLength": 1 },
             "spanMode": { "enum": ["span", "at-start", "at-end", "center"] }
           }
         },
@@ -438,6 +440,18 @@
                 "dy": { "type": "number" }
               }
             }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "entityId", "targetId", "axis"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/EntityID" },
+            "type": { "const": "enclose" },
+            "entityId": { "$ref": "#/$defs/EntityID" },
+            "targetId": { "$ref": "#/$defs/EntityID" },
+            "axis": { "enum": ["x", "y"] }
           }
         }
       ]

@@ -454,3 +454,67 @@ describe("4-Pass Solver — MountConstraint border-mounted sub-Regions (Mileston
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });
+
+describe("4-Pass Solver — EncloseConstraint host-follows-annotation (Milestone-17 Iteration-1)", () => {
+  function encloseScene(tabWidth: number): UniversalDiagramSceneGraph {
+    return {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: rootField("track", {
+          tracks: [
+            { id: "t_x0", index: 0, axis: "x", size: "auto" },
+            { id: "t_y0", index: 0, axis: "y", size: "auto" },
+          ],
+        }),
+        regions: {
+          reg_frame: paramRegion("reg_frame", 60, 40, 10, {
+            semanticRole: "zone.frame",
+          }),
+          reg_tab: paramRegion("reg_tab", tabWidth, 20, 11),
+        },
+        paths: {},
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          { id: "c_tfx", type: "track", entityId: "reg_frame", fieldId: "field_root", trackId: "t_x0", alignInTrack: "center" },
+          { id: "c_tfy", type: "track", entityId: "reg_frame", fieldId: "field_root", trackId: "t_y0", alignInTrack: "center" },
+          { id: "c_ttx", type: "track", entityId: "reg_tab", fieldId: "field_root", trackId: "t_x0", alignInTrack: "center" },
+          { id: "c_tty", type: "track", entityId: "reg_tab", fieldId: "field_root", trackId: "t_y0", alignInTrack: "center" },
+          { id: "c_offset", type: "offset", entityId: "reg_tab", referenceEntityId: "reg_frame", delta: { dx: 0, dy: 0 } },
+          { id: "c_enclose", type: "enclose", entityId: "reg_tab", targetId: "reg_frame", axis: "x" },
+        ],
+      },
+    };
+  }
+
+  it("grows the host along the axis so it encloses its offset annotation", () => {
+    const scene = encloseScene(100);
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+    const frame = solved.regions.reg_frame!.bounds;
+    const tab = solved.regions.reg_tab!.bounds;
+
+    expect(tab.x).toBeCloseTo(frame.x, 2);
+    expect(frame.width).toBeGreaterThanOrEqual(tab.width - 0.01);
+    expect(frame.x + frame.width).toBeGreaterThanOrEqual(tab.x + tab.width - 0.01);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("never shrinks a host that is already wider than its annotation", () => {
+    const scene = encloseScene(20);
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+    // The 60px frame is wider than the 20px tab, so it must keep its width.
+    expect(solved.regions.reg_frame!.bounds.width).toBeCloseTo(60, 1);
+  });
+
+  it("is deterministic across repeated solves", () => {
+    const first = solveSceneGraph(encloseScene(100), createResolver());
+    const second = solveSceneGraph(encloseScene(100), createResolver());
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
+});

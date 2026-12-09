@@ -223,7 +223,8 @@ export type SpatialConstraint =
   | DistributeConstraint
   | AlignConstraint
   | HierarchyConstraint
-  | MountConstraint;
+  | MountConstraint
+  | EncloseConstraint;
 
 export interface ContainConstraint {
   id: EntityID;
@@ -281,8 +282,20 @@ export interface IntervalConstraint {
   /**
    * Optional padding token applied along `axis` under `spanMode: "span"`
    * (expands both ends) or as the outward offset for `"at-start"` / `"at-end"`.
+   * When `paddingStartToken` / `paddingEndToken` are given they override the
+   * corresponding side; otherwise this symmetric token applies to both.
    */
   paddingToken?: string;
+  /**
+   * Optional per-end override of the min-coordinate ("start") side padding under
+   * `spanMode: "span"`. Falls back to `paddingToken`.
+   */
+  paddingStartToken?: string;
+  /**
+   * Optional per-end override of the max-coordinate ("end") side padding under
+   * `spanMode: "span"`. Falls back to `paddingToken`.
+   */
+  paddingEndToken?: string;
   /**
    * Along-axis sizing strategy:
    * - `"span"` (default): the derived Region spans `[minCoord - pad, maxCoord + pad]`.
@@ -381,4 +394,25 @@ export interface MountConstraint {
   at?: number;
   /** Optional additive nudge in pixels. */
   offset?: { dx: number; dy: number };
+}
+
+/**
+ * Grows `targetId` along `axis` until it fully encloses `entityId` (evaluated
+ * after `OffsetConstraint` placement). A general "host follows its annotation"
+ * rule: e.g. a fragment frame grows to fit its corner tab, or a container grows
+ * to fit a badge. Never shrinks the target.
+ */
+export interface EncloseConstraint {
+  /**
+   * Optional constraint identity: `EncloseConstraint` does not participate in
+   * `derived` Region source references, so the id can be omitted.
+   */
+  id?: ConstraintID;
+  type: "enclose";
+  /** The Region whose extent must be contained by `targetId`. */
+  entityId: EntityID;
+  /** The Region that grows along `axis` to enclose `entityId`. */
+  targetId: EntityID;
+  /** Axis the enclosure is enforced on. */
+  axis: "x" | "y";
 }

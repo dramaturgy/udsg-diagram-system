@@ -36,6 +36,8 @@ function paramRegion(
 interface IntervalSceneOptions {
   axis?: "x" | "y";
   paddingToken?: string;
+  paddingStartToken?: string;
+  paddingEndToken?: string;
   spanMode?: "span" | "at-start" | "at-end" | "center";
   thickness?: number | string;
 }
@@ -59,6 +61,12 @@ function buildIntervalScene(
   };
   if (options.paddingToken !== undefined) {
     interval.paddingToken = options.paddingToken;
+  }
+  if (options.paddingStartToken !== undefined) {
+    interval.paddingStartToken = options.paddingStartToken;
+  }
+  if (options.paddingEndToken !== undefined) {
+    interval.paddingEndToken = options.paddingEndToken;
   }
   if (options.spanMode !== undefined) {
     interval.spanMode = options.spanMode;
@@ -132,6 +140,12 @@ function buildSingleRefIntervalScene(
   };
   if (options.paddingToken !== undefined) {
     interval.paddingToken = options.paddingToken;
+  }
+  if (options.paddingStartToken !== undefined) {
+    interval.paddingStartToken = options.paddingStartToken;
+  }
+  if (options.paddingEndToken !== undefined) {
+    interval.paddingEndToken = options.paddingEndToken;
   }
   if (options.spanMode !== undefined) {
     interval.spanMode = options.spanMode;
@@ -220,6 +234,61 @@ describe("4-Pass Solver — IntervalConstraint span generalization (Milestone-16
     );
     expect(explicit.regions.reg_band!.bounds).toEqual(
       omitted.regions.reg_band!.bounds
+    );
+  });
+
+  it("applies asymmetric per-end padding under spanMode 'span'", () => {
+    const graph = buildIntervalScene({
+      paddingStartToken: "space.xxl",
+      paddingEndToken: "space.xs",
+    });
+    assertValidSceneGraph(graph);
+    const solved = solveSceneGraph(graph, createResolver());
+    const { minCoord, maxCoord } = axisCoords(solved, "x");
+    const band = solved.regions.reg_band!.bounds;
+
+    expect(band.x).toBeCloseTo(minCoord - 48, 2);
+    expect(band.width).toBeCloseTo(maxCoord - minCoord + 48 + 4, 2);
+  });
+
+  it("applies asymmetric per-end padding to a single-reference span", () => {
+    const graph = buildSingleRefIntervalScene({
+      paddingStartToken: "space.xxl",
+      paddingEndToken: "space.xs",
+    });
+    assertValidSceneGraph(graph);
+    const solved = solveSceneGraph(graph, createResolver());
+    const a = solved.regions.reg_a!.bounds;
+    const band = solved.regions.reg_band!.bounds;
+
+    expect(band.x).toBeCloseTo(a.x + a.width / 2 - 48, 2);
+    expect(band.width).toBeCloseTo(52, 2);
+  });
+
+  it("routes per-end padding to the matching side for positional bands", () => {
+    const thickness = 8;
+    const start = solveSceneGraph(
+      buildIntervalScene({ paddingStartToken: "space.xxl", spanMode: "at-start" }),
+      createResolver()
+    );
+    const startCoords = axisCoords(start, "x");
+    expect(start.regions.reg_band!.bounds.x).toBeCloseTo(
+      startCoords.minCoord - 48,
+      2
+    );
+
+    const end = solveSceneGraph(
+      buildIntervalScene({
+        paddingEndToken: "space.sm",
+        spanMode: "at-end",
+        thickness,
+      }),
+      createResolver()
+    );
+    const endCoords = axisCoords(end, "x");
+    expect(end.regions.reg_band!.bounds.x).toBeCloseTo(
+      endCoords.maxCoord + 8 - thickness,
+      2
     );
   });
 

@@ -429,7 +429,7 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       Array.isArray(udsgSchema.$defs.Glyph.allOf[1]?.properties?.content.oneOf)
     ).toBe(true);
     expect(Array.isArray(udsgSchema.$defs.SpatialConstraint.oneOf)).toBe(true);
-    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(9);
+    expect(udsgSchema.$defs.SpatialConstraint.oneOf).toHaveLength(10);
 
     const validator = createSceneGraphValidator();
     expect(typeof validator).toBe("function");
@@ -962,6 +962,56 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
       emptyPad.operators.constraints[0] as { paddingToken?: string }
     ).paddingToken = "";
     expect(isValidSceneGraph(emptyPad)).toBe(false);
+
+    // Per-end padding tokens are accepted, but must be non-empty strings
+    const perEnd = base();
+    Object.assign(perEnd.operators.constraints[0] as object, {
+      paddingStartToken: "space.xxl",
+      paddingEndToken: "space.xs",
+    });
+    expect(isValidSceneGraph(perEnd)).toBe(true);
+    const emptyStart = base();
+    Object.assign(emptyStart.operators.constraints[0] as object, {
+      paddingStartToken: "",
+    });
+    expect(isValidSceneGraph(emptyStart)).toBe(false);
+  });
+
+  it("validates EncloseConstraint (required entityId/targetId/axis, optional id) and rejects invalid variants", () => {
+    const base = (): UniversalDiagramSceneGraph => {
+      const g = createMinimalSceneGraph();
+      g.operators.constraints.push({
+        id: "cst_enclose",
+        type: "enclose",
+        entityId: "reg_a",
+        targetId: "reg_b",
+        axis: "x",
+      });
+      return g;
+    };
+
+    expect(isValidSceneGraph(base())).toBe(true);
+
+    // `id` is optional
+    const noId = base();
+    delete (noId.operators.constraints[0] as { id?: string }).id;
+    expect(isValidSceneGraph(noId)).toBe(true);
+
+    // Unknown axis rejected
+    const badAxis = base();
+    (badAxis.operators.constraints[0] as { axis?: string }).axis = "z";
+    expect(isValidSceneGraph(badAxis)).toBe(false);
+
+    // Missing required targetId rejected
+    const missingTarget = base();
+    delete (missingTarget.operators.constraints[0] as { targetId?: string })
+      .targetId;
+    expect(isValidSceneGraph(missingTarget)).toBe(false);
+
+    // additionalProperties rejected
+    const extra = base();
+    (extra.operators.constraints[0] as unknown as Record<string, unknown>).bogus = 1;
+    expect(isValidSceneGraph(extra)).toBe(false);
   });
 
   describe("rejects payloads that violate udsg.types.ts invariants", () => {

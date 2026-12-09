@@ -211,7 +211,7 @@ Strict `oneOf` discriminated by `"type"`:
    }
    ```
    - **`thickness`:** the **cross-axis** size (width for an `"y"` interval, height for an `"x"` interval) under the default `spanMode: "span"`. `number | token string`.
-   - **`paddingToken`** *(optional)*: a spacing token applied **along the span axis** — it expands both ends by `pad` under `"span"` (so a frame edge clears the enclosed geometry), or offsets the band outward for `"at-start"` / `"at-end"`.
+   - **`paddingToken`** *(optional)*: a spacing token applied **along the span axis** — it expands both ends by `pad` under `"span"` (so a frame edge clears the enclosed geometry), or offsets the band outward for `"at-start"` / `"at-end"`. Optional `paddingStartToken` / `paddingEndToken` override the min-coordinate / max-coordinate side respectively (e.g. a fragment frame pads its top `space.xxl` to clear the tab but its bottom only `space.sm`), falling back to `paddingToken`.
    - **`spanMode`** *(optional, default `"span"`)*:
      - `"span"` — `[minCoord − pad, maxCoord + pad]`. When `startRefId === endRefId`, an explicit `paddingToken` expands symmetrically around the shared coordinate (`[c − pad, c + pad]`); omitting `paddingToken` keeps the legacy `minSpan` fallback (UML activation bars stay byte-identical).
      - `"at-start"` — a thin band of along-axis size `thickness` pinned at `minCoord − pad`.
@@ -291,6 +291,12 @@ Strict `oneOf` discriminated by `"type"`:
    - **`position`:** `"top"` | `"bottom"` | `"left"` | `"right"` — the parent edge the mounted entity straddles. **`at`** *(optional, `0..1`, default `0.5`)* slides it along that edge; **`offset`** *(optional)* is an additive nudge. The mounted `Region` is placed centered on the edge point (`box.x = cx − width/2 + dx`, `box.y = cy − height/2 + dy`), skipping any axis locked by an `IntervalConstraint`.
    - **Connectable & exempt:** a mounted `Region` remains a normal routing target; when its `port` is `"auto"`, selection is biased toward `mount.position` (or the inward opposite face), so a border-parallel face is not chosen. The declared `parentRegionId → entityId` straddle is registered as containment ancestry, exempting the port↔host overlap from `REGION_OVERLAP` (a port overlapping an **unrelated** card still warns).
    - **`entityId` ≠ `parentRegionId`**, no duplicate `mount.entityId`, no `mount` cycles (`A → B → A`), and both regions must share a `Field`. A `mount.entityId` **may** itself be a `ContainConstraint.parentRegionId` (a port/tab that contains its own label), but it may **not** also be claimed by a `ContainConstraint.childIds`.
+
+10. **`enclose`** — Grows `targetId` along `"x"` or `"y"` so it fully encloses `entityId` (a "host follows its annotation" rule):
+    ```json
+    { "id": "cst_encloses_tab", "type": "enclose", "entityId": "reg_frag_tab_x", "targetId": "reg_frag_x", "axis": "x" }
+    ```
+    - Evaluated **after** `offset` placement, so the offset annotation (e.g. a fragment's folded-corner tab pinned to the host's top-left) is already positioned. The target is **never shrunk** — it only extends (leftward/rightward on `x`, or up/down on `y`) to cover `entityId`. This is how a narrow single-participant fragment frame grows to fit its tab. Both ids must reference `Region`s; `entityId` ≠ `targetId`.
 
 ### C. Grouping-Zone Label Transparency
 

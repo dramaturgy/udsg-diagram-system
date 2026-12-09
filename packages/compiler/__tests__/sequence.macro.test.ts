@@ -313,8 +313,7 @@ function buildFragmentMacro(): SequenceMacroInput {
         id: "verify",
         kind: "ref",
         over: ["client", "api", "db"],
-        fromMessageId: "m5",
-        toMessageId: "m6",
+        afterMessageId: "m4",
         ref: "Verify Token",
       },
     ],
@@ -372,20 +371,42 @@ describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
     expect(optFrame.x).toBeGreaterThan(altFrame.x);
     expect(optFrame.y).toBeGreaterThan(altFrame.y);
     expect(optFrame.x + optFrame.width).toBeLessThan(altFrame.x + altFrame.width);
-    expect(optFrame.y + optFrame.height).toBeLessThan(altFrame.y + altFrame.height);
+    expect(optFrame.y + optFrame.height).toBeLessThanOrEqual(
+      altFrame.y + altFrame.height + 0.01
+    );
     const altTab = solved.regions.reg_frag_tab_alt_auth!.bounds;
     const optTab = solved.regions.reg_frag_tab_opt_cache!.bounds;
     expect(overlaps(altTab, optTab)).toBe(false);
 
-    // Trailing ref frame does not extend past the first lifeline footer
-    const footer = solved.regions.reg_lifeline_end_client!.bounds;
-    expect(refFrame.y + refFrame.height).toBeLessThanOrEqual(footer.y + 0.5);
+    // Per-end padding keeps the alt/opt bottoms only `space.sm` past m4, so the
+    // `ref` placeholder (top at m4 + `space.lg`) sits fully below them (no overlap).
+    const m4y = solved.paths.path_msg_m4!.points[0]!.y;
+    const m5y = solved.paths.path_msg_m5!.points[0]!.y;
+    expect(altFrame.y + altFrame.height).toBeCloseTo(m4y + 8, 1);
+    expect(optFrame.y + optFrame.height).toBeCloseTo(m4y + 8, 1);
+    expect(overlaps(altFrame, refFrame)).toBe(false);
+    expect(overlaps(optFrame, refFrame)).toBe(false);
 
-    // `ref` frame is opaque; ref label is centered inside it
+    // The `ref` is an opaque parametric placeholder between m4 and m5 that
+    // contains NO enclosing-interaction message segments.
+    expect(graph.entities.regions.reg_frag_verify.definition).toMatchObject({
+      mode: "parametric",
+      shape: "rectangle",
+    });
     expect(graph.entities.regions.reg_frag_verify.tokenOverrides).toMatchObject({
       fill: "{primitives.color.neutral.0}",
       fillOpacity: 1,
     });
+    expect(refFrame.y).toBeGreaterThan(m4y);
+    expect(refFrame.y + refFrame.height).toBeLessThan(m5y);
+    const refTop = refFrame.y;
+    const refBottom = refFrame.y + refFrame.height;
+    for (const msgId of ["m1", "m2", "m3", "m4", "m5", "m6"]) {
+      const y = solved.paths[`path_msg_${msgId}`]!.points[0]!.y;
+      expect(y <= refTop + 0.5 || y >= refBottom - 0.5).toBe(true);
+    }
+
+    // The ref label is centered inside the placeholder.
     const refGlyph = solved.glyphs.glyph_frag_ref_verify!.bounds;
     expect(refGlyph.x + refGlyph.width / 2).toBeCloseTo(
       refFrame.x + refFrame.width / 2,
@@ -395,6 +416,16 @@ describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
       refFrame.y + refFrame.height / 2,
       1
     );
+
+    // `enclose` grows the narrow `opt` frame to fit its folded-corner tab.
+    expect(optFrame.width).toBeGreaterThanOrEqual(optTab.width - 0.01);
+    expect(optTab.x + optTab.width).toBeLessThanOrEqual(
+      optFrame.x + optFrame.width + 0.01
+    );
+
+    // Fragment tabs paint above activations and messages (zIndex 9).
+    expect(graph.entities.regions.reg_frag_tab_alt_auth.zIndex).toBe(9);
+    expect(graph.entities.glyphs.glyph_frag_tab_alt_auth.zIndex).toBe(9);
 
     // Guard glyph is anchored just below the divider's top-left
     const guard = solved.glyphs.glyph_frag_guard_alt_auth_1!.bounds;
@@ -485,6 +516,48 @@ describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
             { condition: "[b]", fromMessageId: "m6", toMessageId: "m6" },
           ] },
         ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // `ref` uses `afterMessageId` (never `fromMessageId`/`toMessageId`)
+    expect(() =>
+      compileMacro(
+        withFragments([
+          {
+            id: "r",
+            kind: "ref",
+            over: ["api"],
+            fromMessageId: "m4",
+            toMessageId: "m4",
+            ref: "X",
+          },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    // missing / unknown afterMessageId
+    expect(() =>
+      compileMacro(
+        withFragments([{ id: "r", kind: "ref", over: ["api"], ref: "X" }])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(
+        withFragments([
+          { id: "r", kind: "ref", over: ["api"], afterMessageId: "nope", ref: "X" },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    // non-ref fragments may not use afterMessageId, and need from/to
+    expect(() =>
+      compileMacro(
+        withFragments([
+          { id: "o2", kind: "opt", over: ["api"], afterMessageId: "m4" },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(
+        withFragments([{ id: "o3", kind: "opt", over: ["api"], fromMessageId: "m4" }])
       )
     ).toThrow(/\[UDSG SequenceMacro\]/);
 

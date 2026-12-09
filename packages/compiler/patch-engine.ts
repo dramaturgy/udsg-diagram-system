@@ -616,6 +616,35 @@ export function validateReferentialIntegrity(
         }
         break;
       }
+
+      case "enclose": {
+        if (!(constraint.entityId in regions)) {
+          issues.push({
+            location: `${loc}/entityId`,
+            referencedId: constraint.entityId,
+            reason: isRenderableEntity(constraint.entityId)
+              ? "EncloseConstraint entityId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+              : "Dangling EncloseConstraint entityId (not found in entities.regions)",
+          });
+        }
+        if (!(constraint.targetId in regions)) {
+          issues.push({
+            location: `${loc}/targetId`,
+            referencedId: constraint.targetId,
+            reason: isRenderableEntity(constraint.targetId)
+              ? "EncloseConstraint targetId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
+              : "Dangling EncloseConstraint targetId (not found in entities.regions)",
+          });
+        }
+        if (constraint.entityId === constraint.targetId) {
+          issues.push({
+            location: `${loc}/targetId`,
+            referencedId: constraint.targetId,
+            reason: "EncloseConstraint entityId cannot target itself",
+          });
+        }
+        break;
+      }
     }
   });
 

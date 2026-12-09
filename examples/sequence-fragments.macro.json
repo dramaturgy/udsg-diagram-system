@@ -82,8 +82,7 @@
       "id": "ref_verify",
       "kind": "ref",
       "over": ["client", "api", "db"],
-      "fromMessageId": "m5_audit",
-      "toMessageId": "m6_ack",
+      "afterMessageId": "m4_ok",
       "ref": "Verify Token"
     }
   ]

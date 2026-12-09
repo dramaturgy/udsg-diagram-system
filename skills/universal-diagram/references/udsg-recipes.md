@@ -754,12 +754,13 @@ Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par
       "id": "ref_verify",
       "kind": "ref",
       "over": ["client", "api", "db"],
-      "fromMessageId": "m5_audit",
-      "toMessageId": "m6_ack",
+      "afterMessageId": "m4_ok",
       "ref": "Verify Token"
     }
   ]
 }
 ```
 
-> **Nesting.** Fragments compose by containment (an `opt` on a sub-range inside an `alt`); a partially overlapping pair is rejected. A single-participant fragment (`"over": ["api"]`) still gets a bordered frame because a single-ref `interval` with `paddingToken` expands symmetrically around the lifeline.
+> **`ref` is a black-box placeholder.** Unlike `alt`/`opt`, a `ref` is not a range container: it occupies a timeline slot (placed after `"afterMessageId"`) and **never contains enclosing-interaction messages** — it is an opaque box with a centered interaction name. Messages before/after it stay outside its borders.
+>
+> **Nesting.** Fragments compose by containment (an `opt` on a sub-range inside an `alt`); a partially overlapping pair is rejected. A single-participant container fragment (`"over": ["api"]`) still gets a bordered frame; a single-ref `interval` with `paddingToken` expands symmetrically around the lifeline, and an `enclose` constraint grows the narrow frame to fit its folded-corner tab.
