@@ -1,4 +1,4 @@
-# UDSG Atomic Layout Recipes (`v1.3.0` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.3.1` — Non-Macro Snippets)
 
 Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"`, `"sequence"`, `"ring"`, and `"tree"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
@@ -706,3 +706,60 @@ Build a fragment/region frame as a **single `derived`** `Region` (`semanticRole:
 
 > **Divider bands.** Add operand separators as thin `derived` bands: an `x`-`interval` spanning the operands plus a `y`-`interval` with `"spanMode": "center"` (between the boundary messages) and `"thickness": "{primitives.space.xs}"`. The positional span modes (`"at-start"` / `"at-end"` / `"center"`) keep a divider band cleanly clear of both boundary strokes so `SEGMENT_ON_BORDER` never fires; see `references/udsg-spec.md` → *interval*.
 
+
+---
+
+## 10. UML Combined Fragments (`sequence` macro)
+
+Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` frames. Fragments emit a `zone.frame` box with a folded-corner tab, dashed operand dividers with guard labels, and an opaque centered `ref` label — all with deterministic IDs and **zero manual coordinates**. Connect **adjacent** participants only (a message that skips an intermediate lifeline emits `PATH_CROSSING`).
+
+```json
+{
+  "macro": "sequence",
+  "themeId": "blueprint-light",
+  "participants": [
+    { "id": "client", "label": "SPA Client" },
+    { "id": "api", "label": "API Gateway" },
+    { "id": "db", "label": "User Store" }
+  ],
+  "messages": [
+    { "id": "m1_post", "from": "client", "to": "api", "label": "POST /oauth/token" },
+    { "id": "m2_select", "from": "api", "to": "db", "label": "SELECT user" },
+    { "id": "m3_row", "from": "db", "to": "api", "label": "user record", "kind": "return" },
+    { "id": "m4_ok", "from": "api", "to": "client", "label": "200 OK", "kind": "return" },
+    { "id": "m5_audit", "from": "api", "to": "db", "label": "INSERT audit_log" },
+    { "id": "m6_ack", "from": "db", "to": "api", "label": "1 row written", "kind": "return" }
+  ],
+  "fragments": [
+    {
+      "id": "alt_auth",
+      "kind": "alt",
+      "over": ["client", "api", "db"],
+      "fromMessageId": "m1_post",
+      "toMessageId": "m4_ok",
+      "operands": [
+        { "condition": "[invalid token]", "fromMessageId": "m1_post", "toMessageId": "m2_select" },
+        { "condition": "[valid]", "fromMessageId": "m3_row", "toMessageId": "m4_ok" }
+      ]
+    },
+    {
+      "id": "opt_cache",
+      "kind": "opt",
+      "over": ["api"],
+      "fromMessageId": "m4_ok",
+      "toMessageId": "m4_ok",
+      "condition": "[cache miss]"
+    },
+    {
+      "id": "ref_verify",
+      "kind": "ref",
+      "over": ["client", "api", "db"],
+      "fromMessageId": "m5_audit",
+      "toMessageId": "m6_ack",
+      "ref": "Verify Token"
+    }
+  ]
+}
+```
+
+> **Nesting.** Fragments compose by containment (an `opt` on a sub-range inside an `alt`); a partially overlapping pair is rejected. A single-participant fragment (`"over": ["api"]`) still gets a bordered frame because a single-ref `interval` with `paddingToken` expands symmetrically around the lifeline.

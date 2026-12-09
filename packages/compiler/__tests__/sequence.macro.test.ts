@@ -5,6 +5,12 @@ import {
   validateReferentialIntegrity,
   type SequenceMacroInput,
 } from "@udsg/compiler";
+import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
+import { solveSceneGraph } from "@udsg/solver";
+
+function createResolver(): DesignTokenResolver {
+  return new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+}
 
 describe("UML Sequence Macro Compiler", () => {
   it("compiles hybrid track/time Field, Y=0 headers, dashed lifelines, Interval activations, fallback targetIds, and self-call offsets", () => {
@@ -261,3 +267,341 @@ describe("UML Sequence Macro Compiler", () => {
     });
   });
 });
+
+// ============================================================================
+// Milestone-17 — Combined fragments
+// ============================================================================
+
+function buildFragmentMacro(): SequenceMacroInput {
+  return {
+    macro: "sequence",
+    themeId: "blueprint-light",
+    participants: [
+      { id: "client", label: "SPA Client" },
+      { id: "api", label: "API Gateway" },
+      { id: "db", label: "User Store" },
+    ],
+    messages: [
+      { id: "m1", from: "client", to: "api", label: "POST /oauth/token" },
+      { id: "m2", from: "api", to: "db", label: "SELECT user" },
+      { id: "m3", from: "db", to: "api", label: "user row", kind: "return" },
+      { id: "m4", from: "api", to: "client", label: "200 OK", kind: "return" },
+      { id: "m5", from: "api", to: "db", label: "audit write" },
+      { id: "m6", from: "db", to: "api", label: "written", kind: "return" },
+    ],
+    fragments: [
+      {
+        id: "alt_auth",
+        kind: "alt",
+        over: ["client", "api", "db"],
+        fromMessageId: "m1",
+        toMessageId: "m4",
+        operands: [
+          { condition: "[invalid token]", fromMessageId: "m1", toMessageId: "m2" },
+          { condition: "[valid]", fromMessageId: "m3", toMessageId: "m4" },
+        ],
+      },
+      {
+        id: "opt_cache",
+        kind: "opt",
+        over: ["api"],
+        fromMessageId: "m4",
+        toMessageId: "m4",
+        condition: "[cache miss]",
+      },
+      {
+        id: "verify",
+        kind: "ref",
+        over: ["client", "api", "db"],
+        fromMessageId: "m5",
+        toMessageId: "m6",
+        ref: "Verify Token",
+      },
+    ],
+  };
+}
+
+function overlaps(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number }
+): boolean {
+  return (
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5 &&
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5
+  );
+}
+
+describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
+  it("compiles alt/opt/ref frames, dividers, tabs, guards, and a ref label warning-free", () => {
+    const graph = compileMacro(buildFragmentMacro());
+    expect(validateSceneGraph(graph).valid).toBe(true);
+    expect(validateReferentialIntegrity(graph)).toEqual({ valid: true, issues: [] });
+
+    // Schema-valid, warning-free solve
+    const solved = solveSceneGraph(graph, createResolver());
+    expect(solved.warnings).toEqual([]);
+
+    const tab = (id: string) => graph.entities.regions[id]!;
+    expect(tab("reg_frag_alt_auth").semanticRole).toBe("zone.frame");
+    expect(tab("reg_frag_alt_auth").zIndex).toBe(3);
+    expect(tab("reg_frag_tab_alt_auth").semanticRole).toBe("entity.secondary");
+    expect(tab("reg_frag_tab_alt_auth").definition).toMatchObject({
+      mode: "parametric",
+      shape: "folded_corner",
+    });
+    expect(tab("reg_frag_div_alt_auth_1").semanticRole).toBe("zone.frame");
+
+    // Frames exist and bounds are sane
+    const altFrame = solved.regions.reg_frag_alt_auth!.bounds;
+    const optFrame = solved.regions.reg_frag_opt_cache!.bounds;
+    const refFrame = solved.regions.reg_frag_verify!.bounds;
+    const div = solved.regions.reg_frag_div_alt_auth_1!.bounds;
+
+    expect(altFrame.width).toBeGreaterThan(0);
+    expect(altFrame.height).toBeGreaterThan(0);
+    // Divider spans the frame width and is a crisp thin band
+    expect(div.width).toBeCloseTo(altFrame.width, 2);
+    expect(div.height).toBeCloseTo(1, 2);
+    // Divider sits strictly between operand boundary messages m2 and m3
+    const m2y = solved.paths.path_msg_m2!.points[0]!.y;
+    const m3y = solved.paths.path_msg_m3!.points[0]!.y;
+    expect(div.y).toBeGreaterThan(Math.min(m2y, m3y));
+    expect(div.y).toBeLessThan(Math.max(m2y, m3y));
+
+    // Nested opt is strictly inside the outer alt; disjoint tabs
+    expect(optFrame.x).toBeGreaterThan(altFrame.x);
+    expect(optFrame.y).toBeGreaterThan(altFrame.y);
+    expect(optFrame.x + optFrame.width).toBeLessThan(altFrame.x + altFrame.width);
+    expect(optFrame.y + optFrame.height).toBeLessThan(altFrame.y + altFrame.height);
+    const altTab = solved.regions.reg_frag_tab_alt_auth!.bounds;
+    const optTab = solved.regions.reg_frag_tab_opt_cache!.bounds;
+    expect(overlaps(altTab, optTab)).toBe(false);
+
+    // Trailing ref frame does not extend past the first lifeline footer
+    const footer = solved.regions.reg_lifeline_end_client!.bounds;
+    expect(refFrame.y + refFrame.height).toBeLessThanOrEqual(footer.y + 0.5);
+
+    // `ref` frame is opaque; ref label is centered inside it
+    expect(graph.entities.regions.reg_frag_verify.tokenOverrides).toMatchObject({
+      fill: "{primitives.color.neutral.0}",
+      fillOpacity: 1,
+    });
+    const refGlyph = solved.glyphs.glyph_frag_ref_verify!.bounds;
+    expect(refGlyph.x + refGlyph.width / 2).toBeCloseTo(
+      refFrame.x + refFrame.width / 2,
+      1
+    );
+    expect(refGlyph.y + refGlyph.height / 2).toBeCloseTo(
+      refFrame.y + refFrame.height / 2,
+      1
+    );
+
+    // Guard glyph is anchored just below the divider's top-left
+    const guard = solved.glyphs.glyph_frag_guard_alt_auth_1!.bounds;
+    expect(guard.y).toBeGreaterThan(div.y);
+    expect(guard.x).toBeGreaterThanOrEqual(div.x);
+  });
+
+  it("compiles and solves deterministically, and is a no-op when fragments are omitted/empty", () => {
+    const a = JSON.stringify(compileMacro(buildFragmentMacro()));
+    const b = JSON.stringify(compileMacro(buildFragmentMacro()));
+    expect(a).toBe(b);
+
+    const s1 = solveSceneGraph(compileMacro(buildFragmentMacro()), createResolver());
+    const s2 = solveSceneGraph(compileMacro(buildFragmentMacro()), createResolver());
+    expect(JSON.stringify(s1)).toBe(JSON.stringify(s2));
+
+    const base: SequenceMacroInput = {
+      macro: "sequence",
+      participants: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+      messages: [
+        { id: "x1", from: "a", to: "b", label: "call" },
+        { id: "x2", from: "b", to: "a", label: "ret", kind: "return" },
+      ],
+    };
+    const omitted = JSON.stringify(compileMacro(base));
+    const empty = JSON.stringify(compileMacro({ ...base, fragments: [] }));
+    expect(empty).toBe(omitted);
+  });
+
+  it("rejects invalid fragment inputs with [UDSG SequenceMacro] diagnostics", () => {
+    const base = buildFragmentMacro();
+    const fragments = base.fragments!;
+
+    const withFragments = (
+      f: unknown,
+      messages = base.messages
+    ): SequenceMacroInput => ({
+      ...base,
+      messages,
+      fragments: f as SequenceMacroInput["fragments"],
+    });
+
+    // Duplicate id
+    expect(() =>
+      compileMacro(withFragments([fragments[0], fragments[0]]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Invalid kind
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[0], kind: "bogus" }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Unknown participant in over / empty over
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[0], over: ["ghost"] }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[0], over: [] }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Unknown from/to message, and reversed range
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[0], fromMessageId: "nope" }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[0], toMessageId: "nope" }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(
+        withFragments([
+          { ...fragments[0], fromMessageId: "m4", toMessageId: "m1", operands: undefined },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // `ref` requires a ref and forbids operands
+    expect(() =>
+      compileMacro(withFragments([{ ...fragments[2], ref: undefined }]))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(
+        withFragments([
+          { ...fragments[2], operands: [
+            { condition: "[a]", fromMessageId: "m5", toMessageId: "m5" },
+            { condition: "[b]", fromMessageId: "m6", toMessageId: "m6" },
+          ] },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // operands forbidden on single-operand kinds; < 2 operands rejected
+    expect(() =>
+      compileMacro(
+        withFragments([
+          {
+            id: "o",
+            kind: "opt",
+            over: ["client", "api"],
+            fromMessageId: "m1",
+            toMessageId: "m2",
+            operands: [
+              { fromMessageId: "m1", toMessageId: "m1" },
+              { fromMessageId: "m2", toMessageId: "m2" },
+            ],
+          },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+    expect(() =>
+      compileMacro(
+        withFragments([
+          {
+            id: "alt_bad",
+            kind: "alt",
+            over: ["client", "api"],
+            fromMessageId: "m1",
+            toMessageId: "m2",
+            operands: [{ fromMessageId: "m1", toMessageId: "m2" }],
+          },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Non-contiguous operands
+    expect(() =>
+      compileMacro(
+        withFragments([
+          {
+            id: "alt_gap",
+            kind: "alt",
+            over: ["client", "api", "db"],
+            fromMessageId: "m1",
+            toMessageId: "m4",
+            operands: [
+              { fromMessageId: "m1", toMessageId: "m1" },
+              { fromMessageId: "m3", toMessageId: "m4" },
+            ],
+          },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Crossing fragments (partial overlap; neither contains the other)
+    expect(() =>
+      compileMacro(
+        withFragments([
+          {
+            id: "outer",
+            kind: "opt",
+            over: ["client", "api", "db"],
+            fromMessageId: "m1",
+            toMessageId: "m4",
+          },
+          {
+            id: "crossing",
+            kind: "opt",
+            over: ["api", "db"],
+            fromMessageId: "m3",
+            toMessageId: "m6",
+          },
+        ])
+      )
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+
+    // Fragments require messages
+    expect(() =>
+      compileMacro(withFragments([fragments[0]], []))
+    ).toThrow(/\[UDSG SequenceMacro\]/);
+  });
+
+  it("keeps fragments[].over normalized to the declared participant index range", () => {
+    const graph = compileMacro(compileMacroInputWithReversedOver());
+    const xInterval = graph.operators.constraints.find(
+      (c): c is Extract<typeof c, { type: "interval" }> =>
+        c.type === "interval" && c.id === "cst_frag_x_rev"
+    )!;
+    // Reversed `over` still normalizes to [client..db]
+    expect(xInterval.startRefId).toBe("reg_part_client");
+    expect(xInterval.endRefId).toBe("reg_part_db");
+  });
+});
+
+function compileMacroInputWithReversedOver(): SequenceMacroInput {
+  return {
+    macro: "sequence",
+    participants: [
+      { id: "client", label: "Client" },
+      { id: "api", label: "API" },
+      { id: "db", label: "DB" },
+    ],
+    messages: [
+      { id: "m1", from: "client", to: "api", label: "one" },
+      { id: "m2", from: "api", to: "db", label: "two" },
+    ],
+    fragments: [
+      {
+        id: "rev",
+        kind: "loop",
+        over: ["db", "client"],
+        fromMessageId: "m1",
+        toMessageId: "m2",
+        condition: "[n times]",
+      },
+    ],
+  };
+}
+

@@ -1,4 +1,4 @@
-# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.3.0`)
+# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.3.1`)
 
 Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignTokenResolver` (`@udsg/tokens`). Never hardcode raw hex colors or pixel sizes unless the user explicitly asks to restyle a specific item via `tokenOverrides`.
 

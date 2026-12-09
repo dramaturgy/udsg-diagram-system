@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.3.0`)
+# UDSG Scene Graph Specification (`v1.3.1`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 
@@ -213,7 +213,7 @@ Strict `oneOf` discriminated by `"type"`:
    - **`thickness`:** the **cross-axis** size (width for an `"y"` interval, height for an `"x"` interval) under the default `spanMode: "span"`. `number | token string`.
    - **`paddingToken`** *(optional)*: a spacing token applied **along the span axis** — it expands both ends by `pad` under `"span"` (so a frame edge clears the enclosed geometry), or offsets the band outward for `"at-start"` / `"at-end"`.
    - **`spanMode`** *(optional, default `"span"`)*:
-     - `"span"` — `[minCoord − pad, maxCoord + pad]` (`startRefId === endRefId` keeps the legacy `minSpan` fallback and ignores `pad`).
+     - `"span"` — `[minCoord − pad, maxCoord + pad]`. When `startRefId === endRefId`, an explicit `paddingToken` expands symmetrically around the shared coordinate (`[c − pad, c + pad]`); omitting `paddingToken` keeps the legacy `minSpan` fallback (UML activation bars stay byte-identical).
      - `"at-start"` — a thin band of along-axis size `thickness` pinned at `minCoord − pad`.
      - `"at-end"` — a thin band of along-axis size `thickness` pinned at `maxCoord + pad − thickness`.
      - `"center"` — a thin band of size `thickness` centered between the refs (keeps a divider cleanly clear of both boundary strokes).

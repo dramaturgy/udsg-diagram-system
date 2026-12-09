@@ -113,6 +113,68 @@ function buildIntervalScene(
   };
 }
 
+/**
+ * A single `reg_a` Region plus a `derived` `reg_band` driven by a
+ * single-reference (`startRefId === endRefId`) `IntervalConstraint`.
+ */
+function buildSingleRefIntervalScene(
+  options: IntervalSceneOptions = {}
+): UniversalDiagramSceneGraph {
+  const axis = options.axis ?? "x";
+  const interval: Extract<SpatialConstraint, { type: "interval" }> = {
+    id: "cst_interval_band",
+    type: "interval",
+    targetRegionId: "reg_band",
+    axis,
+    startRefId: "reg_a",
+    endRefId: "reg_a",
+    thickness: options.thickness ?? 8,
+  };
+  if (options.paddingToken !== undefined) {
+    interval.paddingToken = options.paddingToken;
+  }
+  if (options.spanMode !== undefined) {
+    interval.spanMode = options.spanMode;
+  }
+
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: {
+        field_root: {
+          id: "field_root",
+          kind: "field",
+          zIndex: 0,
+          semanticRole: "canvas.root",
+          parentRegionId: null,
+          mode: "cartesian",
+          collisionPolicy: "permeable",
+        },
+      },
+      regions: {
+        reg_a: paramRegion("reg_a", 120, 60),
+        reg_band: {
+          id: "reg_band",
+          kind: "region",
+          zIndex: 2,
+          semanticRole: "entity.accent",
+          fieldId: "field_root",
+          definition: { mode: "derived", sourceOperatorId: "cst_interval_band" },
+          clipChildren: false,
+        },
+      },
+      paths: {},
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [interval],
+    },
+  };
+}
+
 function axisCoords(
   solved: SolvedSceneGraph,
   axis: "x" | "y"
@@ -159,6 +221,42 @@ describe("4-Pass Solver — IntervalConstraint span generalization (Milestone-16
     expect(explicit.regions.reg_band!.bounds).toEqual(
       omitted.regions.reg_band!.bounds
     );
+  });
+
+  it("keeps the legacy minSpan when a single reference omits paddingToken", () => {
+    const graph = buildSingleRefIntervalScene();
+    assertValidSceneGraph(graph);
+    const solved = solveSceneGraph(graph, createResolver());
+    const a = solved.regions.reg_a!.bounds;
+    const band = solved.regions.reg_band!.bounds;
+
+    // Legacy: `pos = center`, `dim = space.md` (16px) on the locked axis
+    expect(band.x).toBeCloseTo(a.x + a.width / 2, 2);
+    expect(band.width).toBeCloseTo(16, 2);
+    // Cross-axis stays `thickness`
+    expect(band.height).toBeCloseTo(8, 2);
+  });
+
+  it("expands a single-reference span symmetrically around the shared coordinate when paddingToken is provided (§0)", () => {
+    for (const axis of ["x", "y"] as const) {
+      const graph = buildSingleRefIntervalScene({ axis, paddingToken: "space.xl" });
+      assertValidSceneGraph(graph);
+      const solved = solveSceneGraph(graph, createResolver());
+      const a = solved.regions.reg_a!.bounds;
+      const band = solved.regions.reg_band!.bounds;
+
+      if (axis === "x") {
+        const center = a.x + a.width / 2;
+        expect(band.x).toBeCloseTo(center - 32, 2);
+        expect(band.width).toBeCloseTo(64, 2);
+        expect(band.height).toBeCloseTo(8, 2);
+      } else {
+        const center = a.y + a.height / 2;
+        expect(band.y).toBeCloseTo(center - 32, 2);
+        expect(band.height).toBeCloseTo(64, 2);
+        expect(band.width).toBeCloseTo(8, 2);
+      }
+    }
   });
 
   it("emits thin positional bands for at-start / at-end / center (axis x)", () => {

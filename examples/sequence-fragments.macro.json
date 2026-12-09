@@ -1,0 +1,90 @@
+{
+  "macro": "sequence",
+  "themeId": "blueprint-light",
+  "participants": [
+    { "id": "client", "label": "SPA Client", "icon": "user" },
+    { "id": "api", "label": "API Gateway", "semanticRole": "entity.primary" },
+    { "id": "db", "label": "User Store", "shape": "cylinder" }
+  ],
+  "messages": [
+    {
+      "id": "m1_post",
+      "from": "client",
+      "to": "api",
+      "label": "POST /oauth/token",
+      "kind": "sync",
+      "activate": true
+    },
+    {
+      "id": "m2_select",
+      "from": "api",
+      "to": "db",
+      "label": "SELECT user"
+    },
+    {
+      "id": "m3_row",
+      "from": "db",
+      "to": "api",
+      "label": "user record",
+      "kind": "return"
+    },
+    {
+      "id": "m4_ok",
+      "from": "api",
+      "to": "client",
+      "label": "200 OK",
+      "kind": "return",
+      "deactivate": true
+    },
+    {
+      "id": "m5_audit",
+      "from": "api",
+      "to": "db",
+      "label": "INSERT audit_log"
+    },
+    {
+      "id": "m6_ack",
+      "from": "db",
+      "to": "api",
+      "label": "1 row written",
+      "kind": "return"
+    }
+  ],
+  "fragments": [
+    {
+      "id": "alt_auth",
+      "kind": "alt",
+      "over": ["client", "api", "db"],
+      "fromMessageId": "m1_post",
+      "toMessageId": "m4_ok",
+      "operands": [
+        {
+          "condition": "[invalid token]",
+          "fromMessageId": "m1_post",
+          "toMessageId": "m2_select"
+        },
+        {
+          "condition": "[valid]",
+          "fromMessageId": "m3_row",
+          "toMessageId": "m4_ok"
+        }
+      ]
+    },
+    {
+      "id": "opt_cache",
+      "kind": "opt",
+      "over": ["api"],
+      "fromMessageId": "m4_ok",
+      "toMessageId": "m4_ok",
+      "condition": "[cache miss]"
+    },
+    {
+      "id": "ref_verify",
+      "kind": "ref",
+      "over": ["client", "api", "db"],
+      "fromMessageId": "m5_audit",
+      "toMessageId": "m6_ack",
+      "ref": "Verify Token"
+    }
+  ]
+}

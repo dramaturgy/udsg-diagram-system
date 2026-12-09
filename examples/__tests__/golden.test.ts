@@ -164,4 +164,37 @@ describe("Golden Visual Fixtures (examples/)", () => {
     const actualPng = renderPng(solved);
     expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
   });
+
+  it("compiles, solves, and renders examples/sequence-fragments.macro.json byte-identically to golden artifacts", () => {
+    const macroRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "sequence-fragments.macro.json"), "utf8")
+    ) as MacroInput;
+    const expectedUdsgRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "sequence-fragments.udsg.json"), "utf8")
+    );
+    const expectedSvg = readFileSync(
+      resolve(EXAMPLES_DIR, "sequence-fragments.svg"),
+      "utf8"
+    );
+    const expectedPng = readFileSync(
+      resolve(EXAMPLES_DIR, "sequence-fragments.png")
+    );
+
+    const compiled = compileDiagramInput(macroRaw);
+    expect(compiled).toEqual(expectedUdsgRaw);
+
+    const resolver = new DesignTokenResolver(
+      loadThemeDictionary(compiled.themeId)
+    );
+    const solved = solveSceneGraph(compiled, resolver);
+
+    // Combined fragments (alt/opt/ref) compose with clean frames, dividers, and tabs.
+    expect(solved.warnings).toEqual([]);
+
+    const actualSvg = renderSvg(solved);
+    expect(actualSvg).toBe(expectedSvg);
+
+    const actualPng = renderPng(solved);
+    expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
+  });
 });

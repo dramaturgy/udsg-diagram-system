@@ -283,8 +283,18 @@ function evaluateFieldIntervals(
       pos = (minCoord + maxCoord - thickness) / 2;
       dim = thickness;
     } else if (cst.startRefId === cst.endRefId) {
-      pos = minCoord;
-      dim = minSpan;
+      if (cst.paddingToken !== undefined) {
+        // Milestone-17 §0: a single reference (`startRefId === endRefId`) with an
+        // explicit `paddingToken` expands symmetrically around the shared coordinate
+        // (`[c - pad, c + pad]`) instead of collapsing to the `minSpan` fallback.
+        // Omitting `paddingToken` preserves the legacy activation-bar behavior
+        // byte-for-byte.
+        pos = minCoord - pad;
+        dim = 2 * pad;
+      } else {
+        pos = minCoord;
+        dim = minSpan;
+      }
     } else {
       pos = minCoord - pad;
       dim = Math.max(0, maxCoord - minCoord) + 2 * pad;

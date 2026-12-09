@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.3.0`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.1`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -183,7 +183,7 @@ Composes a balanced hierarchy in a `mode: "track"` field: depth tiers become flu
 
 ## 4. Built-In Macro: `"sequence"` (UML Sequence Diagrams)
 
-Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant headers at `Y = 0`, dashed lifelines, `IntervalConstraint`-derived activation bars, ordered fallback `targetIds`, and `+Δx` nested self-call activation bars.
+Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant headers at `Y = 0`, dashed lifelines, `IntervalConstraint`-derived activation bars, ordered fallback `targetIds`, `+Δx` nested self-call activation bars, and UML **combined fragments** (`alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` / `seq` / `strict` / `ignore` / `assert`).
 
 ### Schema (`SequenceMacroInput`)
 
@@ -239,6 +239,35 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
       "kind": "return",
       "deactivate": true
     }
+  ],
+  "fragments": [
+    {
+      "id": "alt_auth",
+      "kind": "alt",
+      "over": ["client", "api"],
+      "fromMessageId": "m1_req",
+      "toMessageId": "m4_res",
+      "operands": [
+        { "condition": "[invalid token]", "fromMessageId": "m1_req", "toMessageId": "m2_verify" },
+        { "condition": "[valid]", "fromMessageId": "m3_verified", "toMessageId": "m4_res" }
+      ]
+    },
+    {
+      "id": "opt_cache",
+      "kind": "opt",
+      "over": ["api"],
+      "fromMessageId": "m3_verified",
+      "toMessageId": "m3_verified",
+      "condition": "[cache miss]"
+    },
+    {
+      "id": "verify",
+      "kind": "ref",
+      "over": ["client", "api"],
+      "fromMessageId": "m3_verified",
+      "toMessageId": "m4_res",
+      "ref": "Verify Token"
+    }
   ]
 }
 ```
@@ -249,10 +278,19 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 - **Inline vs. Explicit Activations:**
   - Set `"activate": true` on a call message to open an activation bar on `to`, and `"deactivate": true` on a reply message to close the innermost open bar on `from`.
   - Alternatively, supply `"activations": [{ "id": "act1", "participant": "api", "startMessageId": "m1_req", "endMessageId": "m4_res" }]`.
+- **Combined fragments (`fragments[]`):**
+  - `kind`: `"alt"` | `"opt"` | `"loop"` | `"par"` | `"critical"` | `"break"` | `"ref"` | `"seq"` | `"strict"` | `"ignore"` | `"assert"`.
+  - `over`: participant IDs; normalized to the declared index range (`["client","api"]`). A single participant produces a bordered frame around that one lifeline.
+  - `fromMessageId` / `toMessageId` bound the frame vertically (top edge above the first message, bottom edge below the last).
+  - Multi-operand kinds (`alt` / `par` / `critical`) use `operands[]` (≥ 2, contiguous, covering `[fromMessageId..toMessageId]`); operand 0's `condition` renders on the tab, operands 1..k become dashed dividers with guard labels.
+  - Single-operand kinds (`opt` / `loop` / `break` / ...) use `condition` (optional) on the tab; `ref` requires `ref` (rendered centered in an opaque frame) and forbids `operands`.
+  - Fragments compose by **containment**; improperly crossing fragments (partially overlapping message + participant ranges) are rejected with `[UDSG SequenceMacro]`.
+  - Connect **adjacent** participants only — a message that skips an intermediate lifeline emits `PATH_CROSSING`.
 - **Deterministic Sidecar IDs (for later JSON Patches):**
   - Participant header region / label / lifeline: `reg_part_<id>`, `glyph_part_<id>`, `path_lifeline_<id>`
   - Message path / label: `path_msg_<msgId>`, `glyph_msg_<msgId>`
   - Activation bar region: `reg_act_<participantId>_<startMsgId>` (or `reg_act_<explicitId>`)
+  - Fragment frame / tab / divider / guard / ref: `reg_frag_<fragId>`, `reg_frag_tab_<fragId>`, `glyph_frag_tab_<fragId>`, `reg_frag_div_<fragId>_<n>`, `glyph_frag_guard_<fragId>_<n>`, `glyph_frag_ref_<fragId>`
 
 ---
 

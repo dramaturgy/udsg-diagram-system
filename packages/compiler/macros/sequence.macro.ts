@@ -49,6 +49,44 @@ export interface SequenceActivation {
   tokenOverrides?: Record<string, string | number>;
 }
 
+/** UML combined-fragment keyword (`alt`, `opt`, `loop`, `par`, `critical`, `break`, `ref`, ...). */
+export type SequenceFragmentKind =
+  | "alt"
+  | "opt"
+  | "loop"
+  | "par"
+  | "critical"
+  | "break"
+  | "ref"
+  | "seq"
+  | "strict"
+  | "ignore"
+  | "assert";
+
+/** A single guarded operand of a multi-operand fragment (`alt` / `par` / `critical`). */
+export interface SequenceFragmentOperand {
+  /** Guard text (e.g. `[valid]`); rendered as the tab suffix for operand 0 and as a divider guard otherwise. */
+  condition?: string;
+  fromMessageId: string;
+  toMessageId: string;
+}
+
+export interface SequenceFragment {
+  id: string;
+  kind: SequenceFragmentKind;
+  /** Participant IDs the fragment spans (normalized to the declared index range). */
+  over: string[];
+  fromMessageId: string;
+  toMessageId: string;
+  /** Guard/condition for single-operand kinds (`opt`, `loop`, `break`, ...) or the operand-0 fallback. */
+  condition?: string;
+  /** Operands for multi-operand kinds (`alt`, `par`, `critical`). */
+  operands?: SequenceFragmentOperand[];
+  /** Referenced interaction name (`kind: "ref"` only). */
+  ref?: string;
+  meta?: Record<string, unknown>;
+}
+
 export interface SequenceMacroInput {
   macro: "sequence";
   id?: string;
@@ -57,6 +95,8 @@ export interface SequenceMacroInput {
   messages: SequenceMessage[];
   /** Optional explicit activation spans (in addition to inline `activate`/`deactivate`) */
   activations?: SequenceActivation[];
+  /** Optional UML combined fragments (`alt` / `opt` / `loop` / `par` / `ref`, ...) */
+  fragments?: SequenceFragment[];
   /** Horizontal pixel shift for nested self-call activation bars (default: 8) */
   selfCallOffsetX?: number;
   meta?: Record<string, unknown>;
@@ -84,9 +124,65 @@ interface ResolvedActivation {
   tokenOverrides?: Record<string, string | number>;
 }
 
+interface ResolvedFragmentOperand {
+  condition?: string;
+  fromIdx: number;
+  toIdx: number;
+}
+
+interface ResolvedFragment {
+  id: string;
+  kind: SequenceFragmentKind;
+  firstIdx: number;
+  lastIdx: number;
+  fromIdx: number;
+  toIdx: number;
+  operands: ResolvedFragmentOperand[];
+  ref?: string;
+  depth: number;
+  meta?: Record<string, unknown>;
+}
+
 const ENTITY_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const BASE_ACTIVATION_Z_INDEX = 6;
 const DEFAULT_SELF_CALL_DX = 8;
+
+const FRAGMENT_KINDS: ReadonlySet<string> = new Set([
+  "alt",
+  "opt",
+  "loop",
+  "par",
+  "critical",
+  "break",
+  "ref",
+  "seq",
+  "strict",
+  "ignore",
+  "assert",
+]);
+
+/** Multi-operand fragment kinds whose `operands[]` carry dividers + guards. */
+const MULTI_OPERAND_FRAGMENT_KINDS: ReadonlySet<string> = new Set([
+  "alt",
+  "par",
+  "critical",
+]);
+
+/**
+ * Normalizes a fragment guard/condition for display: strips decorative guillemets
+ * (`‹ ›`), trims, then wraps in `[...]` unless the caller already did. Returns
+ * `undefined` for an empty/absent condition.
+ */
+function normalizeGuard(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  let text = String(raw).trim();
+  text = text.replace(/^[‹]+/, "").replace(/[›]+$/, "").trim();
+  if (text.length === 0) return undefined;
+  if (!(text.startsWith("[") && text.endsWith("]"))) {
+    text = `[${text}]`;
+  }
+  return text;
+}
 
 function assertValidMacroId(rawId: unknown, context: string): EntityID {
   if (typeof rawId !== "string" || rawId.length === 0 || !ENTITY_ID_REGEX.test(rawId)) {
@@ -739,20 +835,495 @@ export function compileSequenceMacro(
     });
   });
 
-  // 6. Monotonic Y-axis timeline ordering across headers -> messages -> lifeline footers
+  // 6. Compile UML combined fragments (`alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` / ...)
+  const participantIndexById = new Map<string, number>();
+  orderedParticipants.forEach((pid, idx) => participantIndexById.set(pid, idx));
+
+  const resolvedFragments: ResolvedFragment[] = [];
+  const fragmentIds = new Set<string>();
+  const fragmentClearance: SpatialConstraint[] = [];
+
+  if (input.fragments !== undefined) {
+    if (!Array.isArray(input.fragments)) {
+      throw new Error(
+        '[UDSG SequenceMacro] "fragments" must be an array when provided.'
+      );
+    }
+    if (input.fragments.length > 0 && input.messages.length === 0) {
+      throw new Error(
+        '[UDSG SequenceMacro] "fragments" require at least one message.'
+      );
+    }
+
+    for (const frag of input.fragments) {
+      const fid = assertValidMacroId(frag.id, "fragment");
+      if (fragmentIds.has(fid)) {
+        throw new Error(`[UDSG SequenceMacro] Duplicate fragment id "${fid}".`);
+      }
+      fragmentIds.add(fid);
+
+      if (!FRAGMENT_KINDS.has(frag.kind)) {
+        throw new Error(
+          `[UDSG SequenceMacro] Fragment "${fid}" has invalid kind "${String(
+            frag.kind
+          )}".`
+        );
+      }
+
+      if (!Array.isArray(frag.over) || frag.over.length === 0) {
+        throw new Error(
+          `[UDSG SequenceMacro] Fragment "${fid}" requires a non-empty "over" participant list.`
+        );
+      }
+      let firstIdx = Number.POSITIVE_INFINITY;
+      let lastIdx = Number.NEGATIVE_INFINITY;
+      for (const pid of frag.over) {
+        const idx = participantIndexById.get(pid);
+        if (idx === undefined) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragment "${fid}" references unknown participant "${String(
+              pid
+            )}".`
+          );
+        }
+        if (idx < firstIdx) firstIdx = idx;
+        if (idx > lastIdx) lastIdx = idx;
+      }
+
+      const fromIdx = messageIndexById.get(frag.fromMessageId);
+      if (fromIdx === undefined) {
+        throw new Error(
+          `[UDSG SequenceMacro] Fragment "${fid}" fromMessageId "${frag.fromMessageId}" does not exist.`
+        );
+      }
+      const toIdx = messageIndexById.get(frag.toMessageId);
+      if (toIdx === undefined) {
+        throw new Error(
+          `[UDSG SequenceMacro] Fragment "${fid}" toMessageId "${frag.toMessageId}" does not exist.`
+        );
+      }
+      if (toIdx < fromIdx) {
+        throw new Error(
+          `[UDSG SequenceMacro] Fragment "${fid}" toMessageId "${frag.toMessageId}" precedes fromMessageId "${frag.fromMessageId}".`
+        );
+      }
+
+      let operands: ResolvedFragmentOperand[];
+      if (frag.kind === "ref") {
+        if (frag.operands !== undefined) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragment "${fid}" (kind "ref") must not declare "operands".`
+          );
+        }
+        if (typeof frag.ref !== "string" || frag.ref.trim().length === 0) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragment "${fid}" (kind "ref") requires a non-empty "ref".`
+          );
+        }
+        operands = [{ fromIdx, toIdx }];
+      } else if (frag.operands !== undefined) {
+        if (!MULTI_OPERAND_FRAGMENT_KINDS.has(frag.kind)) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragment "${fid}" (kind "${frag.kind}") must not declare "operands".`
+          );
+        }
+        if (frag.operands.length < 2) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragment "${fid}" requires at least 2 operands when "operands" is provided.`
+          );
+        }
+        operands = [];
+        for (let n = 0; n < frag.operands.length; n++) {
+          const op = frag.operands[n]!;
+          const ofi = messageIndexById.get(op.fromMessageId);
+          if (ofi === undefined) {
+            throw new Error(
+              `[UDSG SequenceMacro] Fragment "${fid}" operand ${n} fromMessageId "${op.fromMessageId}" does not exist.`
+            );
+          }
+          const oti = messageIndexById.get(op.toMessageId);
+          if (oti === undefined) {
+            throw new Error(
+              `[UDSG SequenceMacro] Fragment "${fid}" operand ${n} toMessageId "${op.toMessageId}" does not exist.`
+            );
+          }
+          if (oti < ofi) {
+            throw new Error(
+              `[UDSG SequenceMacro] Fragment "${fid}" operand ${n} toMessageId precedes fromMessageId.`
+            );
+          }
+          if (n === 0) {
+            if (ofi !== fromIdx) {
+              throw new Error(
+                `[UDSG SequenceMacro] Fragment "${fid}" operand 0 must start at the fragment's fromMessageId.`
+              );
+            }
+          } else if (ofi !== operands[n - 1]!.toIdx + 1) {
+            throw new Error(
+              `[UDSG SequenceMacro] Fragment "${fid}" operands must be contiguous (operand ${n} starts at ${ofi}).`
+            );
+          }
+          if (n === frag.operands.length - 1 && oti !== toIdx) {
+            throw new Error(
+              `[UDSG SequenceMacro] Fragment "${fid}" last operand must end at the fragment's toMessageId.`
+            );
+          }
+          operands.push({
+            ...(op.condition !== undefined ? { condition: op.condition } : {}),
+            fromIdx: ofi,
+            toIdx: oti,
+          });
+        }
+      } else {
+        operands = [
+          {
+            ...(frag.condition !== undefined
+              ? { condition: frag.condition }
+              : {}),
+            fromIdx,
+            toIdx,
+          },
+        ];
+      }
+
+      resolvedFragments.push({
+        id: fid,
+        kind: frag.kind,
+        firstIdx,
+        lastIdx,
+        fromIdx,
+        toIdx,
+        operands,
+        ...(frag.kind === "ref" ? { ref: frag.ref } : {}),
+        depth: 0,
+        ...(frag.meta !== undefined ? { meta: frag.meta } : {}),
+      });
+    }
+
+    // Nesting validation: fragments compose by containment; reject improperly
+    // crossing fragments (overlapping message + participant ranges where neither
+    // contains the other).
+    for (let i = 0; i < resolvedFragments.length; i++) {
+      for (let j = i + 1; j < resolvedFragments.length; j++) {
+        const a = resolvedFragments[i]!;
+        const b = resolvedFragments[j]!;
+        const msgOverlap = a.fromIdx <= b.toIdx && b.fromIdx <= a.toIdx;
+        const participantOverlap =
+          a.firstIdx <= b.lastIdx && b.firstIdx <= a.lastIdx;
+        if (!msgOverlap || !participantOverlap) continue;
+        const aContainsB =
+          a.fromIdx <= b.fromIdx &&
+          a.toIdx >= b.toIdx &&
+          a.firstIdx <= b.firstIdx &&
+          a.lastIdx >= b.lastIdx;
+        const bContainsA =
+          b.fromIdx <= a.fromIdx &&
+          b.toIdx >= a.toIdx &&
+          b.firstIdx <= a.firstIdx &&
+          b.lastIdx >= a.lastIdx;
+        if (!aContainsB && !bContainsA) {
+          throw new Error(
+            `[UDSG SequenceMacro] Fragments "${a.id}" and "${b.id}" cross improperly (neither contains the other).`
+          );
+        }
+        if (aContainsB && !bContainsA) b.depth++;
+        if (bContainsA && !aContainsB) a.depth++;
+      }
+    }
+
+    // Emit each fragment's frame, tab, dividers, guards, and `ref` label.
+    for (const frag of resolvedFragments) {
+      const fid = frag.id;
+      const firstPid = orderedParticipants[frag.firstIdx]!;
+      const lastPid = orderedParticipants[frag.lastIdx]!;
+      const firstHeaderId = `reg_part_${firstPid}`;
+      const lastHeaderId = `reg_part_${lastPid}`;
+      const fromPathId = `path_msg_${input.messages[frag.fromIdx]!.id}`;
+      const toPathId = `path_msg_${input.messages[frag.toIdx]!.id}`;
+
+      // A self-call on the rightmost `over` participant extends beyond the frame's
+      // right edge, so force the wider paddings when present.
+      const rightmostHasSelfCall = input.messages
+        .slice(frag.fromIdx, frag.toIdx + 1)
+        .some((m) => m.from === lastPid && m.to === lastPid);
+      const isOuter = frag.depth === 0;
+      const xPadToken =
+        isOuter || rightmostHasSelfCall ? "space.xxl" : "space.xl";
+      const yPadToken = isOuter ? "space.xxl" : "space.xl";
+
+      const frameRegionId = `reg_frag_${fid}`;
+      regions[frameRegionId] = {
+        id: frameRegionId,
+        kind: "region",
+        zIndex: 3,
+        semanticRole: "zone.frame",
+        fieldId: rootFieldId,
+        definition: {
+          mode: "derived",
+          sourceOperatorId: `cst_frag_x_${fid}`,
+        },
+        clipChildren: false,
+        ...(frag.kind === "ref"
+          ? {
+              tokenOverrides: {
+                fill: "{primitives.color.neutral.0}",
+                fillOpacity: 1,
+              },
+            }
+          : {}),
+        meta: {
+          ...(frag.meta ?? {}),
+          sourceMacro: "sequence",
+          role: "fragment",
+          fragmentId: fid,
+          kind: frag.kind,
+        },
+      };
+      constraints.push(
+        {
+          id: `cst_frag_x_${fid}`,
+          type: "interval",
+          targetRegionId: frameRegionId,
+          axis: "x",
+          startRefId: firstHeaderId,
+          endRefId: lastHeaderId,
+          thickness: "space.none",
+          paddingToken: xPadToken,
+        },
+        {
+          id: `cst_frag_y_${fid}`,
+          type: "interval",
+          targetRegionId: frameRegionId,
+          axis: "y",
+          startRefId: fromPathId,
+          endRefId: toPathId,
+          thickness: "space.none",
+          paddingToken: yPadToken,
+        }
+      );
+
+      // Tab (`folded_corner`) at the frame's top-left corner.
+      const tabRegionId = `reg_frag_tab_${fid}`;
+      const tabGlyphId = `glyph_frag_tab_${fid}`;
+      const tabGuard = normalizeGuard(frag.operands[0]?.condition);
+      const tabText =
+        frag.kind === "ref"
+          ? "ref"
+          : tabGuard
+            ? `${frag.kind} ${tabGuard}`
+            : frag.kind;
+
+      regions[tabRegionId] = {
+        id: tabRegionId,
+        kind: "region",
+        zIndex: 4,
+        semanticRole: "entity.secondary",
+        fieldId: rootFieldId,
+        definition: {
+          mode: "parametric",
+          shape: "folded_corner",
+          foldRatio: 0.22,
+        },
+        clipChildren: false,
+        meta: {
+          sourceMacro: "sequence",
+          role: "fragment_tab",
+          fragmentId: fid,
+        },
+      };
+      glyphs[tabGlyphId] = {
+        id: tabGlyphId,
+        kind: "glyph",
+        zIndex: 5,
+        semanticRole: "glyph.label.edge",
+        fieldId: rootFieldId,
+        content: {
+          contentType: "text",
+          text: tabText,
+          align: "center",
+        },
+      };
+      constraints.push(
+        {
+          id: `cst_contain_frag_tab_${fid}`,
+          type: "contain",
+          parentRegionId: tabRegionId,
+          childIds: [tabGlyphId],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.xs",
+        },
+        {
+          id: `cst_offset_frag_tab_${fid}`,
+          type: "offset",
+          entityId: tabRegionId,
+          referenceEntityId: frameRegionId,
+          delta: { dx: 0, dy: 0 },
+        }
+      );
+
+      // Operand dividers + guards (`n = 1 .. operands.length - 1`).
+      for (let n = 1; n < frag.operands.length; n++) {
+        const prevOp = frag.operands[n - 1]!;
+        const nextOp = frag.operands[n]!;
+        const prevToPath = `path_msg_${input.messages[prevOp.toIdx]!.id}`;
+        const nextFromPath = `path_msg_${input.messages[nextOp.fromIdx]!.id}`;
+        const divRegionId = `reg_frag_div_${fid}_${n}`;
+
+        regions[divRegionId] = {
+          id: divRegionId,
+          kind: "region",
+          zIndex: 3,
+          semanticRole: "zone.frame",
+          fieldId: rootFieldId,
+          definition: {
+            mode: "derived",
+            sourceOperatorId: `cst_frag_div_x_${fid}_${n}`,
+          },
+          clipChildren: false,
+          tokenOverrides: {
+            fill: "none",
+            strokeDash: "{primitives.border.dash.dashed}",
+            strokeWidth: "{primitives.border.width.hairline}",
+          },
+          meta: {
+            sourceMacro: "sequence",
+            role: "fragment_divider",
+            fragmentId: fid,
+            operandIndex: n,
+          },
+        };
+        constraints.push(
+          {
+            id: `cst_frag_div_x_${fid}_${n}`,
+            type: "interval",
+            targetRegionId: divRegionId,
+            axis: "x",
+            startRefId: firstHeaderId,
+            endRefId: lastHeaderId,
+            thickness: "space.none",
+            paddingToken: xPadToken,
+          },
+          {
+            id: `cst_frag_div_y_${fid}_${n}`,
+            type: "interval",
+            targetRegionId: divRegionId,
+            axis: "y",
+            startRefId: prevToPath,
+            endRefId: nextFromPath,
+            thickness: 1,
+            spanMode: "center",
+          }
+        );
+
+        const guard = normalizeGuard(nextOp.condition);
+        if (guard) {
+          const guardGlyphId = `glyph_frag_guard_${fid}_${n}`;
+          glyphs[guardGlyphId] = {
+            id: guardGlyphId,
+            kind: "glyph",
+            zIndex: 12,
+            semanticRole: "glyph.label.edge",
+            fieldId: rootFieldId,
+            content: {
+              contentType: "text",
+              text: guard,
+              align: "center",
+            },
+          };
+          constraints.push({
+            id: `cst_anchor_frag_guard_${fid}_${n}`,
+            type: "anchor",
+            entityId: guardGlyphId,
+            targetId: divRegionId,
+            position: "top-left",
+            offset: { dx: 0, dy: 5 },
+          });
+        }
+      }
+
+      // `ref` interaction label centered inside the opaque frame.
+      if (frag.kind === "ref") {
+        const refGlyphId = `glyph_frag_ref_${fid}`;
+        glyphs[refGlyphId] = {
+          id: refGlyphId,
+          kind: "glyph",
+          zIndex: 5,
+          semanticRole: "glyph.label.node",
+          fieldId: rootFieldId,
+          content: {
+            contentType: "text",
+            text: frag.ref!,
+            align: "center",
+          },
+        };
+        constraints.push({
+          id: `cst_anchor_frag_ref_${fid}`,
+          type: "anchor",
+          entityId: refGlyphId,
+          targetId: frameRegionId,
+          position: "center",
+        });
+      }
+
+      // Timeline clearance so the frame + tab never collide with adjacent messages.
+      const prevTimelineEntity =
+        frag.fromIdx === 0
+          ? `reg_part_${firstPid}`
+          : `path_msg_${input.messages[frag.fromIdx - 1]!.id}`;
+      fragmentClearance.push({
+        id: `cst_frag_gap_pre_${fid}`,
+        type: "distribute",
+        entityIds: [prevTimelineEntity, fromPathId],
+        axis: "y",
+        monotonic: true,
+        gapToken: "space.xxl",
+      });
+      for (let n = 1; n < frag.operands.length; n++) {
+        const prevOp = frag.operands[n - 1]!;
+        const nextOp = frag.operands[n]!;
+        fragmentClearance.push({
+          id: `cst_frag_gap_div_${fid}_${n}`,
+          type: "distribute",
+          entityIds: [
+            `path_msg_${input.messages[prevOp.toIdx]!.id}`,
+            `path_msg_${input.messages[nextOp.fromIdx]!.id}`,
+          ],
+          axis: "y",
+          monotonic: true,
+          gapToken: "space.xxl",
+        });
+      }
+      if (frag.toIdx === input.messages.length - 1) {
+        fragmentClearance.push({
+          id: `cst_frag_gap_post_${fid}`,
+          type: "distribute",
+          entityIds: [toPathId, `reg_lifeline_end_${firstPid}`],
+          axis: "y",
+          monotonic: true,
+          gapToken: "space.xxl",
+        });
+      }
+    }
+  }
+
+  // 7. Monotonic Y-axis timeline ordering across headers -> messages -> lifeline footers
   const firstPid = orderedParticipants[0]!;
-  constraints.push({
-    id: "cst_distribute_timeline",
-    type: "distribute",
-    entityIds: [
-      `reg_part_${firstPid}`,
-      ...messagePathIds,
-      `reg_lifeline_end_${firstPid}`,
-    ],
-    axis: "y",
-    monotonic: true,
-    gapToken: "space.lg",
-  });
+  constraints.push(
+    {
+      id: "cst_distribute_timeline",
+      type: "distribute",
+      entityIds: [
+        `reg_part_${firstPid}`,
+        ...messagePathIds,
+        `reg_lifeline_end_${firstPid}`,
+      ],
+      axis: "y",
+      monotonic: true,
+      gapToken: "space.lg",
+    },
+    ...fragmentClearance
+  );
 
   return {
     version: "1.0.0",
