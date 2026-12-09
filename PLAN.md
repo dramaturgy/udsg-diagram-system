@@ -1062,6 +1062,8 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ## Milestone-17 — `v1.3.1` `sequence` Combined Fragments (alt / opt / loop / par / ref) | status: PLAN
 
+**Commit:** `d2a6c81` (Plan refinement)
+
 ### Scope (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`, `packages/compiler/macros/sequence.macro.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
 
 **Why:** the flagship behavioral gap. Probe E proved the frame/divider/guard composition is geometrically achievable with existing primitives plus M16 §3–§4; this milestone makes it first-class in the `sequence` macro with deterministic IDs and `warnings: []`, and fixes the single-ref `IntervalConstraint` padding edge case in Pass 2 so single-participant and single-message fragments never collapse onto lifelines/messages.
