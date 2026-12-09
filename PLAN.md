@@ -1062,58 +1062,97 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ## Milestone-17 — `v1.3.1` `sequence` Combined Fragments (alt / opt / loop / par / ref) | status: PLAN
 
-### Scope (`packages/compiler/macros/sequence.macro.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
+### Scope (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`, `packages/compiler/macros/sequence.macro.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
 
-**Why:** the flagship behavioral gap. Probe E proved the frame/divider/guard composition is geometrically achievable with existing primitives plus M16 §3–§4; this milestone makes it first-class in the `sequence` macro with deterministic IDs and `warnings: []`.
+**Why:** the flagship behavioral gap. Probe E proved the frame/divider/guard composition is geometrically achievable with existing primitives plus M16 §3–§4; this milestone makes it first-class in the `sequence` macro with deterministic IDs and `warnings: []`, and fixes the single-ref `IntervalConstraint` padding edge case in Pass 2 so single-participant and single-message fragments never collapse onto lifelines/messages.
 
-### Pre-Verified Findings (from Probe E; executor must re-confirm)
+### Pre-Verified Findings & Hardened Engineering Notes (executor must re-confirm each against built `v1.3.0`)
 
-1. A frame built from dual intervals + distribute-chained divider region + anchored guard solves correctly (frame encloses messages, divider sits between operands) — the remaining diagnostics were exactly `SEGMENT_ON_BORDER` (coincident borders → M16 `paddingToken`) and `LABEL_OVERLAP` (in-frame labels → M16 §4 zone transparency).
-2. Message and lifeline Paths in `sequence` are `linear` (no obstacle routing) — frame regions do not disturb their routes; frames must still be `derived` (or `zone.*`) so activation-bar/`REGION_OVERLAP` interplay stays exempt.
-3. Divider bands are best derived (x interval over the spanned participants + y interval with `spanMode: "center"` between the operand boundary messages + `thickness` token) — no distribute-chain rides, no hardcoded sizes (avoid the probe's literal `width: 10, height: 2`), and clean separation from both boundary message strokes (`SEGMENT_ON_BORDER`).
+1. **Single-ref `IntervalConstraint` `paddingToken` gap (`packages/solver/pass2-fields.ts:285-291`):** Under `spanMode: "span"`, `evaluateFieldIntervals` currently hits `else if (cst.startRefId === cst.endRefId)` and returns `{ pos = minCoord, dim = minSpan (16px) }`, **ignoring `paddingToken`**. That collapses 1-participant (`over: ["api"]`) or 1-message (`fromMessageId === toMessageId`) fragments onto the lifeline/message (`SEGMENT_ON_BORDER`). Fix in §0: preserve `minSpan` when `paddingToken` is omitted (byte-identical for activation bars), and expand `{ pos = minCoord - pad, dim = 2 * pad }` when `paddingToken` is provided.
+2. **Timeline & Tab Y-Clearance Math:** `cst_distribute_timeline` spaces messages by `space.lg` (`24px`) + `vLabel.height + 8` (`~25px`) = `~49px` (only `24px` when `msg.label === ""`), while `glyph_msg_<from>` sits at `[Y_from - 22.2, Y_from - 5]` and `reg_lifeline_end_*` sits at `Y_last + 24`. With `paddingToken: "space.xl"` (`32px`), `reg_frag_tab` (`folded_corner`, height `~21–33px`) overlaps `glyph_msg_<from>` (`LABEL_OVERLAP`, since `reg_frag_tab` is not `zone.*` and `isUmlSequenceMessagePath` disables label avoidance), and trailing fragments extend past `reg_lifeline_end_*`. Fix in §1: emit targeted `DistributeConstraint`s (`gapToken: "space.xxl"` = `48px` → `~73px` message gap) before fragment openings, between operand boundary messages, and after trailing fragments, and size frame `y` padding + compact tab styling (`11px` + `space.xs`) so `tab.bottom < glyph_msg_<from>.top`.
+3. **Divider Rendering & Zone/Crossing Discipline:**
+   - Do **not** use a `Path` for operand dividers — `detectPathCrossings` (`diagnostics.ts:428`) flags interior crossings against `path_lifeline_*`.
+   - Do **not** set `semanticRole: "zone.lane"` on `reg_frag_div` — `isLaneLikeRegion` (`pass4-routing.ts:2271`) treats any `zone.lane` Region as a hairline divider (`LABEL_ON_HAIRLINE`). Use `semanticRole: "zone.frame"` + `tokenOverrides` instead (`isGroupingZoneRegion` = true, `isLaneLikeRegion` = false, `REGION_OVERLAP` = exempt).
+   - `svg-renderer.ts:401-407` renders non-boolean `derived` Regions as `<rect .../>` (so a `4px` `space.xs` rect with `strokeDash` draws a 4px-tall dashed box rather than a single rule). Use `thickness: 1` (or `0.5` / `0.01`, or `1px` solid hairline fill) and verify visually in PNG.
+4. **Pre-existing non-adjacent lifeline crossing (`diagnostics.ts:428`):** `detectPathCrossings` flags any `path_msg` skipping an intermediate participant's `path_lifeline_*`. Keep `examples/sequence-fragments` and `warnings: []` tests connecting adjacent participants (never add ad-hoc detector exemptions).
+5. **Right-side self-call loops (`pass4-routing.ts:1754`):** A self-call on the rightmost `over` participant extends to `lifelineX + 4 (half act) + 8 (selfCallDx) + 28 (loopOutset) = lifelineX + 40` (+ label). When a fragment's rightmost `over` participant has a self-call inside the fragment, use `space.xxl` (`48px`) for `cst_frag_x` so the frame clears `+40`.
 
 ### Implementation Plan
 
-#### 1. Fragment Input & Compilation (`packages/compiler/macros/sequence.macro.ts`) | status: TODO
+#### 0. Single-Ref `IntervalConstraint` Padding Fix (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/interval-span.test.ts`) | status: TODO
 
-- Add to `SequenceMacroInput`:
+- In `evaluateFieldIntervals` (`pass2-fields.ts:285-291`), when `spanMode === "span"` and `cst.startRefId === cst.endRefId`:
+  - If `cst.paddingToken` is **omitted**, preserve the legacy `pos = minCoord; dim = minSpan;` branch unchanged (all activation bars and `examples/auth-sequence.*` remain byte-identical).
+  - If `cst.paddingToken` **is** provided, resolve `pad` and emit `{ pos = minCoord - pad, dim = 2 * pad }` (matching `minCoord === maxCoord` when start/end differ).
+- Add regression cases in `packages/solver/__tests__/interval-span.test.ts`: single-ref `"span"` with `paddingToken` expands symmetrically `[c - pad, c + pad]` on both axes, while omitted `paddingToken` keeps `minSpan` (`16px`).
+
+#### 1. Fragment Input & Compilation (`packages/compiler/macros/sequence.macro.ts`, `packages/compiler/index.ts`) | status: TODO
+
+- Export `SequenceFragmentKind`, `SequenceFragmentOperand`, and `SequenceFragment` from `sequence.macro.ts` (re-exported automatically by `packages/compiler/index.ts`), and add `fragments?: SequenceFragment[]` to `SequenceMacroInput`:
   ```jsonc
   "fragments": [
     {
-      "id": "frag_alt",
+      "id": "alt_auth",
       "kind": "alt",                    // alt | opt | loop | par | critical | break | ref | seq | strict | ignore | assert
-      "over": ["client", "api"],        // inclusive participant range (declared order)
+      "over": ["client", "api"],        // participant range (normalized to [minIdx..maxIdx] in declared order)
       "fromMessageId": "m1",
       "toMessageId": "m4",
-      "condition": "[invalid token]",   // guard text on the frame label
-      "operands": [                     // alt / par / critical separators + guards
+      "condition": "[invalid token]",   // single-operand kinds (`opt`, `loop`, `break`, ...) or fallback guard
+      "operands": [                     // multi-operand kinds (`alt`, `par`, `critical`)
         { "condition": "[expired]", "fromMessageId": "m1", "toMessageId": "m2" },
         { "condition": "[valid]",   "fromMessageId": "m3", "toMessageId": "m4" }
       ],
-      "ref": "Verify Token"             // kind: "ref" only
+      "ref": "Verify Token"             // `kind: "ref"` only
     }
   ]
   ```
-- **Generated entities (deterministic IDs, `meta.sourceMacro: "sequence"`):**
-  - Frame region `reg_frag_<fragId>`: `derived`, `sourceOperatorId: cst_frag_x_<fragId>`, `zIndex 1`, `semanticRole: "zone.frame"`, `clipChildren: false`.
-  - `cst_frag_x_<fragId>`: interval `x` between `reg_part_<first over>` / `reg_part_<last over>`, `paddingToken: "space.xl"` (frame clears outer lifelines); `cst_frag_y_<fragId>`: interval `y` between `path_msg_<from>` / `path_msg_<to>`, same padding (clears boundary messages).
-  - Tab region `reg_frag_tab_<fragId>` (`folded_corner`, size from `ContainConstraint` label; label text = `‹kind› [cond]` or `ref ‹name›`) positioned at the frame's top-left via `OffsetConstraint` (pass-2 order: intervals → offsets makes this deterministic). Tab overlap with the derived frame is ancestry-exempt.
-  - Per operand (beyond the first): divider region `reg_frag_div_<fragId>_<n>` (`derived`; `cst_frag_div_x_<fragId>_<n>` x-span over `over` with the same padding; `cst_frag_div_y_<fragId>_<n>` `y` `spanMode: "center"` between the operand boundary messages, `thickness: "{primitives.space.xs}"`; styling hairline/dashed via `zone.lane`-like overrides or a token override set) + guard glyph `glyph_frag_guard_<fragId>_<n>` anchored near the divider (deterministic minimal offset; precedent `selfCallOffsetX`).
-- **Validation:** unknown participant ids, unknown message ids, `kind` enum, `over` non-empty, `ref` required for `kind: "ref"`, operands order monotonic within `from..to`; errors prefixed `[UDSG SequenceMacro]`.
-- **Nesting:** fragments compose by message containment (inner frame refs are inner messages); no explicit parent field first pass — document.
+- **Guard / `ref` / Tab Text Rules (no ambiguity):**
+  - `kind: "ref"`: forbids `operands`; requires non-empty `ref`. Tab displays `"ref"` and `glyph_frag_ref_<fragId>` displays `ref` centered inside `reg_frag_<fragId>` (`AnchorConstraint` `position: "center"`), while `reg_frag_<fragId>` sets opaque background `tokenOverrides` (`fill: "{primitives.color.neutral.0}"` or `"entity.primary"`-matched surface fill) so dashed lifelines do not bleed through an opaque `ref` box.
+  - Multi-operand (`alt` / `par` / `critical`): use `operands[]`; operand `0`'s condition (`operands[0]?.condition ?? frag.condition`) appends to the tab or renders as operand `0`'s guard (never duplicate both `frag.condition` and `operands[0].condition`); operands `1..k` emit dividers + `glyph_frag_guard_<fragId>_<n>` (1-based `n = 1` for the separator before `operands[1]`).
+  - Single-operand (`opt` / `loop` / `break` / `seq` / `strict` / `ignore` / `assert`): use `frag.condition` (optional); tab text is `kind` or `kind ${normalizedCondition}` (plain keyword without literal guillemets `‹ ›`, and never double-bracketed if caller already wrote `[...]`).
+- **Generated entities (deterministic IDs, `meta: { sourceMacro: "sequence", fragmentId, ... }`, byte-identical when `fragments` is omitted/empty):**
+  - **Timeline clearance `DistributeConstraint`s (`axis: "y"`, `monotonic: true`, `gapToken: "space.xxl"`):**
+    - Pre-fragment gap `[prevTimelineEntity, path_msg_<from>]` (using `reg_part_<firstPid>` when `fromIdx === 0`) so frame top + tab clear `m_prev` and `reg_part_*`.
+    - Inter-operand gap `[path_msg_<op[k-1].to>, path_msg_<op[k].from>]` so divider + guard clear both adjacent messages.
+    - Trailing footer gap `[path_msg_<to>, reg_lifeline_end_<firstPid>]` whenever `toIdx === messages.length - 1` so `reg_frag` does not extend past the lifeline footers.
+  - **Frame region `reg_frag_<fragId>`:** `derived`, `sourceOperatorId: "cst_frag_x_<fragId>"`, `zIndex: 3` (above lifelines `2`, below activations `6` & messages `8`), `semanticRole: "zone.frame"`, `clipChildren: false` (plus opaque fill override for `kind: "ref"`).
+  - **Frame dual intervals (`thickness: "space.none"` required by schema!):**
+    - `cst_frag_x_<fragId>`: `axis: "x"` between `reg_part_<firstOver>` and `reg_part_<lastOver>`, `paddingToken`: `"space.xxl"` when outer or when the rightmost `over` participant hosts a self-call inside the fragment, `"space.xl"` when inner nested (`space.xxl` for single-level default if clear of adjacent fragments).
+    - `cst_frag_y_<fragId>`: `axis: "y"` between `path_msg_<from>` and `path_msg_<to>`, `paddingToken`: `"space.xxl"` (`48px` for single-level/outer so `tab.bottom < glyph_msg_<from>.top`; `"space.xl"` `32px` for inner nested frames whose `tab` stays horizontally clear of `glyph_msg_<from>`).
+  - **Tab region `reg_frag_tab_<fragId>`:** `parametric`, `shape: "folded_corner"`, `zIndex: 4`, opaque `semanticRole: "entity.secondary"` (not `zone.frame`, so lifelines do not bleed through), `ContainConstraint` (`cst_contain_frag_tab_<fragId>`, `stack_v`, `paddingToken: "space.xs"`) around `glyph_frag_tab_<fragId>` (`zIndex: 5`, compact `11px` styling via `glyph.label.edge` or `tokenOverrides` so tab height stays `~21px` and never wraps), positioned at `reg_frag_<fragId>`'s top-left via `OffsetConstraint` (`cst_offset_frag_tab_<fragId>`, `delta: { dx: 0, dy: 0 }`). Overlap with `reg_frag` is exempt (`derived` + `zone.*`); nested fragments must not collide on `reg_frag_tab` (`REGION_OVERLAP`).
+  - **Operand dividers & guards (for `n = 1 .. operands.length - 1`):**
+    - `reg_frag_div_<fragId>_<n>`: `derived`, `sourceOperatorId: "cst_frag_div_x_<fragId>_<n>"`, `zIndex: 3`, `semanticRole: "zone.frame"` (never `"zone.lane"`!) with dashed hairline `tokenOverrides` (`strokeDash: "{primitives.border.dash.dashed}"`, `strokeWidth: "{primitives.border.width.hairline}"`, `fill: "none"`).
+    - `cst_frag_div_x_<fragId>_<n>`: `axis: "x"` matching `reg_frag_<fragId>` (`startRefId`/`endRefId`/`paddingToken`, `thickness: "space.none"`).
+    - `cst_frag_div_y_<fragId>_<n>`: `axis: "y"`, `spanMode: "center"` between `path_msg_<op[n-1].toMessageId>` and `path_msg_<op[n].fromMessageId>`, `thickness: 1` (renders as a crisp `1px` dashed rule rather than a `4px` hollow box).
+    - When `operands[n].condition` is present: `glyph_frag_guard_<fragId>_<n>` (`zIndex: 12`, compact `11px` styling) anchored via `cst_anchor_frag_guard_<fragId>_<n>` to `reg_frag_div_<fragId>_<n>` with `position: "top-left"` and `offset: { dx: 0, dy: 5 }` (never `"bottom-left"`, which places the glyph above the divider).
+- **Validation (all errors prefixed `[UDSG SequenceMacro]`):**
+  - Valid `ENTITY_ID_REGEX` & no duplicate fragment `id`s.
+  - Reject non-empty `fragments` when `messages` is empty; unknown participant IDs in `over`; empty `over`; unknown `fromMessageId` / `toMessageId`; `toIdx < fromIdx`.
+  - Valid `kind` enum; `ref` required (and `operands` forbidden) for `kind: "ref"`; reject `operands` on non-multi-operand kinds (`operands.length >= 2` required when `operands` is provided on `alt` / `par` / `critical`).
+  - Operand invariants: `op[k].fromIdx <= op[k].toIdx`, **strict** `op[k].fromIdx > op[k - 1].toIdx` (`===` collapses divider onto message → `SEGMENT_ON_BORDER`), contiguous/bounded `op[0].fromIdx === frag.fromIdx`, `op[last].toIdx === frag.toIdx`, `op[k].fromIdx === op[k - 1].toIdx + 1`.
+  - Nesting validation: fragments compose by containment; reject improperly crossing fragments (overlapping message ranges AND intersecting participant ranges where neither contains the other).
 
 #### 2. Acceptance Bar (`packages/compiler/__tests__/sequence.macro.test.ts`) | status: TODO
 
-- Compile a scene with `alt` (2 operands) + nested `opt` + `ref`; assert: frame/divider/tab solved bounds (frame encloses the message span + padding; dividers between their boundary messages; tab at frame top-left), **`warnings: []`** (zero `SEGMENT_ON_BORDER` / `LABEL_OVERLAP` / `REGION_OVERLAP` / `PATH_CROSSING`), byte-identical repeated solves, and `examples/auth-sequence.*` byte-identical (no regeneration).
+- Compile and solve a scene with `alt` (2 operands) + nested `opt` (on an interior sub-range / message) + `ref` + single-participant/single-message `opt`; assert:
+  - Solved frame, divider, tab, and guard bounds (`frame` encloses target lifelines/messages + padding; `dividers` sit strictly between operand boundary messages; `tab` sits at frame top-left clear of `glyph_msg_<from>`; nested `opt` sits strictly inside outer `alt` with disjoint borders/tabs; trailing fragment does not extend past `reg_lifeline_end`).
+  - **`warnings: []`** (zero `SEGMENT_ON_BORDER` / `LABEL_OVERLAP` / `REGION_OVERLAP` / `PATH_CROSSING` / `LABEL_ON_HAIRLINE` / `SHORT_SEGMENT`).
+  - Byte-identical repeated solves (`JSON.stringify` / `Buffer.compare`) and byte-identical compilation when `fragments` is omitted/empty.
+  - Validation tests covering every error rule above (`[UDSG SequenceMacro]` prefix), plus `examples/auth-sequence.*` untouched & byte-identical.
 
 #### 3. Golden, Skill Docs & Recipes | status: TODO
 
-- New golden `examples/sequence-fragments.{macro.json,udsg.json,svg,png}` (alt with two operands + nested opt + ref frame), `warnings: []`, PNG visually verified + new block in `examples/__tests__/golden.test.ts`.
-- `references/macros-catalog.md`: `sequence` fragment schema + generated IDs; `references/udsg-recipes.md`: "Combined fragments" recipe (JSON block warning-free); `SKILL.md`: fragments bullet (Stage 1); bump all doc headers to `v1.3.1`.
+- New golden `examples/sequence-fragments.{macro.json,udsg.json,svg,png}` (`alt` with two operands + nested `opt` + `ref` frame; adjacent-lifeline messages so `warnings: []`), PNG visually verified + new 6th golden block in `examples/__tests__/golden.test.ts` (all 5 existing goldens `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart` remain strictly byte-identical).
+- Skill doc updates + bump **all 5** doc headers (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`, `references/semantic-roles.md`) from `v1.3.0` → `v1.3.1` (required by `skill-recipes.test.ts`):
+  - `references/macros-catalog.md`: `sequence` `fragments[]` schema (`kind`, `over`, `fromMessageId`, `toMessageId`, `condition`, `operands`, `ref`), generated IDs, nesting & adjacent-lifeline guidance.
+  - `references/udsg-recipes.md`: "Combined fragments" `sequence` macro recipe (`warnings: []` verified by `skill-recipes.test.ts`).
+  - `SKILL.md`: fragments bullet in Stage 1 (`Temporal Interactions`) + Quick Reference note.
+  - `references/udsg-spec.md` & `references/semantic-roles.md`: `v1.3.1` header bump (plus note on single-ref `interval` `paddingToken` expansion in `udsg-spec.md`).
 
 #### 4. Release Version Bump (`1.3.0` → `1.3.1`) & Re-bundle | status: TODO
 
-- Standard version-touchpoint bump + `skill-recipes.test.ts` / `plugin-bundle.test.ts` assertions; rebuild plugin; full gate; mark `DONE`.
+- Bump `1.3.0` → `1.3.1` across root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.0` → `v1.3.1` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.0` assertions → `1.3.1`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
+- Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (`6` goldens), then mark Milestone-17 and all `status:` markers `DONE` with commit hash and exact test counts.
 
 ---
 
