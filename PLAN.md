@@ -1199,7 +1199,7 @@ A manual review of the rendered `sequence-fragments` golden (and the user's corr
 
 ### Iteration-2 — Divider Hairline Rendering (`<line>`) & Cut-Corner Operator Tab (`cut_corner`) | status: DONE
 
-**Commit:** `TBD` — kept on `v1.3.1` (no version bump; post-review polish of the M17 fragment rendering, following Iteration-1).
+**Commit:** `81b641c` — kept on `v1.3.1` (no version bump; post-review polish of the M17 fragment rendering, following Iteration-1).
 
 #### Why
 
