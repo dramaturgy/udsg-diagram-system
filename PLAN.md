@@ -1197,6 +1197,106 @@ A manual review of the rendered `sequence-fragments` golden (and the user's corr
 - **Golden:** only `examples/sequence-fragments.*` regenerated (opaque `ref` placeholder between `m4`/`m5`, disjoint frames, tab fitting the frame, intact `opt` tab) and visually re-verified; the other **5** goldens remain byte-identical (`git diff --stat` shows only `sequence-fragments.*`).
 - **Determinism:** fragment compile/solve/render re-run byte-identically; `fragments` omitted/empty still byte-identical to pre-M17 output. Fragment tabs paint after activations/messages (SVG order: `reg_act_*` → `path_msg_*` → `reg_frag_tab_*`).
 
+### Iteration-2 — Divider Hairline Rendering (`<line>`) & Cut-Corner Operator Tab (`cut_corner`) | status: PLAN
+
+**Commit:** `TBD` — kept on `v1.3.1` (no version bump; post-review polish of the M17 fragment rendering, following Iteration-1).
+
+#### Why
+
+Two rendering-polish defects remain in the M17 `sequence` combined-fragment output (visible in `examples/sequence-fragments.png`):
+
+1. **The operand divider renders as a 1px `<rect>`, which glitches against adjacent dashes.** Every non-boolean interval-derived `Region` is painted as a `<rect>`, so a `thickness: 1` divider produces two stroked edges 1px apart; with `stroke-dasharray` they antialias into a doubled/offset dashed rule. It should be a single SVG `<line>` on the centerline.
+2. **The operator tab uses the `folded_corner` note shape** (top-right cut **plus an inner crease `<path>`**). The UML frame operator pentagon is a plain rectangle whose **bottom-right** corner is cut and has **no crease**.
+
+#### Scope (`packages/schema/`, `packages/solver/`, `packages/renderer/`, `packages/compiler/`, `skills/universal-diagram/`, `packages/renderer/__tests__/`, `examples/`, `docs/`, `README.md`, `AGENTS.md`, and `PLAN.md`)
+
+#### Confirmed Decisions (do not re-litigate)
+
+1. **Divider:** render as a single SVG `<line>` via a **general renderer hairline rule** (not a `Path`, not a new `Region` shape). Keep the divider a `derived` `Region` so diagnostics (`PATH_CROSSING`, `PATH_COLLINEAR_OVERLAP`, `SEGMENT_ON_BORDER`) are unaffected.
+2. **Hairline threshold:** `Math.min(width, height) <= 1.5px` (covers the 1px divider; 2px+ bands stay `<rect>`), gated on `style.fill === "none"`.
+3. **Tab shape:** a new general `parametric` shape **`cut_corner`** with `cutRatio?: number` (default `0.4`, clamped to `[0.05, 0.5]` of `min(w, h)`) and `cutCorner?: "top-left" | "top-right" | "bottom-left" | "bottom-right"` (default `"bottom-right"`). Keep `folded_corner` for M16 notes.
+4. **Release:** stay on **`v1.3.1`**; `UniversalDiagramSceneGraph.version` stays `"1.0.0"`; record as `### Iteration-2`.
+
+#### Pre-Verified Findings (read-only against built `v1.3.1`; the executor MUST re-confirm)
+
+1. **Divider rect branch (`packages/renderer/svg-renderer.ts`, `renderRegionElement`, ~L400–407):** the `derived` non-boolean interval branch returns a `<rect …>` using `styleAttrs`. `renderClipPathDef` is only called for `clipChildren: true` (main render loop ~L714–722); the divider sets `clipChildren: false`, so no clip def is emitted for it.
+2. **Divider geometry (Iteration-1):** `reg_frag_div_<fragId>_<n>` is a `derived` region, `thickness: 1`, `tokenOverrides: { fill: "none", strokeDash: "{primitives.border.dash.dashed}", strokeWidth: "{primitives.border.width.hairline}" }`, `semanticRole: "zone.frame"`, `zIndex: 3`. Activation bars (`reg_act_*`) are `thickness` 8 → must stay `<rect>`.
+3. **Tab shape today:** `reg_frag_tab_<fragId>` is `parametric` `{ shape: "folded_corner", foldRatio: 0.22 }`. `discretizeParametricShape("folded_corner", …)` (`geometry.ts` ~L190–205) cuts the **top-right** corner; `svg-renderer.ts` `case "folded_corner"` (~L380–396) adds an inner **crease** `<path>`. Pass-1 `expandForInscribedShape`/`computeInscribedInnerBox` and Pass-4 `hasFlatFace` special-case `folded_corner`.
+4. **No test asserts the divider markup** (`reg_frag_div` appears only in `sequence.macro.test.ts` for bounds). The four `folded_corner` tests (schema/renderer/geometry/flowchart) must stay unchanged.
+5. **Iteration-1 `enclose` coupling:** the tab's measured width feeds `cst_enclose_frag_tab_<fragId>` (grows a narrow frame to fit the tab). Changing the tab's measured size shifts the `opt` frame width — re-verify `examples/sequence-fragments.*`.
+
+#### Implementation Plan
+
+##### 1. Divider → SVG `<line>` (`packages/renderer/svg-renderer.ts`, `packages/renderer/__tests__/renderer.test.ts`) | status: TODO
+
+- In `renderRegionElement`, in the interval-derived branch, **before** the `<rect>` fallback:
+  - Add a module constant `const HAIRLINE_RULE_MAX_PX = 1.5;`.
+  - When `style.fill === "none"` **and** `style.stroke !== "none"` **and** `style.strokeWidth > 0` **and** `Math.min(w, h) <= HAIRLINE_RULE_MAX_PX`, emit a `<line>` on the centerline:
+    - horizontal (`h <= w`): `x1 = x`, `y1 = y2 = y + h/2`, `x2 = x + w`;
+    - vertical (`w < h`): `y1 = y`, `y2 = y + h`, `x1 = x2 = x + w/2`;
+    - attributes: `id`, `stroke`, `stroke-width`, optional `stroke-dasharray` (from `style.strokeDash`), `stroke-linecap="round"`; **no `fill`** (do not reuse `styleAttrs`).
+  - Otherwise emit the existing `<rect>` (byte-identical).
+- `renderClipPathDef`: defensive — return `null` for hairline rules (not exercised by the divider, which is `clipChildren: false`).
+- Tests (`renderer.test.ts`): a `derived`/`interval` region with `thickness: 1`, `fill: "none"`, dashed → SVG contains `<line id="…"` and **not** `<rect id="…"`; an activation-bar-like `thickness: 8` derived region still renders `<rect`; a plain scene is unchanged.
+- Guardrail: do **not** emit a `Path` divider (M17 finding #3: a path across the frame trips `PATH_CROSSING`/`PATH_COLLINEAR_OVERLAP` against the lifelines).
+
+##### 2. `cut_corner` parametric shape (`packages/schema/`, `packages/solver/`, `packages/renderer/`) | status: TODO
+
+- **Schema parity (`packages/schema/udsg.types.ts` + `udsg.schema.json`, 1:1):**
+  - `RegionDefinition` parametric shape enum += `"cut_corner"`.
+  - `cutRatio?: number` (`"minimum": 0.05`, `"maximum": 0.5`), `cutCorner?: "top-left" | "top-right" | "bottom-left" | "bottom-right"` (default `"bottom-right"`).
+- **Geometry (`packages/solver/geometry.ts`):**
+  - `discretizeParametricShape` shape union += `"cut_corner"`; options += `{ cutRatio?: number; cutCorner?: CutCorner }` (export a `CutCorner` union type).
+  - `export function cutCornerCutSize(cutRatio, width, height) = clamp(cutRatio ?? 0.4, 0.05, 0.5) * Math.min(width, height)` (mirror `foldedCornerFoldSize`).
+  - Case `"cut_corner"` → 5-vertex pentagon per `cutCorner` (bottom-right: `[x,y] → [x+w,y] → [x+w,y+h−f] → [x+w−f,y+h] → [x,y+h] → [x,y]`; mirror for the other three).
+- **Pass-1 (`packages/solver/pass1-measure.ts`):**
+  - `expandForInscribedShape`: add `"cut_corner"` + `cutRatio`/`cutCorner` params (threaded from `region.definition`); conservatively reserve the cut (grow the axis on the cut's horizontal/vertical side) so a centered label never clips. Over-reserve is acceptable for this annotation.
+  - `computeInscribedInnerBox`: add `"cut_corner"`; inset the box away from the cut corner and reduce the affected axes by `f` plus `2 * padding`.
+  - Keep `folded_corner` behavior **byte-identical**.
+- **Pass-4 (`packages/solver/pass4-routing.ts`):** `hasFlatFace` add `case "cut_corner": return true;` (same rationale as `folded_corner`: `f <= 0.5 * min(w, h)` keeps all four `t = 0.5` face midpoints on flat edges).
+- **Renderer (`packages/renderer/svg-renderer.ts`):**
+  - `renderRegionElement` parametric switch: `case "cut_corner":` → `<polygon id=… points=… ${styleAttrs} stroke-linejoin="round"/>` (mirror `trapezoid`); **no crease**.
+  - `renderClipPathDef` parametric: `if (def.shape === "cut_corner") { <polygon points=… /> }`.
+- **Flowchart parity (`packages/compiler/macros/flowchart.macro.ts`):** add `"cut_corner"` to `FlowchartNodeShape`; `cutRatio?`/`cutCorner?` to `FlowchartNode`; forward onto `Region.definition` (mirrors the M16 `folded_corner`/`foldRatio` parity). Recommended, low cost.
+
+##### 3. Sequence tab switch, golden, docs, tests | status: TODO
+
+- `packages/compiler/macros/sequence.macro.ts` `emitFragmentTab`: tab `definition` → `{ mode: "parametric", shape: "cut_corner", cutRatio: 0.4, cutCorner: "bottom-right" }` (drop `foldRatio`).
+- Regenerate `examples/sequence-fragments.{udsg.json,svg,png}` from the macro and **visually inspect the PNG**: crisp single-line divider; pentagon tab with a clean bottom-right cut and **no crease**; operator label clear of the cut; `opt` tab still encloses cleanly; `warnings: []`. The other **5** goldens must stay **byte-identical**.
+- Tests:
+  - `packages/compiler/__tests__/sequence.macro.test.ts`: assert `reg_frag_tab_<id>.definition` is `{ mode: "parametric", shape: "cut_corner", cutRatio: 0.4, cutCorner: "bottom-right" }`; keep the Iteration-1 geometry assertions.
+  - `packages/schema/__tests__/udsg.schema.test.ts`: accept `cut_corner` with/without `cutRatio`/`cutCorner`; reject unknown `cutCorner`, out-of-range `cutRatio`, and unknown extra props.
+  - `packages/solver/__tests__/geometry-routing-determinism.test.ts`: `cut_corner` discretizes to a 5-vertex pentagon with the cut at the requested corner; a centered label stays inscribed; port projection stays on flat edges.
+  - `packages/renderer/__tests__/renderer.test.ts`: `cut_corner` renders a `<polygon>` + matching `<clipPath>` (and **no** crease `<path>`); plus the §1 `<line>` divider case.
+  - `packages/compiler/__tests__/flowchart.macro.test.ts` (if parity added): `cutRatio`/`cutCorner` forwarding.
+- Docs (all headers stay `v1.3.1`):
+  - `references/udsg-spec.md`: add `cut_corner` (`cutRatio`/`cutCorner`) to the parametric shapes; note the `derived` hairline rule renders as a single SVG `<line>`.
+  - `references/macros-catalog.md`: sequence tab is a `cut_corner` pentagon (bottom-right cut).
+  - `SKILL.md`: shape list + fragment-tab wording.
+  - `docs/architecture-note.md`: §4 parametric shapes list (`cut_corner`), §8 renderer note (hairline rule → `<line>`).
+  - `README.md` / `AGENTS.md`: shape/marker lists if they enumerate shapes.
+  - `packages/renderer/__tests__/skill-recipes.test.ts`: keep the `folded_corner` guardrail; optionally assert `cut_corner` is documented.
+
+##### 4. Iteration-2 bookkeeping (`PLAN.md`) | status: TODO
+
+- Keep `v1.3.1` (no version bump) and `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
+- Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), then the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`.
+- Mark §1–§4 and this Iteration-2 heading `DONE` with the commit hash and exact test counts, and regenerate only `examples/sequence-fragments.*`.
+
+#### Acceptance Criteria
+
+- The operand divider renders as a single SVG `<line>` (no doubled/dashed-edge glitch); activation bars and every other region render unchanged.
+- The fragment operator tab is a `cut_corner` pentagon (bottom-right cut, **no crease**); the label stays inside; the `opt` frame still enclose-fits the tab; `warnings: []`.
+- `cut_corner` is schema-valid, discretized, inscribed, port-projected, and rendered end-to-end (schema + solver + renderer suites).
+- Only `examples/sequence-fragments.*` changes; the other 5 goldens are byte-identical.
+- Full gate green; determinism preserved (`JSON.stringify` / `Buffer.compare`).
+
+#### Guardrails
+
+- Never add ad-hoc exemptions to `packages/solver/diagnostics.ts`; never emit a `Path` divider; never regenerate or weaken the other 5 goldens.
+- Keep `folded_corner` for M16 notes (recipes/tests) byte-identical.
+- No domain-specific conditionals in `packages/solver/` or `packages/renderer/` — the `<line>` rule and `cut_corner` are geometric/general.
+
 ---
 
 ## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN
