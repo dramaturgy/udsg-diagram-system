@@ -324,6 +324,16 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(specMd).toContain("foldRatio");
     expect(catalogMd).toContain("foldRatio");
 
+    // v1.3.1 Iteration-2: cut_corner pentagon + the derived hairline `<line>` rule
+    for (const doc of [skillMd, specMd, catalogMd]) {
+      expect(doc).toContain("cut_corner");
+    }
+    expect(specMd).toContain("cutRatio");
+    expect(specMd).toContain("cutCorner");
+    expect(catalogMd).toContain("cutRatio");
+    expect(catalogMd).toContain("cutCorner");
+    expect(specMd).toContain("<line>");
+
     for (const doc of [skillMd, specMd]) {
       expect(doc).toContain("triangle_hollow");
       expect(doc).toContain("diamond_hollow");

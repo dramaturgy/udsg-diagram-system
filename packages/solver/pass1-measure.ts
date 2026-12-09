@@ -6,7 +6,7 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
-import { foldedCornerFoldSize, type BoundingBox } from "./geometry.js";
+import { foldedCornerFoldSize, cutCornerCutSize, type CutCorner, type BoundingBox } from "./geometry.js";
 
 // ============================================================================
 // PASS 1 STATE & CONTRACTS
@@ -246,12 +246,15 @@ export function expandForInscribedShape(
     | "hexagon"
     | "cylinder"
     | "trapezoid"
-    | "folded_corner",
+    | "folded_corner"
+    | "cut_corner",
   contentWidth: number,
   contentHeight: number,
   padding: number,
   topWidthRatio?: number,
-  foldRatio?: number
+  foldRatio?: number,
+  cutRatio?: number,
+  cutCorner?: CutCorner
 ): { width: number; height: number } {
   const innerW = contentWidth + 2 * padding;
   const innerH = contentHeight + 2 * padding;
@@ -308,6 +311,15 @@ export function expandForInscribedShape(
       // Invert the right-fold clearance: `w - f - 2*pad >= contentWidth` where
       // `f = r * min(w, h)` and `pad` is already folded into `innerW`/`innerH`.
       const r = Math.min(0.45, Math.max(0.05, foldRatio ?? 0.18));
+      const width =
+        innerW >= innerH * (1 - r) ? innerW + r * innerH : innerW / (1 - r);
+      return { width, height: innerH };
+    }
+
+    case "cut_corner": {
+      // Same inversion as `folded_corner` (a one-corner cut), with `cutRatio`
+      // clamped to `[0.05, 0.5]`; over-reserving is harmless for the annotation.
+      const r = Math.min(0.5, Math.max(0.05, cutRatio ?? 0.4));
       const width =
         innerW >= innerH * (1 - r) ? innerW + r * innerH : innerW / (1 - r);
       return { width, height: innerH };
@@ -405,6 +417,30 @@ export function computeInscribedInnerBox(
       const iw = Math.max(0, w - f - 2 * padding);
       const ih = Math.max(0, h - 2 * padding);
       return { x: x + padding, y: y + padding, width: iw, height: ih };
+    }
+
+    case "cut_corner": {
+      const f = cutCornerCutSize(
+        region.definition.mode === "parametric"
+          ? region.definition.cutRatio
+          : undefined,
+        w,
+        h
+      );
+      const cutCorner =
+        region.definition.mode === "parametric"
+          ? region.definition.cutCorner
+          : undefined;
+      const onRight =
+        cutCorner !== "top-left" && cutCorner !== "bottom-left";
+      const iw = Math.max(0, w - f - 2 * padding);
+      const ih = Math.max(0, h - 2 * padding);
+      return {
+        x: onRight ? x + padding : x + f + padding,
+        y: y + padding,
+        width: iw,
+        height: ih,
+      };
     }
   }
 }
@@ -731,6 +767,12 @@ export function runPass1Measure(
           : undefined,
         region.definition.mode === "parametric"
           ? region.definition.foldRatio
+          : undefined,
+        region.definition.mode === "parametric"
+          ? region.definition.cutRatio
+          : undefined,
+        region.definition.mode === "parametric"
+          ? region.definition.cutCorner
           : undefined
       );
       width = expanded.width;

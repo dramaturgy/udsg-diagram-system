@@ -346,7 +346,9 @@ describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
     expect(tab("reg_frag_tab_alt_auth").semanticRole).toBe("entity.secondary");
     expect(tab("reg_frag_tab_alt_auth").definition).toMatchObject({
       mode: "parametric",
-      shape: "folded_corner",
+      shape: "cut_corner",
+      cutRatio: 0.4,
+      cutCorner: "bottom-right",
     });
     expect(tab("reg_frag_div_alt_auth_1").semanticRole).toBe("zone.frame");
 

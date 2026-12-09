@@ -216,8 +216,9 @@
         "fieldId": "field_root",
         "definition": {
           "mode": "parametric",
-          "shape": "folded_corner",
-          "foldRatio": 0.22
+          "shape": "cut_corner",
+          "cutRatio": 0.4,
+          "cutCorner": "bottom-right"
         },
         "clipChildren": false,
         "meta": {
@@ -275,8 +276,9 @@
         "fieldId": "field_root",
         "definition": {
           "mode": "parametric",
-          "shape": "folded_corner",
-          "foldRatio": 0.22
+          "shape": "cut_corner",
+          "cutRatio": 0.4,
+          "cutCorner": "bottom-right"
         },
         "clipChildren": false,
         "meta": {
@@ -315,8 +317,9 @@
         "fieldId": "field_root",
         "definition": {
           "mode": "parametric",
-          "shape": "folded_corner",
-          "foldRatio": 0.22
+          "shape": "cut_corner",
+          "cutRatio": 0.4,
+          "cutCorner": "bottom-right"
         },
         "clipChildren": false,
         "meta": {

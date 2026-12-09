@@ -9,6 +9,7 @@ import { DesignTokenResolver, type TokenDictionary } from "@udsg/tokens";
 import { compileMacro } from "@udsg/compiler";
 import {
   boxesOverlap,
+  cutCornerCutSize,
   dedupeConsecutivePoints,
   foldedCornerFoldSize,
   pointInMultiPolygon,
@@ -1998,6 +1999,170 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     // Left port projects onto the flat left edge (the fold is on the top-right only)
     const pts = solved.paths.path_b2n!.points;
     expect(pts[pts.length - 1]!.x).toBeCloseTo(note.bounds.x, 1);
+  });
+
+  it("discretizes cut_corner regions (5-vertex pentagon at the requested corner), clamps cutRatio, keeps labels inscribed, and projects ports onto flat edges", () => {
+    // cutRatio clamp is `[0.05, 0.5] * min(width, height)`
+    expect(cutCornerCutSize(undefined, 200, 100)).toBeCloseTo(40, 5);
+    expect(cutCornerCutSize(0.01, 200, 100)).toBeCloseTo(5, 5);
+    expect(cutCornerCutSize(0.9, 200, 100)).toBeCloseTo(50, 5);
+
+    const resolver = createResolver();
+    const buildScene = (
+      cutCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right"
+    ): UniversalDiagramSceneGraph => ({
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_base: {
+            id: "reg_base",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: { mode: "parametric", shape: "rectangle", width: 100, height: 100 },
+          },
+          reg_cut: {
+            id: "reg_cut",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            clipChildren: false,
+            definition: {
+              mode: "parametric",
+              shape: "cut_corner",
+              cutRatio: 0.3,
+              cutCorner,
+              width: 220,
+              height: 140,
+            },
+          },
+        },
+        paths: {
+          path_b2n: {
+            id: "path_b2n",
+            kind: "path",
+            zIndex: 5,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "linear",
+            start: { targetIds: ["reg_base"], port: "right" },
+            end: { targetIds: ["reg_cut"], port: "left" },
+            startMarker: "none",
+            endMarker: "arrow_filled",
+          },
+        },
+        glyphs: {
+          glyph_cut_label: {
+            id: "glyph_cut_label",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "alt", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_cut",
+            type: "contain",
+            parentRegionId: "reg_cut",
+            childIds: ["glyph_cut_label"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+          },
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_base", "reg_cut"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.lg",
+          },
+        ],
+      },
+    });
+
+    for (const corner of [
+      "top-left",
+      "top-right",
+      "bottom-left",
+      "bottom-right",
+    ] as const) {
+      const solved = solveSceneGraph(buildScene(corner), resolver);
+      const region = solved.regions.reg_cut!;
+      const ring = region.polygons[0]![0]!;
+      expect(ring.length - 1).toBe(5); // 5 unique pentagon corners + closing duplicate
+
+      // The single cut is exactly `cutRatio * min(w, h)` on the requested corner
+      const right = region.bounds.x + region.bounds.width;
+      // ring[2] is always the far-right vertex regardless of which corner is cut
+      expect(ring[2]![0]).toBeCloseTo(right, 1);
+
+      // Contained label corners stay inside the cut pentagon
+      const label = solved.glyphs.glyph_cut_label!;
+      for (const c of [
+        { x: label.bounds.x, y: label.bounds.y },
+        { x: label.bounds.x + label.bounds.width, y: label.bounds.y },
+        { x: label.bounds.x, y: label.bounds.y + label.bounds.height },
+        {
+          x: label.bounds.x + label.bounds.width,
+          y: label.bounds.y + label.bounds.height,
+        },
+      ]) {
+        expect(pointInMultiPolygon(c, region.polygons)).toBe(true);
+      }
+
+      // The left port projects onto the flat left edge (never a cut corner)
+      const pts = solved.paths.path_b2n!.points;
+      expect(pts[pts.length - 1]!.x).toBeCloseTo(region.bounds.x, 1);
+
+      // Deterministic repeated solve
+      const again = solveSceneGraph(buildScene(corner), resolver);
+      expect(JSON.stringify(again.regions.reg_cut!.polygons)).toBe(
+        JSON.stringify(region.polygons)
+      );
+    }
+
+    // Explicit bottom-right cut: bottom-right vertex is pulled in on both axes
+    const solvedBR = solveSceneGraph(buildScene("bottom-right"), resolver);
+    const ringBR = solvedBR.regions.reg_cut!.polygons[0]![0]!;
+    const fBR = 0.3 * Math.min(220, 140);
+    expect(ringBR[2]![0]).toBeCloseTo(
+      solvedBR.regions.reg_cut!.bounds.x + 220,
+      1
+    );
+    expect(ringBR[2]![1]).toBeCloseTo(
+      solvedBR.regions.reg_cut!.bounds.y + 140 - fBR,
+      1
+    );
+    expect(ringBR[3]![0]).toBeCloseTo(
+      solvedBR.regions.reg_cut!.bounds.x + 220 - fBR,
+      1
+    );
+    expect(ringBR[3]![1]).toBeCloseTo(
+      solvedBR.regions.reg_cut!.bounds.y + 140,
+      1
+    );
   });
 
   it("reserves a top header band for anchored container titles and pushes children clear", () => {

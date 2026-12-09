@@ -92,6 +92,22 @@ export function foldedCornerFoldSize(
   return r * Math.min(width, height);
 }
 
+/** Which corner a `cut_corner` polygon clips (default `"bottom-right"`). */
+export type CutCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+/**
+ * Resolves the `cut_corner` cut size `f` for a solved region, clamped to
+ * `[0.05, 0.5] * min(width, height)`.
+ */
+export function cutCornerCutSize(
+  cutRatio: number | undefined,
+  width: number,
+  height: number
+): number {
+  const r = clamp(cutRatio ?? 0.4, 0.05, 0.5);
+  return r * Math.min(width, height);
+}
+
 /**
  * Discretizes a solved parametric `Region` shape into a closed polygon ring.
  */
@@ -104,9 +120,15 @@ export function discretizeParametricShape(
     | "hexagon"
     | "cylinder"
     | "trapezoid"
-    | "folded_corner",
+    | "folded_corner"
+    | "cut_corner",
   bounds: BoundingBox,
-  options?: { topWidthRatio?: number; foldRatio?: number }
+  options?: {
+    topWidthRatio?: number;
+    foldRatio?: number;
+    cutRatio?: number;
+    cutCorner?: CutCorner;
+  }
 ): MultiPolygonGeometry {
   const { x, y, width: w, height: h } = bounds;
   if (w <= 0 || h <= 0) {
@@ -202,6 +224,58 @@ export function discretizeParametricShape(
           ],
         ],
       ];
+    }
+
+    case "cut_corner": {
+      // Plain pentagon with one corner cut (no fold crease), e.g. a UML frame
+      // operator tab.
+      const f = cutCornerCutSize(options?.cutRatio, w, h);
+      const cut = options?.cutCorner ?? "bottom-right";
+      let ring: PolygonRing;
+      switch (cut) {
+        case "top-left":
+          ring = [
+            [x + f, y],
+            [x + w, y],
+            [x + w, y + h],
+            [x, y + h],
+            [x, y + f],
+            [x + f, y],
+          ];
+          break;
+        case "top-right":
+          ring = [
+            [x, y],
+            [x + w - f, y],
+            [x + w, y + f],
+            [x + w, y + h],
+            [x, y + h],
+            [x, y],
+          ];
+          break;
+        case "bottom-left":
+          ring = [
+            [x, y],
+            [x + w, y],
+            [x + w, y + h],
+            [x + f, y + h],
+            [x, y + h - f],
+            [x, y],
+          ];
+          break;
+        case "bottom-right":
+        default:
+          ring = [
+            [x, y],
+            [x + w, y],
+            [x + w, y + h - f],
+            [x + w - f, y + h],
+            [x, y + h],
+            [x, y],
+          ];
+          break;
+      }
+      return [[ring]];
     }
 
     case "circle": {

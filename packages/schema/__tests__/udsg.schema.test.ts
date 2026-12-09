@@ -654,6 +654,62 @@ describe("UDSG JSON Schema (Draft 2020-12) <-> TypeScript parity", () => {
     expect(isValidSceneGraph(badDecoration)).toBe(false);
   });
 
+  it("accepts the cut_corner shape with cutRatio/cutCorner bounds while rejecting invalid variants", () => {
+    const graph = createMinimalSceneGraph();
+    graph.entities.regions.reg_cut = {
+      id: "reg_cut",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.secondary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: {
+        mode: "parametric",
+        shape: "cut_corner",
+        cutRatio: 0.3,
+        cutCorner: "bottom-right",
+      },
+    };
+    expect(isValidSceneGraph(graph)).toBe(true);
+
+    // Omitted cutRatio/cutCorner are valid (renderer/solver default them)
+    const omitted = createMinimalSceneGraph();
+    omitted.entities.regions.reg_cut = {
+      id: "reg_cut",
+      kind: "region",
+      zIndex: 2,
+      semanticRole: "entity.secondary",
+      fieldId: "field_root",
+      clipChildren: false,
+      definition: { mode: "parametric", shape: "cut_corner" },
+    };
+    expect(isValidSceneGraph(omitted)).toBe(true);
+
+    type CutGraph = {
+      entities: { regions: Record<string, { definition: Record<string, unknown> }> };
+    };
+
+    // cutRatio below the 0.05 minimum is rejected
+    const tooSmall = structuredClone(graph) as unknown as CutGraph;
+    tooSmall.entities.regions.reg_cut!.definition.cutRatio = 0.01;
+    expect(isValidSceneGraph(tooSmall)).toBe(false);
+
+    // cutRatio above the 0.5 maximum is rejected
+    const tooBig = structuredClone(graph) as unknown as CutGraph;
+    tooBig.entities.regions.reg_cut!.definition.cutRatio = 0.6;
+    expect(isValidSceneGraph(tooBig)).toBe(false);
+
+    // Unknown cutCorner keyword is rejected
+    const badCorner = structuredClone(graph) as unknown as CutGraph;
+    badCorner.entities.regions.reg_cut!.definition.cutCorner = "middle";
+    expect(isValidSceneGraph(badCorner)).toBe(false);
+
+    // Unknown extra properties are rejected (`additionalProperties: false`)
+    const extra = structuredClone(graph) as unknown as CutGraph;
+    extra.entities.regions.reg_cut!.definition.nope = true;
+    expect(isValidSceneGraph(extra)).toBe(false);
+  });
+
   it("validates AlignConstraint with optional id while enforcing axis/mode enums and minItems: 2", () => {
     const graph = createMinimalSceneGraph();
     graph.entities.regions.reg_align_a = {

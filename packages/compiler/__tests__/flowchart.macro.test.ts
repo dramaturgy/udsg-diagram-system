@@ -174,6 +174,39 @@ describe("Flowchart Macro Compiler", () => {
     });
   });
 
+  it("compiles cut_corner nodes forwarding cutRatio/cutCorner onto Region.definition", () => {
+    const macro: FlowchartMacroInput = {
+      macro: "flowchart",
+      direction: "LR",
+      nodes: [
+        {
+          id: "tab_a",
+          label: "alt",
+          shape: "cut_corner",
+          cutRatio: 0.3,
+          cutCorner: "bottom-right",
+        },
+        { id: "tab_b", label: "opt", shape: "cut_corner" },
+      ],
+      edges: [{ from: "tab_a", to: "tab_b" }],
+    };
+
+    const graph = compileMacro(macro);
+    expect(validateSceneGraph(graph).valid).toBe(true);
+
+    expect(graph.entities.regions.reg_tab_a?.definition).toEqual({
+      mode: "parametric",
+      shape: "cut_corner",
+      cutRatio: 0.3,
+      cutCorner: "bottom-right",
+    });
+    // Omitted cutRatio/cutCorner are not forwarded (solver defaults them)
+    expect(graph.entities.regions.reg_tab_b?.definition).toEqual({
+      mode: "parametric",
+      shape: "cut_corner",
+    });
+  });
+
   it("compiles swimlane flowcharts into track Fields with cross-axis TrackConstraints and cycle-safe DistributeConstraints", () => {
     const swimlaneMacro: FlowchartMacroInput = {
       macro: "flowchart",

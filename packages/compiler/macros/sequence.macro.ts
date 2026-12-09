@@ -1098,8 +1098,9 @@ export function compileSequenceMacro(
         fieldId: rootFieldId,
         definition: {
           mode: "parametric",
-          shape: "folded_corner",
-          foldRatio: 0.22,
+          shape: "cut_corner",
+          cutRatio: 0.4,
+          cutCorner: "bottom-right",
         },
         clipChildren: false,
         meta: {
@@ -1276,7 +1277,7 @@ export function compileSequenceMacro(
         }
       );
 
-      // Tab (`folded_corner`) at the frame's top-left corner.
+      // Tab (`cut_corner` pentagon) at the frame's top-left corner.
       const tabGuard = normalizeGuard(frag.operands[0]?.condition);
       const tabText = tabGuard ? `${frag.kind} ${tabGuard}` : frag.kind;
       emitFragmentTab(fid, frameRegionId, tabText);

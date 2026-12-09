@@ -91,7 +91,8 @@ export type RegionDefinition =
         | "hexagon"
         | "cylinder"
         | "trapezoid"
-        | "folded_corner";
+        | "folded_corner"
+        | "cut_corner";
       /** Optional explicit dimensions; usually omitted and driven by Constraints */
       width?: number;
       height?: number;
@@ -106,6 +107,16 @@ export type RegionDefinition =
        * clamped `0.05..0.45`). Only meaningful for `shape: "folded_corner"` (notes).
        */
       foldRatio?: number;
+      /**
+       * Cut-corner size as a fraction of `min(width, height)` (default 0.4, clamped
+       * `0.05..0.5`). Only meaningful for `shape: "cut_corner"` (e.g. UML frame
+       * operator pentagons).
+       */
+      cutRatio?: number;
+      /**
+       * Which corner `shape: "cut_corner"` clips (default `"bottom-right"`).
+       */
+      cutCorner?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
     }
   | {
       mode: "boundary_driven";

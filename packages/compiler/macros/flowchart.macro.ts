@@ -24,7 +24,8 @@ export type FlowchartNodeShape =
   | "hexagon"
   | "cylinder"
   | "trapezoid"
-  | "folded_corner";
+  | "folded_corner"
+  | "cut_corner";
 
 export interface FlowchartLane {
   id: string;
@@ -50,6 +51,10 @@ export interface FlowchartNode {
   topWidthRatio?: number;
   /** Folded-corner cut ratio (default 0.18, clamped `0.05..0.45`); `"folded_corner"` only. */
   foldRatio?: number;
+  /** Cut-corner cut ratio (default 0.4, clamped `0.05..0.5`); `"cut_corner"` only. */
+  cutRatio?: number;
+  /** Which corner `"cut_corner"` clips (default `"bottom-right"`). */
+  cutCorner?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   icon?: string;
   laneId?: string;
   /**
@@ -357,6 +362,8 @@ export function compileFlowchartMacro(
         ...(node.foldRatio !== undefined
           ? { foldRatio: node.foldRatio }
           : {}),
+        ...(node.cutRatio !== undefined ? { cutRatio: node.cutRatio } : {}),
+        ...(node.cutCorner !== undefined ? { cutCorner: node.cutCorner } : {}),
       },
       clipChildren: false,
       ...(node.tokenOverrides ? { tokenOverrides: { ...node.tokenOverrides } } : {}),

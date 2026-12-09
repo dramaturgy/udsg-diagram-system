@@ -135,6 +135,8 @@ function hasFlatFace(
     // `folded_corner` cut `f < 0.5 * min(w, h)`, so all four `t = 0.5` midpoints
     // sit on flat edges (the fold only clips the top-right corner).
     case "folded_corner":
+    // `cut_corner` clamps `f <= 0.5 * min(w, h)`, so `t = 0.5` midpoints stay flat.
+    case "cut_corner":
       return true;
     case "trapezoid":
     case "hexagon":

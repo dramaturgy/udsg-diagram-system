@@ -22,6 +22,13 @@ export interface SvgRenderOptions {
   title?: string;
 }
 
+/**
+ * A non-boolean interval-derived `Region` thinner than this on its short axis
+ * and filled with `"none"` renders as a single SVG `<line>` on the centerline
+ * (e.g. a UML operand divider). Thicker bands (activation bars) stay `<rect>`.
+ */
+const HAIRLINE_RULE_MAX_PX = 1.5;
+
 function fmt(value: number): string {
   return String(roundCoord(value));
 }
@@ -275,9 +282,23 @@ function renderClipPathDef(region: SolvedRegion): string | null {
       if (!ring || ring.length < 3) return null;
       return `<clipPath id="${escapeXml(clipId)}"><polygon points="${ringToPolygonPoints(ring)}"/></clipPath>`;
     }
+    if (def.shape === "cut_corner") {
+      const ring = region.polygons[0]?.[0];
+      if (!ring || ring.length < 3) return null;
+      return `<clipPath id="${escapeXml(clipId)}"><polygon points="${ringToPolygonPoints(ring)}"/></clipPath>`;
+    }
   }
 
   if (def.mode === "derived" && !region.derivedFromBoolean && w > 0 && h > 0) {
+    // Hairline rules paint as a single `<line>`, not a clipped surface.
+    if (
+      region.style.fill === "none" &&
+      region.style.stroke !== "none" &&
+      region.style.strokeWidth > 0 &&
+      Math.min(w, h) <= HAIRLINE_RULE_MAX_PX
+    ) {
+      return null;
+    }
     const maxCap = Math.min(w, h) <= 12 ? 2 : Math.min(w, h) / 2;
     const rx = Math.min(Math.max(0, region.style.cornerRadius), maxCap, w / 2, h / 2);
     const rxAttr = rx > 0 ? ` rx="${fmt(rx)}" ry="${fmt(rx)}"` : "";
@@ -377,6 +398,13 @@ function renderRegionElement(region: SolvedRegion): string | null {
         return `<polygon id="${idAttr}" points="${ringToPolygonPoints(ring)}" ${styleAttrs} stroke-linejoin="round"/>`;
       }
 
+      case "cut_corner": {
+        // Plain one-corner-cut pentagon (no fold crease), e.g. a UML frame tab.
+        const ring = region.polygons[0]?.[0];
+        if (!ring || ring.length < 3) return null;
+        return `<polygon id="${idAttr}" points="${ringToPolygonPoints(ring)}" ${styleAttrs} stroke-linejoin="round"/>`;
+      }
+
       case "folded_corner": {
         const ring = region.polygons[0]?.[0];
         if (!ring || ring.length < 3) return null;
@@ -400,6 +428,29 @@ function renderRegionElement(region: SolvedRegion): string | null {
   // IntervalConstraint-derived rectangular region (e.g., UML activation bar / Gantt span)
   if (def.mode === "derived" && !region.derivedFromBoolean) {
     if (w <= 0 || h <= 0) return null;
+
+    // A 1px hairline rule (e.g. a UML operand divider) renders as a single SVG
+    // `<line>` on the centerline rather than a 1px-tall `<rect>`, whose two
+    // stroked edges double/offset under `stroke-dasharray` antialiasing.
+    if (
+      style.fill === "none" &&
+      style.stroke !== "none" &&
+      style.strokeWidth > 0 &&
+      Math.min(w, h) <= HAIRLINE_RULE_MAX_PX
+    ) {
+      const dashAttr =
+        style.strokeDash.length > 0
+          ? ` stroke-dasharray="${style.strokeDash.map((n) => fmt(n)).join(" ")}"`
+          : "";
+      const strokeAttr = `stroke="${escapeXml(style.stroke)}" stroke-width="${fmt(style.strokeWidth)}"${dashAttr} stroke-linecap="round"`;
+      if (h <= w) {
+        const lineCy = y + h / 2;
+        return `<line id="${idAttr}" x1="${fmt(x)}" y1="${fmt(lineCy)}" x2="${fmt(x + w)}" y2="${fmt(lineCy)}" ${strokeAttr}/>`;
+      }
+      const lineCx = x + w / 2;
+      return `<line id="${idAttr}" x1="${fmt(lineCx)}" y1="${fmt(y)}" x2="${fmt(lineCx)}" y2="${fmt(y + h)}" ${strokeAttr}/>`;
+    }
+
     const maxCap = Math.min(w, h) <= 12 ? 2 : Math.min(w, h) / 2;
     const rx = Math.min(Math.max(0, style.cornerRadius), maxCap, w / 2, h / 2);
     const rxAttr = rx > 0 ? ` rx="${fmt(rx)}" ry="${fmt(rx)}"` : "";

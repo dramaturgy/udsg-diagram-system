@@ -8,8 +8,8 @@
   <path id="path_lifeline_client" d="M 103.76 92.8 L 103.76 565.6" fill="none" stroke="#94A3B8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
   <path id="path_lifeline_db" d="M 441.15 101.6 L 441.15 565.6" fill="none" stroke="#94A3B8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
   <rect id="reg_frag_alt_auth" x="55.76" y="126.8" width="433.39" height="251.6" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
-  <rect id="reg_frag_div_alt_auth_1" x="55.76" y="260.1" width="433.39" height="1" fill="none" stroke="#94A3B8" stroke-width="1" stroke-dasharray="6 4"/>
-  <rect id="reg_frag_opt_cache" x="245.79" y="338.4" width="120.02" height="40" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
+  <line id="reg_frag_div_alt_auth_1" x1="55.76" y1="260.6" x2="489.15" y2="260.6" stroke="#94A3B8" stroke-width="1" stroke-dasharray="6 4" stroke-linecap="round"/>
+  <rect id="reg_frag_opt_cache" x="245.79" y="338.4" width="123.84" height="40" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
   <rect id="reg_frag_ref_verify" x="55.76" y="394.4" width="433.39" height="48.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
   <text id="glyph_frag_ref_ref_verify" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="272.46" y="423.7">Verify Token</tspan></text>
   <rect id="reg_act_api_m1_post" x="273.79" y="174.8" width="8" height="195.6" rx="2" ry="2" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
@@ -19,9 +19,9 @@
   <path id="path_msg_m4_ok" d="M 273.79 370.4 L 103.76 370.4" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
   <path id="path_msg_m5_audit" d="M 277.79 492.4 L 441.15 492.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
   <path id="path_msg_m6_ack" d="M 441.15 541.6 L 277.79 541.6" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
-  <g id="reg_frag_tab_alt_auth" data-shape="folded_corner"><path d="M 55.76 126.8 L 191.25 126.8 L 195.91 131.46 L 195.91 148 L 55.76 148 Z" fill-rule="evenodd" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/><path d="M 191.25 126.8 L 191.25 131.46 L 195.91 131.46" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/></g>
-  <g id="reg_frag_tab_opt_cache" data-shape="folded_corner"><path d="M 245.79 338.4 L 361.15 338.4 L 365.82 343.06 L 365.82 359.6 L 245.79 359.6 Z" fill-rule="evenodd" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/><path d="M 361.15 338.4 L 361.15 343.06 L 365.82 343.06" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/></g>
-  <g id="reg_frag_tab_ref_verify" data-shape="folded_corner"><path d="M 55.76 394.4 L 83.89 394.4 L 88.55 399.06 L 88.55 415.6 L 55.76 415.6 Z" fill-rule="evenodd" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/><path d="M 83.89 394.4 L 83.89 399.06 L 88.55 399.06" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/></g>
+  <polygon id="reg_frag_tab_alt_auth" points="55.76,126.8 199.73,126.8 199.73,139.52 191.25,148 55.76,148" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon id="reg_frag_tab_opt_cache" points="245.79,338.4 369.63,338.4 369.63,351.12 361.15,359.6 245.79,359.6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon id="reg_frag_tab_ref_verify" points="55.76,394.4 92.37,394.4 92.37,407.12 83.89,415.6 55.76,415.6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
   <text id="glyph_frag_tab_alt_auth" font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="123.51" y="141.25">alt [invalid token]</tspan></text>
   <text id="glyph_frag_tab_opt_cache" font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="303.47" y="352.85">opt [cache miss]</tspan></text>
   <text id="glyph_frag_tab_ref_verify" font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="69.83" y="408.85">ref</tspan></text>

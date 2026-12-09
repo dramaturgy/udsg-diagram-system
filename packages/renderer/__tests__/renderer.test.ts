@@ -1149,6 +1149,208 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
     expect(renderSvg(solved)).toBe(svg);
   });
 
+  it("renders a thin non-boolean `derived` hairline rule (fill:none, thickness 1) as a single <line> while thicker bands stay <rect>", () => {
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    const buildScene = (id: string, thickness: number, hairline: boolean) => {
+      const scene: UniversalDiagramSceneGraph = {
+        version: "1.0.0",
+        rootFieldId: "field_root",
+        themeId: "blueprint-light",
+        entities: {
+          fields: {
+            field_root: {
+              id: "field_root",
+              kind: "field",
+              zIndex: 0,
+              semanticRole: "canvas.root",
+              parentRegionId: null,
+              mode: "cartesian",
+              collisionPolicy: "permeable",
+            },
+          },
+          regions: {
+            reg_a: {
+              id: "reg_a",
+              kind: "region",
+              zIndex: 1,
+              semanticRole: "entity.primary",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: { mode: "parametric", shape: "rectangle", width: 60, height: 40 },
+            },
+            reg_b: {
+              id: "reg_b",
+              kind: "region",
+              zIndex: 1,
+              semanticRole: "entity.primary",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: { mode: "parametric", shape: "rectangle", width: 60, height: 40 },
+            },
+            [id]: {
+              id,
+              kind: "region",
+              zIndex: 3,
+              semanticRole: hairline ? "zone.frame" : "entity.primary",
+              fieldId: "field_root",
+              clipChildren: false,
+              definition: { mode: "derived", sourceOperatorId: `cst_ix_${id}` },
+              ...(hairline
+                ? {
+                    tokenOverrides: {
+                      fill: "none",
+                      strokeDash: "{primitives.border.dash.dashed}",
+                      strokeWidth: "{primitives.border.width.hairline}",
+                    },
+                  }
+                : {}),
+            },
+          },
+          paths: {},
+          glyphs: {},
+        },
+        operators: {
+          booleans: [],
+          constraints: [
+            {
+              id: "cst_dist",
+              type: "distribute",
+              entityIds: ["reg_a", "reg_b"],
+              axis: "x",
+              monotonic: true,
+              gapToken: "space.lg",
+            },
+            {
+              id: `cst_ix_${id}`,
+              type: "interval",
+              targetRegionId: id,
+              axis: "x",
+              startRefId: "reg_a",
+              endRefId: "reg_b",
+              thickness: "space.none",
+              paddingToken: "space.sm",
+            },
+            {
+              id: `cst_iy_${id}`,
+              type: "interval",
+              targetRegionId: id,
+              axis: "y",
+              startRefId: "reg_a",
+              endRefId: "reg_b",
+              thickness,
+              spanMode: "center",
+            },
+          ],
+        },
+      };
+      assertValidSceneGraph(scene);
+      return renderSvg(solveSceneGraph(scene, resolver));
+    };
+
+    // 1px dashed divider -> a single crisp centerline <line>, never a 1px <rect>
+    const divider = buildScene("reg_div", 1, true);
+    expect(divider).toMatch(
+      /<line id="reg_div" x1="[^"]+" y1="[^"]+" x2="[^"]+" y2="[^"]+" stroke="#94A3B8" stroke-width="1" stroke-dasharray="6 4" stroke-linecap="round"\/>/
+    );
+    expect(divider).not.toContain('<rect id="reg_div"');
+    expect(divider).not.toContain('fill="none" stroke="#94A3B8" stroke-width="1" stroke-dasharray="6 4"/>');
+
+    // A thicker activation-bar-like band keeps the <rect> surface
+    const bar = buildScene("reg_bar", 8, false);
+    expect(bar).toContain('<rect id="reg_bar"');
+    expect(bar).not.toContain('<line id="reg_bar"');
+  });
+
+  it("renders a parametric cut_corner region as a single <polygon> (no crease) with a matching <clipPath>", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_cut: {
+            id: "reg_cut",
+            kind: "region",
+            zIndex: 2,
+            semanticRole: "entity.secondary",
+            fieldId: "field_root",
+            clipChildren: true,
+            definition: {
+              mode: "parametric",
+              shape: "cut_corner",
+              cutRatio: 0.3,
+              cutCorner: "bottom-right",
+              width: 200,
+              height: 120,
+            },
+          },
+        },
+        paths: {},
+        glyphs: {
+          glyph_cut_label: {
+            id: "glyph_cut_label",
+            kind: "glyph",
+            zIndex: 3,
+            semanticRole: "glyph.label.node",
+            fieldId: "field_root",
+            content: { contentType: "text", text: "alt", align: "center" },
+          },
+        },
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_contain_cut",
+            type: "contain",
+            parentRegionId: "reg_cut",
+            childIds: ["glyph_cut_label"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.md",
+            gapToken: "space.sm",
+          },
+        ],
+      },
+    };
+
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, resolver);
+    const svg = renderSvg(solved);
+
+    // Single pentagon <polygon>, no folded_corner crease <path>
+    expect(svg).toMatch(
+      /<polygon id="reg_cut" points="[^"]+"[^>]*stroke-linejoin="round"\/>/
+    );
+    expect(svg).not.toMatch(/data-shape="folded_corner"/);
+    expect(svg).not.toMatch(/<g id="reg_cut"/);
+    // Matching clipPath mask for clipChildren: true
+    expect(svg).toContain('<clipPath id="clip_reg_cut"><polygon points="');
+    // 5 unique pentagon vertices + closing duplicate
+    expect(solved.regions.reg_cut!.polygons[0]![0]!.length - 1).toBe(5);
+    // The cut is on the requested bottom-right corner
+    const ring = solved.regions.reg_cut!.polygons[0]![0]!;
+    const right = solved.regions.reg_cut!.bounds.x + solved.regions.reg_cut!.bounds.width;
+    const f = ring[2]![0] - ring[3]![0];
+    expect(f).toBeCloseTo(0.3 * Math.min(200, 120), 1);
+    expect(ring[2]![0]).toBeCloseTo(right, 1);
+    expect(svg).not.toMatch(/NaN|Infinity/);
+    // Deterministic output
+    expect(renderSvg(solved)).toBe(svg);
+  });
+
   it("renders glyph text underline as explicit per-line <line> strokes (resvg ignores text-decoration) while un-underlined markup stays byte-identical", () => {
     const buildScene = (
       decoration: "none" | "underline" | undefined

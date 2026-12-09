@@ -1197,7 +1197,7 @@ A manual review of the rendered `sequence-fragments` golden (and the user's corr
 - **Golden:** only `examples/sequence-fragments.*` regenerated (opaque `ref` placeholder between `m4`/`m5`, disjoint frames, tab fitting the frame, intact `opt` tab) and visually re-verified; the other **5** goldens remain byte-identical (`git diff --stat` shows only `sequence-fragments.*`).
 - **Determinism:** fragment compile/solve/render re-run byte-identically; `fragments` omitted/empty still byte-identical to pre-M17 output. Fragment tabs paint after activations/messages (SVG order: `reg_act_*` → `path_msg_*` → `reg_frag_tab_*`).
 
-### Iteration-2 — Divider Hairline Rendering (`<line>`) & Cut-Corner Operator Tab (`cut_corner`) | status: PLAN
+### Iteration-2 — Divider Hairline Rendering (`<line>`) & Cut-Corner Operator Tab (`cut_corner`) | status: DONE
 
 **Commit:** `TBD` — kept on `v1.3.1` (no version bump; post-review polish of the M17 fragment rendering, following Iteration-1).
 
@@ -1227,7 +1227,7 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 
 #### Implementation Plan
 
-##### 1. Divider → SVG `<line>` (`packages/renderer/svg-renderer.ts`, `packages/renderer/__tests__/renderer.test.ts`) | status: TODO
+##### 1. Divider → SVG `<line>` (`packages/renderer/svg-renderer.ts`, `packages/renderer/__tests__/renderer.test.ts`) | status: DONE
 
 - In `renderRegionElement`, in the interval-derived branch, **before** the `<rect>` fallback:
   - Add a module constant `const HAIRLINE_RULE_MAX_PX = 1.5;`.
@@ -1240,7 +1240,7 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 - Tests (`renderer.test.ts`): a `derived`/`interval` region with `thickness: 1`, `fill: "none"`, dashed → SVG contains `<line id="…"` and **not** `<rect id="…"`; an activation-bar-like `thickness: 8` derived region still renders `<rect`; a plain scene is unchanged.
 - Guardrail: do **not** emit a `Path` divider (M17 finding #3: a path across the frame trips `PATH_CROSSING`/`PATH_COLLINEAR_OVERLAP` against the lifelines).
 
-##### 2. `cut_corner` parametric shape (`packages/schema/`, `packages/solver/`, `packages/renderer/`) | status: TODO
+##### 2. `cut_corner` parametric shape (`packages/schema/`, `packages/solver/`, `packages/renderer/`) | status: DONE
 
 - **Schema parity (`packages/schema/udsg.types.ts` + `udsg.schema.json`, 1:1):**
   - `RegionDefinition` parametric shape enum += `"cut_corner"`.
@@ -1259,7 +1259,7 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
   - `renderClipPathDef` parametric: `if (def.shape === "cut_corner") { <polygon points=… /> }`.
 - **Flowchart parity (`packages/compiler/macros/flowchart.macro.ts`):** add `"cut_corner"` to `FlowchartNodeShape`; `cutRatio?`/`cutCorner?` to `FlowchartNode`; forward onto `Region.definition` (mirrors the M16 `folded_corner`/`foldRatio` parity). Recommended, low cost.
 
-##### 3. Sequence tab switch, golden, docs, tests | status: TODO
+##### 3. Sequence tab switch, golden, docs, tests | status: DONE
 
 - `packages/compiler/macros/sequence.macro.ts` `emitFragmentTab`: tab `definition` → `{ mode: "parametric", shape: "cut_corner", cutRatio: 0.4, cutCorner: "bottom-right" }` (drop `foldRatio`).
 - Regenerate `examples/sequence-fragments.{udsg.json,svg,png}` from the macro and **visually inspect the PNG**: crisp single-line divider; pentagon tab with a clean bottom-right cut and **no crease**; operator label clear of the cut; `opt` tab still encloses cleanly; `warnings: []`. The other **5** goldens must stay **byte-identical**.
@@ -1277,7 +1277,7 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
   - `README.md` / `AGENTS.md`: shape/marker lists if they enumerate shapes.
   - `packages/renderer/__tests__/skill-recipes.test.ts`: keep the `folded_corner` guardrail; optionally assert `cut_corner` is documented.
 
-##### 4. Iteration-2 bookkeeping (`PLAN.md`) | status: TODO
+##### 4. Iteration-2 bookkeeping (`PLAN.md`) | status: DONE
 
 - Keep `v1.3.1` (no version bump) and `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), then the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden`.
@@ -1296,6 +1296,13 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 - Never add ad-hoc exemptions to `packages/solver/diagnostics.ts`; never emit a `Path` divider; never regenerate or weaken the other 5 goldens.
 - Keep `folded_corner` for M16 notes (recipes/tests) byte-identical.
 - No domain-specific conditionals in `packages/solver/` or `packages/renderer/` — the `<line>` rule and `cut_corner` are geometric/general.
+
+#### Verification (executor)
+
+- **Pre-verified findings re-confirmed** against the built `v1.3.1` packages (read-only probes): (1) the operand divider solved to `bounds { width: 433.39, height: 1 }`, `fill: "none"`, `strokeDash [6,4]`, and rendered as `<rect … height="1" …/>`; (2) the activation bar (`thickness: 8`) rendered as `<rect … rx="2"/>`; (3) `reg_frag_tab_*` was `{ mode: "parametric", shape: "folded_corner", foldRatio: 0.22 }` rendering a `<g data-shape="folded_corner">` (outer pentagon + inner crease); (4) no test asserted the divider markup (`reg_frag_div` appeared only for bounds); (5) the tab's measured width fed `cst_enclose_frag_tab_*` (the `opt` frame grew to fit the tab).
+- **Full gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` all pass — `npm test` **24 files / 233 tests** (baseline 24/228 at Iteration-1; +5: 1 schema `cut_corner`, 2 renderer `<line>`/`cut_corner`, 1 solver `cut_corner`, 1 flowchart `cut_corner` forwarding), `npm run test:schema` **21 tests**, `npm run test:golden` **6 fixtures**.
+- **Golden byte-parity:** only `examples/sequence-fragments.*` regenerated — the divider is now a single `<line … stroke-linecap="round"/>`, the tabs are `<polygon>` pentagons (bottom-right cut, no crease), and the `opt` frame widened to enclose-fit the tab; the other **5** goldens (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`) remain **byte-identical**. PNG visually verified (`warnings: []`).
+- **Determinism & guardrails:** fragment compile/solve/render re-run byte-identically; `folded_corner` output is byte-identical; no `LayoutWarningCode` or `packages/solver/diagnostics.ts` change; the divider stays a `derived` `Region` (never a `Path`); `cut_corner` is geometric/general (no domain conditionals).
 
 ---
 

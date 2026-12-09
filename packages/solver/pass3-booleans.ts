@@ -195,6 +195,12 @@ export function runPass3Booleans(
         ...(region.definition.foldRatio !== undefined
           ? { foldRatio: region.definition.foldRatio }
           : {}),
+        ...(region.definition.cutRatio !== undefined
+          ? { cutRatio: region.definition.cutRatio }
+          : {}),
+        ...(region.definition.cutCorner !== undefined
+          ? { cutCorner: region.definition.cutCorner }
+          : {}),
       });
     } else if (region.definition.mode === "derived") {
       // IntervalConstraint-derived Region (e.g. activation bar or Gantt span)
