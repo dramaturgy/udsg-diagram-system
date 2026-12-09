@@ -1166,7 +1166,7 @@ Implement Milestone-16 across **three self-contained sessions** (pick up the fir
 
 ### Iteration-1 — Post-Release Review Fixes (A/B/C/D) & Learnings | status: DONE
 
-**Commit:** `TBD` (Iteration-1 fixes) — kept on `v1.3.1` (no version bump; a post-release review of the committed `examples/sequence-fragments.png`).
+**Commit:** `670a2bd` (Iteration-1 fixes) — kept on `v1.3.1` (no version bump; a post-release review of the committed `examples/sequence-fragments.png`).
 
 #### Why
 
