@@ -8,7 +8,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ## 1. Core Engine Invariants
 
-1. **Declarative Layout & Pure Determinism:** Never hardcode raw `(x, y)` coordinates, pixel sizes, or manual SVG paths in macros or fixtures—express layouts via Macros (`flowchart`, `sequence`, `ring`, `tree`) or `SpatialConstraint`s (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`). The 4-pass solver (`packages/solver/`) must stay pure, synchronous, and byte-deterministic (`1e-2` coordinate rounding, `-0` normalized to `0`, zero input mutation).
+1. **Declarative Layout & Pure Determinism:** Never hardcode raw `(x, y)` coordinates, pixel sizes, or manual SVG paths in macros or fixtures—express layouts via Macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`) or `SpatialConstraint`s (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`). The 4-pass solver (`packages/solver/`) must stay pure, synchronous, and byte-deterministic (`1e-2` coordinate rounding, `-0` normalized to `0`, zero input mutation).
 2. **Token-Driven Styling Only:** Resolve visual styles through `DesignTokenResolver` + `semanticRole` (`entity.primary` = neutral surface card; `entity.accent` = theme highlight color). Reserve `tokenOverrides` for explicit entity-level overrides.
 3. **No Domain Leakage in Core:** Domain-specific abstractions belong exclusively in `packages/compiler/macros/`. Never add diagram-type or ID-matching hacks inside `packages/solver/` or `packages/renderer/`.
 4. **Sidecar & Additive Schema Contract:** Every example/test render (`<name>.svg` / `<name>.png`) keeps its companion `<name>.udsg.json` (`UniversalDiagramSceneGraph.version` stays `"1.0.0"` for additive schema changes) and patches losslessly via RFC 6902 (`packages/compiler/patch-engine.ts`).
@@ -21,7 +21,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, and 4-pass solver.
 - `packages/schema/` (`@udsg/schema`) — `udsg.types.ts`, `udsg.schema.json`, and `Ajv2020` `validator.ts`.
 - `packages/tokens/` (`@udsg/tokens`) — `token-resolver.ts`, `theme-catalog.ts`, `token.schema.json`, and 4 built-in themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
-- `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`).
+- `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`).
 - `packages/solver/` (`@udsg/solver`) — Pure 4-pass layout engine (`pass1-measure.ts`, `pass2-fields.ts`, `pass3-booleans.ts`, `pass4-routing.ts`, `geometry.ts`, `solver.ts`) and post-layout health diagnostics (`diagnostics.ts`).
 - `packages/renderer/` (`@udsg/renderer`) — Deterministic `svg-renderer.ts`, `@resvg/resvg-js` `png-renderer.ts`, `icons.ts`, bundled OFL static fonts (`fonts/`), and `__tests__/skill-recipes.test.ts`.
 - `packages/cli/` (`@udsg/cli`) — Standalone `udsg` CLI (`compile`, `patch`, `render`, `validate`).
@@ -59,7 +59,8 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
   - Sync `packages/solver/diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 & Stage 2), `skills/universal-diagram/references/udsg-spec.md` (§5 warning table), and **both** hardcoded warning-code allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
 - **New or Changed Macro (`packages/compiler/macros/`):**
   - Implement in `packages/compiler/macros/<name>.macro.ts` and wire into `MacroInput`, `isMacroInput`, `compileMacro` (`packages/compiler/macro-compiler.ts`), and `packages/compiler/index.ts`.
-  - Document in `skills/universal-diagram/` (`SKILL.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`). Every ```` ```json ```` block in `udsg-recipes.md` must compile/validate/solve with `warnings: []` under `skill-recipes.test.ts`.
+  - Update every macro enumeration that lists the built-in macros: the MCP server macro unions (`packages/mcp-server/tools/create-diagram.ts`, `packages/mcp-server/tools/shared.ts`), the CLI/MCP `Supported macros:` error strings (`packages/cli/udsg.ts`, `packages/mcp-server/tools/shared.ts`), and `AGENTS.md`.
+  - Document in `skills/universal-diagram/` (`SKILL.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`) and add the corresponding annotation to the `docs/architecture-note.md` §5 diagram-family table. Every ```` ```json ```` block in `udsg-recipes.md` must compile/validate/solve with `warnings: []` under `skill-recipes.test.ts`.
 - **Skill & Plugin Asset Sync:**
   - After **any** edit under `packages/*` or `skills/universal-diagram/`, run `npm run build` **before** `npm test` so `packages/opencode-plugin/` (`dist/mcp-server.js`, `dist/cli.js`, `fonts/`, `skills/universal-diagram/`) stays byte-identical to canonical sources and passes `plugin-bundle.test.ts`.
 - **Release Version Bump (`vX.Y.Z`):**

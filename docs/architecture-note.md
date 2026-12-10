@@ -78,7 +78,7 @@ Every visual artifact compiles to four atomic primitives and two relational oper
      - `derived`: Dynamically materialized from a `BooleanGeometry` operator or an `IntervalConstraint` (`sourceOperatorId`).
 
 3. **`Path` (1D Trajectory)**
-   - Zero-thickness vector curve (`"linear"`, `"orthogonal"`, `"bezier"`, `"arc"`) with optional directional markers (`startMarker`, `endMarker`): filled/open arrows, hollow/filled `triangle`/`diamond`/`circle` relationship heads (`triangle_hollow`, `diamond_hollow`, `circle_hollow`), and `bar`.
+   - Zero-thickness vector curve (`"linear"`, `"orthogonal"`, `"bezier"`, `"arc"`) with optional directional markers (`startMarker`, `endMarker`): filled/open arrows (`arrow_filled` / `arrow_open`), hollow/filled relationship heads (`triangle_hollow`, `diamond`, `diamond_hollow`, `circle`, `circle_hollow`), and `bar`.
    - Endpoints (`start`, `end`) specify an **ordered fallback array** `targetIds[]`, optional `port` (`"auto" | "top" | "bottom" | "left" | "right" | "center"`), and optional normalized edge fraction `t` (`0.0–1.0`).
    - Optional `waypoints[]` override auto-routing **only between** resolved ports—they never move an endpoint off its resolved port.
 

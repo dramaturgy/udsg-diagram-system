@@ -115,7 +115,7 @@ Composes a `mode: "polar"` field of stage cards whose connectors are **co-circul
 - **`startAngleDeg`:** angle of the first stage card (default `-90`, i.e. top).
 - **`ringRadius`** *(optional)*: explicit ring radius; omit for an auto tight non-overlapping ring.
 - **`gapToken`** *(optional)*: angular `DistributeConstraint` spacing token (default `space.lg`).
-- **`spacingMode`** *(optional)*: `"equal-gap"` (default) | `"equal-angle"`. `"equal-gap"` solves card angles so the residual connector **arc spans** between consecutive cards are equal (compensating each card's exact circle-occlusion footprint at its width/orientation); `"equal-angle"` uses uniform `360° / n` slices. Falls back to uniform slices when the residual gap would be non-positive. See `references/udsg-spec.md` §6.
+- **`spacingMode`** *(optional)*: `"equal-gap"` (default) | `"equal-angle"`. `"equal-gap"` solves card angles so the residual connector **arc spans** between consecutive cards are equal (compensating each card's exact circle-occlusion footprint at its width/orientation); `"equal-angle"` uses uniform `360° / n` slices. Falls back to uniform slices when the residual gap would be non-positive. See `references/udsg-spec.md` §4.B.
 - **`nodes[].badge`** *(optional)*: rendered as a 1:1 circular `shape: "circle"` badge inside the card.
 - **`nodes[].edgeLabel`** *(optional)*: label anchored at `t = 0.5` on the node's outgoing ring connector.
 - **`satellites[].attachedTo`:** bare node IDs or `{ "node", "label"? , "curveType"?, "startPort"?, "endPort"? }` objects; each attachment emits a `connector.async` callout from the satellite to the target node.
