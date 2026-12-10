@@ -18,13 +18,18 @@ import {
   compileTreeMacro,
   type TreeMacroInput,
 } from "./macros/tree.macro.js";
+import {
+  compileStructureMacro,
+  type StructureMacroInput,
+} from "./macros/structure.macro.js";
 import { assertReferentialIntegrity } from "./patch-engine.js";
 
 export type MacroInput =
   | FlowchartMacroInput
   | SequenceMacroInput
   | RingMacroInput
-  | TreeMacroInput;
+  | TreeMacroInput
+  | StructureMacroInput;
 
 /**
  * Type guard checking whether an input payload is a high-level UDSG Macro.
@@ -36,12 +41,14 @@ export function isMacroInput(value: unknown): value is MacroInput {
     macro === "flowchart" ||
     macro === "sequence" ||
     macro === "ring" ||
-    macro === "tree"
+    macro === "tree" ||
+    macro === "structure"
   );
 }
 
 /**
- * Compiles a high-level domain Macro (`flowchart`, `sequence`, `ring`, or `tree`) into a normalized
+ * Compiles a high-level domain Macro (`flowchart`, `sequence`, `ring`, `tree`, or
+ * `structure`) into a normalized
  * `UniversalDiagramSceneGraph`, gating output through both Draft 2020-12 JSON Schema
  * validation (`udsg.schema.json`) and exhaustive `EntityID` referential integrity.
  */
@@ -63,6 +70,10 @@ export function compileMacro(input: MacroInput): UniversalDiagramSceneGraph {
     }
     case "tree": {
       graph = compileTreeMacro(input);
+      break;
+    }
+    case "structure": {
+      graph = compileStructureMacro(input);
       break;
     }
     default: {
