@@ -419,7 +419,7 @@ describe("UML Sequence Macro — combined fragments (Milestone-17)", () => {
       1
     );
 
-    // `enclose` grows the narrow `opt` frame to fit its folded-corner tab.
+    // `enclose` grows the narrow `opt` frame to fit its cut-corner tab.
     expect(optFrame.width).toBeGreaterThanOrEqual(optTab.width - 0.01);
     expect(optTab.x + optTab.width).toBeLessThanOrEqual(
       optFrame.x + optFrame.width + 0.01

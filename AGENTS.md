@@ -28,7 +28,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `packages/mcp-server/` (`@udsg/mcp-server`) — Local stdio MCP server (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/opencode-plugin/` (`opencode-plugin-udsg`) — Self-contained distributable OpenCode V2/V1 plugin (`src/index.ts`, `build.mjs`) bundling `dist/mcp-server.js`, `dist/cli.js`, `fonts/`, and `skills/universal-diagram/`.
 - `skills/universal-diagram/` — Canonical agent skill (`SKILL.md`, `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`, `scripts/validate-and-render.sh`).
-- `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`) and `__tests__/golden.test.ts`.
+- `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`) and `__tests__/golden.test.ts`.
 - Root configs — `package.json`, `tsconfig.json`, `tsconfig.base.json`, `tsconfig.test.json`, `vitest.config.mts`, `opencode.json`, `.claude-plugin/plugin.json`.
 
 ---
@@ -44,7 +44,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 ## 4. Mandatory Engineering Guardrails & Sync Checklists
 
 ### Golden Fixture & Test Integrity
-- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate goldens when explicitly scoped by a milestone **or** an intentional user-requested renderer/asset change (e.g., SVG `@font-face` embedding, font upgrades, or theme changes) where the output diff is expected, verified, and visually inspected in `.png` (keeping `examples/__tests__/golden.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` aligned).
+- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`, `sequence-fragments.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate goldens when explicitly scoped by a milestone **or** an intentional user-requested renderer/asset change (e.g., SVG `@font-face` embedding, font upgrades, or theme changes) where the output diff is expected, verified, and visually inspected in `.png` (keeping `examples/__tests__/golden.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` aligned).
 - **Never Weaken Tests:** Do not relax thresholds, assertions, or warning checks to hide regressions.
 
 ### Diagnostic Discipline

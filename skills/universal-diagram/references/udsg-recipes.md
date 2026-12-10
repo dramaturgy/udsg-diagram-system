@@ -704,14 +704,14 @@ Build a fragment/region frame as a **single `derived`** `Region` (`semanticRole:
 }
 ```
 
-> **Divider bands.** Add operand separators as thin `derived` bands: an `x`-`interval` spanning the operands plus a `y`-`interval` with `"spanMode": "center"` (between the boundary messages) and `"thickness": "{primitives.space.xs}"`. The positional span modes (`"at-start"` / `"at-end"` / `"center"`) keep a divider band cleanly clear of both boundary strokes so `SEGMENT_ON_BORDER` never fires; see `references/udsg-spec.md` → *interval*.
+> **Divider bands.** Add operand separators as thin `derived` bands: an `x`-`interval` spanning the operands plus a `y`-`interval` with `"spanMode": "center"` (between the boundary messages) and `"thickness": 1` — a `fill: "none"` band whose short axis is `<= 1.5px` renders as a single SVG `<line>` rather than a doubled-edge `<rect>`. The positional span modes (`"at-start"` / `"at-end"` / `"center"`) keep a divider band cleanly clear of both boundary strokes so `SEGMENT_ON_BORDER` never fires; see `references/udsg-spec.md` → *interval*.
 
 
 ---
 
 ## 10. UML Combined Fragments (`sequence` macro)
 
-Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` frames. Fragments emit a `zone.frame` box with a folded-corner tab, dashed operand dividers with guard labels, and an opaque centered `ref` label — all with deterministic IDs and **zero manual coordinates**. Connect **adjacent** participants only (a message that skips an intermediate lifeline emits `PATH_CROSSING`).
+Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` frames. Fragments emit a `zone.frame` box with a `cut_corner` pentagon tab (bottom-right cut, no crease), dashed operand dividers with guard labels, and an opaque centered `ref` label — all with deterministic IDs and **zero manual coordinates**. Connect **adjacent** participants only (a message that skips an intermediate lifeline emits `PATH_CROSSING`).
 
 ```json
 {
@@ -763,4 +763,4 @@ Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par
 
 > **`ref` is a black-box placeholder.** Unlike `alt`/`opt`, a `ref` is not a range container: it occupies a timeline slot (placed after `"afterMessageId"`) and **never contains enclosing-interaction messages** — it is an opaque box with a centered interaction name. Messages before/after it stay outside its borders.
 >
-> **Nesting.** Fragments compose by containment (an `opt` on a sub-range inside an `alt`); a partially overlapping pair is rejected. A single-participant container fragment (`"over": ["api"]`) still gets a bordered frame; a single-ref `interval` with `paddingToken` expands symmetrically around the lifeline, and an `enclose` constraint grows the narrow frame to fit its folded-corner tab.
+> **Nesting.** Fragments compose by containment (an `opt` on a sub-range inside an `alt`); a partially overlapping pair is rejected. A single-participant container fragment (`"over": ["api"]`) still gets a bordered frame; a single-ref `interval` with `paddingToken` expands symmetrically around the lifeline, and an `enclose` constraint grows the narrow frame to fit its cut-corner tab.

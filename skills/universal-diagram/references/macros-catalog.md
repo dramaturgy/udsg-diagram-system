@@ -280,7 +280,7 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
   - Alternatively, supply `"activations": [{ "id": "act1", "participant": "api", "startMessageId": "m1_req", "endMessageId": "m4_res" }]`.
 - **Combined fragments (`fragments[]`):**
   - `kind`: `"alt"` | `"opt"` | `"loop"` | `"par"` | `"critical"` | `"break"` | `"ref"` | `"seq"` | `"strict"` | `"ignore"` | `"assert"`.
-  - `over`: participant IDs; normalized to the declared index range (`["client","api"]`). A single participant produces a bordered frame around that one lifeline (the frame grows via an `enclose` constraint to fit its folded-corner tab).
+  - `over`: participant IDs; normalized to the declared index range (`["client","api"]`). A single participant produces a bordered frame around that one lifeline (the frame grows via an `enclose` constraint to fit its cut-corner tab).
   - Container kinds (`alt` / `opt` / `loop` / `par` / `critical` / `break` / `seq` / `strict` / `ignore` / `assert`) bound the frame with `fromMessageId` / `toMessageId` (top edge above the first message, bottom edge below the last; top padding `space.xxl`, bottom padding `space.sm`).
   - Multi-operand kinds (`alt` / `par` / `critical`) use `operands[]` (≥ 2, contiguous, covering `[fromMessageId..toMessageId]`); operand 0's `condition` renders on the tab, operands 1..k become dashed dividers with guard labels.
   - Single-operand kinds (`opt` / `loop` / `break` / ...) use `condition` (optional) on the tab.

@@ -297,7 +297,7 @@ Strict `oneOf` discriminated by `"type"`:
     ```json
     { "id": "cst_encloses_tab", "type": "enclose", "entityId": "reg_frag_tab_x", "targetId": "reg_frag_x", "axis": "x" }
     ```
-    - Evaluated **after** `offset` placement, so the offset annotation (e.g. a fragment's folded-corner tab pinned to the host's top-left) is already positioned. The target is **never shrunk** — it only extends (leftward/rightward on `x`, or up/down on `y`) to cover `entityId`. This is how a narrow single-participant fragment frame grows to fit its tab. Both ids must reference `Region`s; `entityId` ≠ `targetId`.
+    - Evaluated **after** `offset` placement, so the offset annotation (e.g. a fragment's cut-corner tab pinned to the host's top-left) is already positioned. The target is **never shrunk** — it only extends (leftward/rightward on `x`, or up/down on `y`) to cover `entityId`. This is how a narrow single-participant fragment frame grows to fit its tab. Both ids must reference `Region`s; `entityId` ≠ `targetId`.
 
 ### C. Grouping-Zone Label Transparency
 

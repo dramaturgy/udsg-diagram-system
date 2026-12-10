@@ -41,7 +41,7 @@ export function isMacroInput(value: unknown): value is MacroInput {
 }
 
 /**
- * Compiles a high-level domain Macro (`flowchart` or `sequence`) into a normalized
+ * Compiles a high-level domain Macro (`flowchart`, `sequence`, `ring`, or `tree`) into a normalized
  * `UniversalDiagramSceneGraph`, gating output through both Draft 2020-12 JSON Schema
  * validation (`udsg.schema.json`) and exhaustive `EntityID` referential integrity.
  */

@@ -92,7 +92,7 @@ opencode plugin add opencode-plugin-udsg
 
 Once installed, OpenCode automatically registers:
 - **MCP Server (`udsg`):** `create_diagram`, `patch_diagram`, `switch_theme`, and `inspect_tokens`
-- **Agent Skill (`universal-diagram`):** `SKILL.md`, reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`), and `validate-and-render.sh`
+- **Agent Skill (`universal-diagram`):** `SKILL.md`, reference catalogs (`macros-catalog.md`, `semantic-roles.md`, `udsg-spec.md`, `udsg-recipes.md`), and `validate-and-render.sh`
 
 #### Option B: Configure Per-Project (`opencode.json` / `opencode.jsonc`)
 

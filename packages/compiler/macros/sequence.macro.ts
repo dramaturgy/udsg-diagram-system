@@ -220,7 +220,7 @@ function assertStringLabel(rawLabel: unknown, context: string): string {
 
 /**
  * Compiles a declarative `SequenceMacroInput` into a hybrid UDSG scene graph
- * strictly following `docs/architecture-note.md` §3:
+ * strictly following `docs/architecture-note.md` §5 (Temporal Lifelines):
  *
  * - Hybrid `Field`: `track` X-axis (participants) + monotonic `Y`-axis (time).
  * - Header: `Region` + `Glyph` pinned to `Y = 0` (`track_header`) on `Track X`.
@@ -1229,7 +1229,7 @@ export function compileSequenceMacro(
         .some((m) => m.from === lastPid && m.to === lastPid);
       const xPadToken =
         isOuter || rightmostHasSelfCall ? "space.xxl" : "space.xl";
-      // Top padding clears the folded-corner tab above the first message label;
+      // Top padding clears the cut-corner tab above the first message label;
       // the bottom only needs a small margin below the last message stroke so
       // adjacent fragment frames never overlap.
       const yPadStartToken = isOuter ? "space.xxl" : "space.xl";

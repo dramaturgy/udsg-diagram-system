@@ -26,16 +26,13 @@ Traditional diagramming systems fail as universal AI targets because they operat
 Workspace dependencies form a strict acyclic graph:
 
 ```
-@udsg/schema  ──▶  @udsg/tokens
-      │                 │
-      ├─────────────────┼──▶  @udsg/compiler
-      │                 │           │
-      └─────────────────┼──▶  @udsg/solver  ──▶  @udsg/renderer
-                        │           │                   │
-                        └───────────┴───────────────────┴──▶  @udsg/cli
-                                                        └──▶  @udsg/mcp-server
-                                                                    │
-                                                        opencode-plugin-udsg
+@udsg/schema ──▶ @udsg/tokens
+@udsg/schema ──▶ @udsg/compiler
+@udsg/{schema, tokens} ──▶ @udsg/solver
+@udsg/{schema, tokens, solver} ──▶ @udsg/renderer
+@udsg/{schema, tokens, compiler, solver, renderer} ──▶ @udsg/cli
+@udsg/{schema, tokens, compiler, solver, renderer} ──▶ @udsg/mcp-server
+@udsg/mcp-server ──▶ opencode-plugin-udsg   (esbuild-bundled: no runtime workspace deps)
 ```
 
 | Layer | Owns | Must Never Contain |
@@ -160,10 +157,10 @@ To eliminate circular layout dependencies (containers sizing around children whi
 `solveSceneGraph` aggregates Pass-4 checks and `detectPostLayoutWarnings` into `SolvedSceneGraph.warnings: LayoutWarning[]` (deterministically sorted by code, `entityIds`, and `indices`). Diagnostics never throw, never mutate geometry, and never write to `stdout`.
 
 Current active `LayoutWarningCode`s in `packages/solver/diagnostics.ts` (extensible as new layout quality checks are added):
-- **`LABEL_OVERLAP`:** Anchored label AABB overlaps a non-lane `Region`, another anchored label, or a non-host routed segment (exempts the label's own host segment, `zone.lane`/wrapper regions, and own endpoint proximity).
+- **`LABEL_OVERLAP`:** Anchored label AABB overlaps a non-lane `Region`, another anchored label, or a non-host routed segment (exempts the label's own host segment, `zone.lane`/wrapper regions, own endpoint proximity, and the label's own targets' border-flush compartment/decorative-tab descendants).
 - **`LABEL_ON_HAIRLINE`:** Anchored label AABB straddles a `zone.lane` divider line.
 - **`WAYPOINT_STALE`:** Explicit `waypoints[]` point falls outside the expanded union AABB of `start`/`end` regions.
-- **`SEGMENT_ON_BORDER`:** Non-endpoint routed segment runs along a `Region` border (exempts own `start`/`end` target `Region`s).
+- **`SEGMENT_ON_BORDER`:** Non-endpoint routed segment runs along a `Region` border (exempts own `start`/`end` target `Region`s and their border-flush compartment/decorative-tab descendants).
 - **`PATH_COLLINEAR_OVERLAP`:** Distinct segments share a collinear overlap (exempts only `(0,0)` shared stem and `(1,1)` shared crossbar for same-group emitted shared-trunk bus paths).
 - **`PATH_CROSSING`:** Distinct routed segments intersect strictly in both interiors (shared endpoints, T-junctions, and collinear overlaps excluded).
 - **`SHORT_SEGMENT`:** Non-UML `orthogonal`/`linear` polyline connector total routed length falls below the minimum connector threshold (`MIN_CONNECTOR_SEGMENT_PX`, currently `48px`; excludes sampled `bezier`/`arc` geometry, explicit `waypoints[]`, and UML lifelines/`derived` activation targets).
