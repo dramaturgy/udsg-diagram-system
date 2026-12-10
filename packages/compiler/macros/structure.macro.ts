@@ -12,12 +12,12 @@ import type {
 } from "@udsg/schema";
 
 // ============================================================================
-// 1. STRUCTURE MACRO INPUT TYPES (Session 2 — leaf classifier kinds only)
+// 1. STRUCTURE MACRO INPUT TYPES
 // ============================================================================
 
 /**
- * Leaf UML classifier kinds. Session 3 (`§2`) unlocks the container kinds
- * (`package`, `component`, `part`); until then any other value is rejected.
+ * UML structural classifier kinds. The container kinds (`package`, `component`,
+ * `part`) and composite `parent` nesting unlock in Session 3 (`§2`).
  */
 export type StructureNodeKind =
   | "class"
@@ -27,11 +27,25 @@ export type StructureNodeKind =
   | "stereotype"
   | "metaclass"
   | "node"
-  | "artifact";
+  | "artifact"
+  | "package"
+  | "component"
+  | "part";
 
 /** One classifier compartment band (each `items` entry is its own text line). */
 export interface StructureCompartment {
   items: string[];
+}
+
+/** Border-mounted port (`reg_port_<nodeId>_<portId>`), connectable by relationships. */
+export interface StructurePort {
+  id: string;
+  /** Optional port label (a labeled port grows to fit its text; a bare port is 12×12). */
+  label?: string;
+  position: "top" | "bottom" | "left" | "right";
+  /** Normalized position along the parent edge (`0..1`, default `0.5`). */
+  at?: number;
+  semanticRole?: string;
 }
 
 export interface StructureNode {
@@ -44,6 +58,17 @@ export interface StructureNode {
   icon?: string;
   /** Optional compartment bands rendered below the name compartment. */
   compartments?: StructureCompartment[];
+  /**
+   * `component` only: draw the two decorative left-edge tabs (default `true`).
+   */
+  tabs?: boolean;
+  /** Optional border-mounted ports (composite-structure / component diagrams). */
+  ports?: StructurePort[];
+  /**
+   * Container nesting: id of a parent `package` / `component` / `node` / `class`
+   * node. Order-independent (children may be declared before their parent).
+   */
+  parent?: string;
   semanticRole?: string;
   maxLabelWidth?: number;
   tokenOverrides?: Record<string, string | number>;
@@ -66,7 +91,9 @@ export type StructureRelationshipKind =
 export interface StructureRelationship {
   /** Optional id; defaults to `${from}_to_${to}` (+ `_${idx}` on collision). */
   id?: string;
+  /** A `node.id`, a `node.id.port.id` pair, or a globally unique `port.id`. */
   from: string;
+  /** A `node.id`, a `node.id.port.id` pair, or a globally unique `port.id`. */
   to: string;
   kind: StructureRelationshipKind;
   fromMultiplicity?: string;
@@ -113,8 +140,10 @@ const NO_RADIUS = "{primitives.radius.none}";
 const HAIRLINE = "{primitives.border.width.hairline}";
 const NEUTRAL_400 = "{primitives.color.neutral.400}";
 const DASHED = "{primitives.border.dash.dashed}";
+const SOLID = "{primitives.border.dash.solid}";
 
-const LEAF_KINDS: ReadonlySet<string> = new Set([
+/** Kinds that render as a leaf classifier box (no children). */
+const CLASSIFIER_KINDS: ReadonlySet<string> = new Set([
   "class",
   "interface",
   "enum",
@@ -123,9 +152,31 @@ const LEAF_KINDS: ReadonlySet<string> = new Set([
   "metaclass",
   "node",
   "artifact",
+  "part",
 ]);
 
-/** Auto stereotype per kind (`class` / `object` have none). */
+/** Kinds that may host `parent` children (compound containers). */
+const CONTAINER_KINDS: ReadonlySet<string> = new Set([
+  "package",
+  "component",
+  "node",
+  "class",
+]);
+
+const ALL_KINDS: ReadonlySet<string> = new Set([
+  ...CLASSIFIER_KINDS,
+  "package",
+  "component",
+]);
+
+const PORT_POSITIONS: ReadonlySet<string> = new Set([
+  "top",
+  "bottom",
+  "left",
+  "right",
+]);
+
+/** Auto stereotype per kind (`class` / `object` / `package` / `part` have none). */
 const AUTO_STEREOTYPE: Readonly<Record<StructureNodeKind, string | undefined>> = {
   class: undefined,
   interface: "\u2039interface\u203A",
@@ -135,6 +186,9 @@ const AUTO_STEREOTYPE: Readonly<Record<StructureNodeKind, string | undefined>> =
   metaclass: "\u2039metaclass\u203A",
   node: "\u2039node\u203A",
   artifact: "\u2039artifact\u203A",
+  package: undefined,
+  component: "\u2039component\u203A",
+  part: undefined,
 };
 
 interface RelationshipPreset {
@@ -235,6 +289,13 @@ function assertStringLabel(rawLabel: unknown, context: string): string {
  *   (single `ContainConstraint` name compartment when `compartments` is empty,
  *   or a transparent `zIndex: 11` wrapper containing flush `zIndex: 10`
  *   `reg_comp_*` bands with `stack_v` / `align: "stretch"` / zero padding).
+ * - Container kinds (`package` / `component` / composite `class` / `node`) with
+ *   `parent` children become a `ContainConstraint(layout: "free")` compound
+ *   cluster (bottom-up, order-independent); `package` adds a sharp `rectangle`
+ *   tab mounted on top with an `EncloseConstraint(axis: "x")`, and `component`
+ *   adds two decorative left-edge tabs.
+ * - `ports[]` mount `reg_port_<nodeId>_<portId>` sub-Regions on the node border,
+ *   connectable via `nodeId.portId` / unique-port-id relationship endpoints.
  * - `kind` auto-derives a `‹stereotype›` line (suppressible with `""`); an
  *   `icon` plus a stereotype compose a transparent `stack_h` header row.
  * - `object` underlines its name (`content.decoration: "underline"`).
@@ -289,24 +350,26 @@ export function compileStructureMacro(
   };
 
   // --------------------------------------------------------------------------
-  // 3a. Classifier nodes
+  // 3a. Node registration & validation (order-independent)
   // --------------------------------------------------------------------------
-  const seenNodeIds = new Set<string>();
+  const nodeById = new Map<string, StructureNode>();
 
-  for (const node of input.nodes) {
-    const nodeId = assertValidMacroId(node.id, "node");
-    if (seenNodeIds.has(nodeId)) {
-      throw new Error(`[UDSG StructureMacro] Duplicate node id "${nodeId}".`);
+  input.nodes.forEach((node) => {
+    const id = assertValidMacroId(node.id, "node");
+    if (nodeById.has(id)) {
+      throw new Error(`[UDSG StructureMacro] Duplicate node id "${id}".`);
     }
-    seenNodeIds.add(nodeId);
+    nodeById.set(id, node);
+  });
 
-    if (!LEAF_KINDS.has(node.kind)) {
+  for (const [nodeId, node] of nodeById) {
+    if (!ALL_KINDS.has(node.kind)) {
       throw new Error(
-        `[UDSG StructureMacro] Node "${nodeId}" has invalid kind "${String(node.kind)}" (expected one of: ${[...LEAF_KINDS].join(", ")}).`
+        `[UDSG StructureMacro] Node "${nodeId}" has invalid kind "${String(node.kind)}" (expected one of: ${[...ALL_KINDS].join(", ")}).`
       );
     }
 
-    const label = assertStringLabel(node.label, `node "${nodeId}"`);
+    assertStringLabel(node.label, `node "${nodeId}"`);
 
     if (node.stereotype !== undefined && typeof node.stereotype !== "string") {
       throw new Error(
@@ -316,6 +379,11 @@ export function compileStructureMacro(
     if (node.icon !== undefined && (typeof node.icon !== "string" || node.icon.length === 0)) {
       throw new Error(
         `[UDSG StructureMacro] Node "${nodeId}" icon must be a non-empty string when provided.`
+      );
+    }
+    if (node.tabs !== undefined && typeof node.tabs !== "boolean") {
+      throw new Error(
+        `[UDSG StructureMacro] Node "${nodeId}" tabs must be a boolean when provided.`
       );
     }
     if (node.compartments !== undefined) {
@@ -338,6 +406,199 @@ export function compileStructureMacro(
       });
     }
 
+    if (node.ports !== undefined) {
+      if (!Array.isArray(node.ports)) {
+        throw new Error(
+          `[UDSG StructureMacro] Node "${nodeId}" ports must be an array when provided.`
+        );
+      }
+      const seenPortIds = new Set<string>();
+      node.ports.forEach((port, idx) => {
+        if (!port || typeof port !== "object") {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" port #${idx} must be an object.`
+          );
+        }
+        const portId = assertValidMacroId(port.id, `node "${nodeId}" port`);
+        if (seenPortIds.has(portId)) {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" has duplicate port id "${portId}".`
+          );
+        }
+        seenPortIds.add(portId);
+        if (!PORT_POSITIONS.has(port.position)) {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" port "${portId}" has invalid position "${String(port.position)}" (expected "top", "bottom", "left", or "right").`
+          );
+        }
+        if (port.at !== undefined && (typeof port.at !== "number" || port.at < 0 || port.at > 1)) {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" port "${portId}" at must be a number in [0, 1] when provided.`
+          );
+        }
+        if (port.label !== undefined && typeof port.label !== "string") {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" port "${portId}" label must be a string when provided.`
+          );
+        }
+        if (port.semanticRole !== undefined && typeof port.semanticRole !== "string") {
+          throw new Error(
+            `[UDSG StructureMacro] Node "${nodeId}" port "${portId}" semanticRole must be a string when provided.`
+          );
+        }
+      });
+    }
+  }
+
+  // Parent map + cycle / kind validation.
+  const parentOf = new Map<string, string>();
+  const childrenOf = new Map<string, string[]>();
+
+  for (const [nodeId, node] of nodeById) {
+    if (node.parent === undefined) continue;
+    const parentId = assertValidMacroId(node.parent, `node "${nodeId}" parent`);
+    if (parentId === nodeId) {
+      throw new Error(
+        `[UDSG StructureMacro] Node "${nodeId}" cannot be its own parent.`
+      );
+    }
+    if (!nodeById.has(parentId)) {
+      throw new Error(
+        `[UDSG StructureMacro] Node "${nodeId}" references unknown parent "${node.parent}".`
+      );
+    }
+    const parentKind = nodeById.get(parentId)!.kind;
+    if (!CONTAINER_KINDS.has(parentKind)) {
+      throw new Error(
+        `[UDSG StructureMacro] Node "${nodeId}" cannot have parent "${parentId}" (kind "${parentKind}" cannot contain children; expected one of: ${[...CONTAINER_KINDS].join(", ")}).`
+      );
+    }
+    parentOf.set(nodeId, parentId);
+    const list = childrenOf.get(parentId) ?? [];
+    list.push(nodeId);
+    childrenOf.set(parentId, list);
+  }
+
+  // Reject parent cycles.
+  for (const nodeId of nodeById.keys()) {
+    const seen = new Set<string>([nodeId]);
+    let cursor = parentOf.get(nodeId);
+    while (cursor !== undefined) {
+      if (seen.has(cursor)) {
+        throw new Error(
+          `[UDSG StructureMacro] Node "${nodeId}" has a cyclic parent chain.`
+        );
+      }
+      seen.add(cursor);
+      cursor = parentOf.get(cursor);
+    }
+  }
+
+  // Deterministic child order (independent of `parent` declaration order).
+  for (const [parentId, list] of childrenOf) {
+    childrenOf.set(parentId, [...list].sort((a, b) => a.localeCompare(b)));
+  }
+
+  // A node that is itself a container cannot also declare compartments
+  // (`containByParent` allows one `ContainConstraint` per parent region).
+  for (const [nodeId, node] of nodeById) {
+    if (
+      (childrenOf.get(nodeId)?.length ?? 0) > 0 &&
+      node.compartments !== undefined &&
+      node.compartments.length > 0
+    ) {
+      throw new Error(
+        `[UDSG StructureMacro] Node "${nodeId}" cannot declare both "compartments" and container children.`
+      );
+    }
+  }
+
+  const depthCache = new Map<string, number>();
+  const depthOf = (nodeId: string): number => {
+    const cached = depthCache.get(nodeId);
+    if (cached !== undefined) return cached;
+    const parent = parentOf.get(nodeId);
+    const depth = parent === undefined ? 0 : depthOf(parent) + 1;
+    depthCache.set(nodeId, depth);
+    return depth;
+  };
+
+  // Port index: `nodeId.portId` keys + globally unique bare port ids.
+  const portRegionId = (nodeId: string, portId: string): EntityID =>
+    `reg_port_${nodeId}_${portId}`;
+  const portKey = (nodeId: string, portId: string): string => `${nodeId}.${portId}`;
+  const portByKey = new Set<string>();
+  const portOwners = new Map<string, string[]>();
+
+  for (const [nodeId, node] of nodeById) {
+    for (const port of node.ports ?? []) {
+      portByKey.add(portKey(nodeId, port.id));
+      const owners = portOwners.get(port.id) ?? [];
+      owners.push(nodeId);
+      portOwners.set(port.id, owners);
+    }
+  }
+
+  const resolveEndpointTarget = (
+    rawRef: unknown,
+    idx: number,
+    role: "source" | "target"
+  ): EntityID => {
+    if (typeof rawRef !== "string" || rawRef.length === 0) {
+      throw new Error(
+        `[UDSG StructureMacro] Relationship #${idx} has an invalid ${role} "${String(rawRef)}".`
+      );
+    }
+    if (nodeById.has(rawRef)) return `reg_node_${rawRef}`;
+    if (rawRef.includes(".")) {
+      const parts = rawRef.split(".");
+      if (
+        parts.length !== 2 ||
+        !ENTITY_ID_REGEX.test(parts[0]!) ||
+        !ENTITY_ID_REGEX.test(parts[1]!)
+      ) {
+        throw new Error(
+          `[UDSG StructureMacro] Relationship #${idx} has an invalid ${role} "${rawRef}" (expected "nodeId.portId").`
+        );
+      }
+      const [nodeId, portId] = parts as [string, string];
+      if (!nodeById.has(nodeId)) {
+        throw new Error(
+          `[UDSG StructureMacro] Relationship #${idx} references unknown ${role} "${rawRef}".`
+        );
+      }
+      if (!portByKey.has(portKey(nodeId, portId))) {
+        throw new Error(
+          `[UDSG StructureMacro] Relationship #${idx} references unknown port target "${rawRef}".`
+        );
+      }
+      return portRegionId(nodeId, portId);
+    }
+    if (!ENTITY_ID_REGEX.test(rawRef)) {
+      throw new Error(
+        `[UDSG StructureMacro] Relationship #${idx} has an invalid ${role} "${rawRef}".`
+      );
+    }
+    const owners = portOwners.get(rawRef);
+    if (owners && owners.length === 1) return portRegionId(owners[0]!, rawRef);
+    if (owners && owners.length > 1) {
+      throw new Error(
+        `[UDSG StructureMacro] Relationship #${idx} ${role} "${rawRef}" is an ambiguous port id (declared on ${owners.join(", ")}); use "nodeId.portId".`
+      );
+    }
+    throw new Error(
+      `[UDSG StructureMacro] Relationship #${idx} references unknown ${role} "${rawRef}".`
+    );
+  };
+
+  // --------------------------------------------------------------------------
+  // 3b. Emit classifier nodes bottom-up (deepest nested parents first)
+  // --------------------------------------------------------------------------
+  const emitNode = (nodeId: string): void => {
+    const node = nodeById.get(nodeId)!;
+    const childIds = childrenOf.get(nodeId) ?? [];
+    const isContainerNode = childIds.length > 0;
+
     const nodeRole = node.semanticRole ?? "entity.primary";
     const nodeOverrides = { ...(node.tokenOverrides ?? {}) };
     // Every classifier kind uses sharp corners across all 4 themes.
@@ -352,93 +613,56 @@ export function compileStructureMacro(
       cornerRadius: NO_RADIUS,
     };
 
-    // Resolve the effective stereotype (`""` suppresses; `class`/`object` have none).
     const stereotype =
-      node.stereotype !== undefined
-        ? node.stereotype
-        : AUTO_STEREOTYPE[node.kind];
+      node.stereotype !== undefined ? node.stereotype : AUTO_STEREOTYPE[node.kind];
     const hasStereotype = typeof stereotype === "string" && stereotype.length > 0;
     const hasIcon = typeof node.icon === "string" && node.icon.length > 0;
 
-    // Name-compartment content: stereotype + (icon + label row when both present).
-    const headerChildren: EntityID[] = [];
-
-    if (hasStereotype) {
-      const stereoGlyphId = `glyph_stereo_${nodeId}`;
-      glyphs[stereoGlyphId] = {
-        id: stereoGlyphId,
-        kind: "glyph",
-        zIndex: 12,
-        semanticRole: "glyph.label.node",
-        fieldId: rootFieldId,
-        content: {
-          contentType: "text",
-          text: stereotype!,
-          align: "center",
-        },
-      };
-      headerChildren.push(stereoGlyphId);
-    }
-
-    const labelContent = {
-      contentType: "text" as const,
-      text: label,
-      align: "center" as const,
+    const labelContent: Glyph["content"] = {
+      contentType: "text",
+      text: node.label,
+      align: "center",
       ...(node.maxLabelWidth !== undefined ? { maxWidth: node.maxLabelWidth } : {}),
       ...(node.kind === "object" ? { decoration: "underline" as const } : {}),
     };
 
-    if (hasIcon && hasStereotype) {
-      // `icon` + `stereotype`: compose `[icon, label]` in a transparent `stack_h`
-      // header row below the stereotype line inside `stack_v`.
-      const rowRegionId = `reg_header_row_${nodeId}`;
-      const iconGlyphId = `glyph_icon_${nodeId}`;
-      const labelGlyphId = `glyph_node_${nodeId}`;
+    /**
+     * Registers the name-compartment content (stereotype / icon / label) and
+     * returns its ordered child ids. `allowHeaderRow` composes `[icon, label]`
+     * into a transparent `stack_h` row when both an icon and a stereotype exist.
+     */
+    const registerHeader = (allowHeaderRow: boolean): EntityID[] => {
+      const headerChildren: EntityID[] = [];
 
-      regions[rowRegionId] = {
-        id: rowRegionId,
-        kind: "region",
-        zIndex: 11,
-        semanticRole: nodeRole,
-        fieldId: rootFieldId,
-        definition: { mode: "parametric", shape: "rectangle" },
-        clipChildren: false,
-        tokenOverrides: { fill: "none", strokeWidth: "{primitives.border.width.none}" },
-        meta: { sourceMacro: "structure", role: "header_row", nodeId },
-      };
+      if (hasStereotype) {
+        const stereoGlyphId = `glyph_stereo_${nodeId}`;
+        glyphs[stereoGlyphId] = {
+          id: stereoGlyphId,
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.node",
+          fieldId: rootFieldId,
+          content: { contentType: "text", text: stereotype!, align: "center" },
+        };
+        headerChildren.push(stereoGlyphId);
+      }
 
-      glyphs[iconGlyphId] = {
-        id: iconGlyphId,
-        kind: "glyph",
-        zIndex: 12,
-        semanticRole: "glyph.icon.default",
-        fieldId: rootFieldId,
-        content: { contentType: "vector_icon", iconKey: node.icon!, aspectRatio: 1 },
-      };
-      glyphs[labelGlyphId] = {
-        id: labelGlyphId,
-        kind: "glyph",
-        zIndex: 12,
-        semanticRole: "glyph.label.node",
-        fieldId: rootFieldId,
-        content: labelContent,
-      };
-
-      constraints.push({
-        id: `cst_contain_header_row_${nodeId}`,
-        type: "contain",
-        parentRegionId: rowRegionId,
-        childIds: [iconGlyphId, labelGlyphId],
-        layout: "stack_h",
-        align: "center",
-        paddingToken: "space.none",
-        gapToken: "space.xs",
-      });
-
-      headerChildren.push(rowRegionId);
-    } else {
-      if (hasIcon) {
+      if (hasIcon && hasStereotype && allowHeaderRow) {
+        const rowRegionId = `reg_header_row_${nodeId}`;
         const iconGlyphId = `glyph_icon_${nodeId}`;
+        const labelGlyphId = `glyph_node_${nodeId}`;
+
+        regions[rowRegionId] = {
+          id: rowRegionId,
+          kind: "region",
+          zIndex: 11,
+          semanticRole: nodeRole,
+          fieldId: rootFieldId,
+          definition: { mode: "parametric", shape: "rectangle" },
+          clipChildren: false,
+          tokenOverrides: { fill: "none", strokeWidth: "{primitives.border.width.none}" },
+          meta: { sourceMacro: "structure", role: "header_row", nodeId },
+        };
         glyphs[iconGlyphId] = {
           id: iconGlyphId,
           kind: "glyph",
@@ -447,27 +671,132 @@ export function compileStructureMacro(
           fieldId: rootFieldId,
           content: { contentType: "vector_icon", iconKey: node.icon!, aspectRatio: 1 },
         };
-        headerChildren.push(iconGlyphId);
+        glyphs[labelGlyphId] = {
+          id: labelGlyphId,
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.node",
+          fieldId: rootFieldId,
+          content: labelContent,
+        };
+        constraints.push({
+          id: `cst_contain_header_row_${nodeId}`,
+          type: "contain",
+          parentRegionId: rowRegionId,
+          childIds: [iconGlyphId, labelGlyphId],
+          layout: "stack_h",
+          align: "center",
+          paddingToken: "space.none",
+          gapToken: "space.xs",
+        });
+        headerChildren.push(rowRegionId);
+      } else {
+        if (hasIcon) {
+          const iconGlyphId = `glyph_icon_${nodeId}`;
+          glyphs[iconGlyphId] = {
+            id: iconGlyphId,
+            kind: "glyph",
+            zIndex: 12,
+            semanticRole: "glyph.icon.default",
+            fieldId: rootFieldId,
+            content: { contentType: "vector_icon", iconKey: node.icon!, aspectRatio: 1 },
+          };
+          headerChildren.push(iconGlyphId);
+        }
+        const labelGlyphId = `glyph_node_${nodeId}`;
+        glyphs[labelGlyphId] = {
+          id: labelGlyphId,
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.node",
+          fieldId: rootFieldId,
+          content: labelContent,
+        };
+        headerChildren.push(labelGlyphId);
       }
-      const labelGlyphId = `glyph_node_${nodeId}`;
-      glyphs[labelGlyphId] = {
-        id: labelGlyphId,
-        kind: "glyph",
-        zIndex: 12,
-        semanticRole: "glyph.label.node",
-        fieldId: rootFieldId,
-        content: labelContent,
-      };
-      headerChildren.push(labelGlyphId);
-    }
 
-    if (node.compartments !== undefined && node.compartments.length > 0) {
-      // Compartmented node: transparent outer frame on top of flush bands.
-      const wrapperId = `reg_node_${nodeId}`;
+      return headerChildren;
+    };
+
+    const regionId = `reg_node_${nodeId}`;
+    const isPackage = node.kind === "package";
+    // Sharp `zone.boundary` body shared by empty + populated packages.
+    const packageBodyOverrides: Record<string, string | number> = {
+      ...nodeOverrides,
+      cornerRadius: NO_RADIUS,
+      strokeDash: SOLID,
+    };
+
+    if (isContainerNode) {
+      // ---------------------------------------------------------------------
+      // Container node: `reg_node_<id>` is a `layout: "free"` compound cluster.
+      // ---------------------------------------------------------------------
+      regions[regionId] = {
+        id: regionId,
+        kind: "region",
+        zIndex: 2,
+        semanticRole: isPackage ? "zone.boundary" : "entity.primary",
+        fieldId: rootFieldId,
+        definition: { mode: "parametric", shape: "rectangle" },
+        clipChildren: false,
+        tokenOverrides: isPackage ? packageBodyOverrides : nodeFrameOverrides,
+        meta: {
+          ...(node.meta ?? {}),
+          sourceMacro: "structure",
+          nodeId,
+          kind: node.kind,
+          role: "container",
+        },
+      };
+
+      const containerChildren: EntityID[] = [];
+
+      // Composite containers carry their name as a top header band; packages
+      // carry it in the mounted tab below.
+      if (!isPackage) {
+        containerChildren.push(...registerHeader(false));
+      }
+
+      for (const childId of childIds) {
+        containerChildren.push(`reg_node_${childId}`);
+      }
+
+      constraints.push({
+        id: `cst_contain_container_${nodeId}`,
+        type: "contain",
+        parentRegionId: regionId,
+        childIds: containerChildren,
+        layout: "free",
+        align: "start",
+        // Package padding clears a nested package's top tab (`pad >= tabHeight`)
+        // so stacked tabs never collide.
+        paddingToken: isPackage ? "space.xl" : "space.lg",
+        gapToken: "space.md",
+      });
+    } else if (isPackage) {
+      // ---------------------------------------------------------------------
+      // Empty package: sharp `zone.boundary` body; the tab holds the name.
+      // ---------------------------------------------------------------------
+      regions[regionId] = {
+        id: regionId,
+        kind: "region",
+        zIndex: 2,
+        semanticRole: "zone.boundary",
+        fieldId: rootFieldId,
+        definition: { mode: "parametric", shape: "rectangle" },
+        clipChildren: false,
+        tokenOverrides: packageBodyOverrides,
+        meta: { ...(node.meta ?? {}), sourceMacro: "structure", nodeId, kind: node.kind },
+      };
+    } else if (node.compartments !== undefined && node.compartments.length > 0) {
+      // ---------------------------------------------------------------------
+      // Compartmented node: transparent outer frame over flush bands.
+      // ---------------------------------------------------------------------
+      const headerChildren = registerHeader(true);
       const wrapperChildren: EntityID[] = [];
 
-      regions[wrapperId] = {
-        id: wrapperId,
+      regions[regionId] = {
+        id: regionId,
         kind: "region",
         zIndex: 11,
         semanticRole: nodeRole,
@@ -481,7 +810,6 @@ export function compileStructureMacro(
         meta: { ...(node.meta ?? {}), sourceMacro: "structure", nodeId, kind: node.kind },
       };
 
-      // Header (name) compartment
       const headerCompId = `reg_comp_${nodeId}_header`;
       regions[headerCompId] = {
         id: headerCompId,
@@ -506,7 +834,6 @@ export function compileStructureMacro(
       });
       wrapperChildren.push(headerCompId);
 
-      // Body compartments (one band per `compartments[]` entry).
       node.compartments.forEach((comp, idx) => {
         const compId = `reg_comp_${nodeId}_${idx}`;
         const compGlyphId = `glyph_comp_${nodeId}_${idx}`;
@@ -551,7 +878,7 @@ export function compileStructureMacro(
       constraints.push({
         id: `cst_contain_node_${nodeId}`,
         type: "contain",
-        parentRegionId: wrapperId,
+        parentRegionId: regionId,
         childIds: wrapperChildren,
         layout: "stack_v",
         align: "stretch",
@@ -559,8 +886,10 @@ export function compileStructureMacro(
         gapToken: "space.none",
       });
     } else {
-      // Single-compartment node: one `reg_node_<id>` containing the header content.
-      const regionId = `reg_node_${nodeId}`;
+      // ---------------------------------------------------------------------
+      // Single-compartment node: one `reg_node_<id>` containing the header.
+      // ---------------------------------------------------------------------
+      const headerChildren = registerHeader(true);
       regions[regionId] = {
         id: regionId,
         kind: "region",
@@ -583,28 +912,166 @@ export function compileStructureMacro(
         gapToken: "space.xs",
       });
     }
-  }
+
+    // -----------------------------------------------------------------------
+    // Package tab: sharp `rectangle` mounted on top, holding the name.
+    // -----------------------------------------------------------------------
+    if (isPackage) {
+      const tabId = `reg_pkg_tab_${nodeId}`;
+      regions[tabId] = {
+        id: tabId,
+        kind: "region",
+        zIndex: 11,
+        semanticRole: node.semanticRole ?? "entity.secondary",
+        fieldId: rootFieldId,
+        definition: { mode: "parametric", shape: "rectangle" },
+        clipChildren: false,
+        tokenOverrides: { ...nodeOverrides, cornerRadius: NO_RADIUS },
+        meta: { sourceMacro: "structure", role: "package_tab", nodeId },
+      };
+      const tabChildren = registerHeader(true);
+      constraints.push({
+        id: `cst_contain_pkg_tab_${nodeId}`,
+        type: "contain",
+        parentRegionId: tabId,
+        childIds: tabChildren,
+        layout: "stack_v",
+        align: "center",
+        paddingToken: "space.xs",
+        gapToken: "space.xs",
+      });
+      constraints.push({
+        id: `cst_mount_pkg_tab_${nodeId}`,
+        type: "mount",
+        entityId: tabId,
+        parentRegionId: regionId,
+        position: "top",
+        at: 0.5,
+      });
+      constraints.push({
+        id: `cst_enclose_pkg_tab_${nodeId}`,
+        type: "enclose",
+        entityId: tabId,
+        targetId: regionId,
+        axis: "x",
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Decorative `component` left-edge tabs. Suppressed when a left-edge port
+    // is present so the decorative tab never overlaps a functional port.
+    // -----------------------------------------------------------------------
+    const hasLeftPort = (node.ports ?? []).some((port) => port.position === "left");
+    if (node.kind === "component" && node.tabs !== false && !hasLeftPort) {
+      [0.22, 0.4].forEach((at, idx) => {
+        const tabId = `reg_comp_tab_${nodeId}_${idx}`;
+        regions[tabId] = {
+          id: tabId,
+          kind: "region",
+          zIndex: 11,
+          semanticRole: nodeRole,
+          fieldId: rootFieldId,
+          definition: { mode: "parametric", shape: "rectangle", width: 12, height: 6 },
+          clipChildren: false,
+          tokenOverrides: { ...nodeFrameOverrides },
+          meta: { sourceMacro: "structure", role: "component_tab", nodeId, tabIndex: idx },
+        };
+        constraints.push({
+          id: `cst_mount_comp_tab_${nodeId}_${idx}`,
+          type: "mount",
+          entityId: tabId,
+          parentRegionId: regionId,
+          position: "left",
+          at,
+        });
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Border-mounted ports.
+    // -----------------------------------------------------------------------
+    for (const port of node.ports ?? []) {
+      const portId = portRegionId(nodeId, port.id);
+      const portMeta = {
+        sourceMacro: "structure",
+        role: "port",
+        nodeId,
+        portId: port.id,
+      };
+
+      if (port.label !== undefined) {
+        regions[portId] = {
+          id: portId,
+          kind: "region",
+          zIndex: 11,
+          semanticRole: port.semanticRole ?? nodeRole,
+          fieldId: rootFieldId,
+          definition: { mode: "parametric", shape: "rectangle" },
+          clipChildren: false,
+          tokenOverrides: { ...nodeOverrides },
+          meta: portMeta,
+        };
+        const portGlyphId = `glyph_port_${nodeId}_${port.id}`;
+        glyphs[portGlyphId] = {
+          id: portGlyphId,
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.label.node",
+          fieldId: rootFieldId,
+          content: { contentType: "text", text: port.label, align: "center" },
+        };
+        constraints.push({
+          id: `cst_contain_port_${nodeId}_${port.id}`,
+          type: "contain",
+          parentRegionId: portId,
+          childIds: [portGlyphId],
+          layout: "stack_v",
+          align: "center",
+          paddingToken: "space.xs",
+          gapToken: "space.xs",
+        });
+      } else {
+        regions[portId] = {
+          id: portId,
+          kind: "region",
+          zIndex: 11,
+          semanticRole: port.semanticRole ?? nodeRole,
+          fieldId: rootFieldId,
+          definition: { mode: "parametric", shape: "rectangle", width: 12, height: 12 },
+          clipChildren: false,
+          tokenOverrides: { ...nodeOverrides },
+          meta: portMeta,
+        };
+      }
+
+      constraints.push({
+        id: `cst_mount_port_${nodeId}_${port.id}`,
+        type: "mount",
+        entityId: portId,
+        parentRegionId: regionId,
+        position: port.position,
+        ...(port.at !== undefined ? { at: port.at } : {}),
+      });
+    }
+  };
+
+  const emissionOrder = [...nodeById.keys()].sort((a, b) => {
+    const byDepth = depthOf(b) - depthOf(a);
+    if (byDepth !== 0) return byDepth;
+    return a.localeCompare(b);
+  });
+  for (const nodeId of emissionOrder) emitNode(nodeId);
 
   // --------------------------------------------------------------------------
-  // 3b. Relationships
+  // 3c. Relationships
   // --------------------------------------------------------------------------
   const relationships = input.relationships ?? [];
   const usedRelationshipIds = new Set<string>();
 
   relationships.forEach((rel, idx) => {
-    const fromId = assertValidMacroId(rel.from, "relationship.from");
-    const toId = assertValidMacroId(rel.to, "relationship.to");
+    const fromTarget = resolveEndpointTarget(rel.from, idx, "source");
+    const toTarget = resolveEndpointTarget(rel.to, idx, "target");
 
-    if (!seenNodeIds.has(fromId)) {
-      throw new Error(
-        `[UDSG StructureMacro] Relationship #${idx} references unknown source "${rel.from}".`
-      );
-    }
-    if (!seenNodeIds.has(toId)) {
-      throw new Error(
-        `[UDSG StructureMacro] Relationship #${idx} references unknown target "${rel.to}".`
-      );
-    }
     if (!RELATIONSHIP_KINDS.has(rel.kind)) {
       throw new Error(
         `[UDSG StructureMacro] Relationship #${idx} has invalid kind "${String(rel.kind)}" (expected one of: ${[...RELATIONSHIP_KINDS].join(", ")}).`
@@ -618,7 +1085,9 @@ export function compileStructureMacro(
         throw new Error(`[UDSG StructureMacro] Duplicate relationship id "${relId}".`);
       }
     } else {
-      const candidate = `${fromId}_to_${toId}`;
+      const fromSlug = String(rel.from).replace(/\./g, "_");
+      const toSlug = String(rel.to).replace(/\./g, "_");
+      const candidate = `${fromSlug}_to_${toSlug}`;
       relId = usedRelationshipIds.has(candidate) ? `${candidate}_${idx}` : candidate;
     }
     usedRelationshipIds.add(relId);
@@ -639,11 +1108,11 @@ export function compileStructureMacro(
       fieldId: rootFieldId,
       curveType: rel.curveType ?? "orthogonal",
       start: {
-        targetIds: [`reg_node_${fromId}`],
+        targetIds: [fromTarget],
         ...(rel.fromPort !== undefined ? { port: rel.fromPort } : {}),
       },
       end: {
-        targetIds: [`reg_node_${toId}`],
+        targetIds: [toTarget],
         ...(rel.toPort !== undefined ? { port: rel.toPort } : {}),
       },
       startMarker: rel.fromMarker ?? preset.startMarker,
@@ -655,8 +1124,8 @@ export function compileStructureMacro(
         ...(rel.meta ?? {}),
         sourceMacro: "structure",
         relationshipId: relId,
-        from: fromId,
-        to: toId,
+        from: rel.from,
+        to: rel.to,
         kind: rel.kind,
       },
     };
@@ -730,7 +1199,7 @@ export function compileStructureMacro(
   });
 
   // --------------------------------------------------------------------------
-  // 3c. Notes
+  // 3d. Notes
   // --------------------------------------------------------------------------
   const notes = input.notes ?? [];
   const seenNoteIds = new Set<string>();
@@ -745,7 +1214,7 @@ export function compileStructureMacro(
 
     const text = assertStringLabel(note.text, `note "${noteId}"`);
     const attachTo = assertValidMacroId(note.attachTo, "note.attachTo");
-    if (!seenNodeIds.has(attachTo)) {
+    if (!nodeById.has(attachTo)) {
       throw new Error(
         `[UDSG StructureMacro] Note "${noteId}" references unknown attachTo "${note.attachTo}".`
       );
