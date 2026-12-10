@@ -453,6 +453,136 @@ describe("Deterministic SVG & PNG Renderer (@udsg/renderer)", () => {
     expect(renderSvg(solveSceneGraph(scene, resolver))).toBe(svg);
   });
 
+  it("anchors hollow marker heads at their inner edge and trims the connector stroke so it never crosses the transparent interior", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: {
+          field_root: {
+            id: "field_root",
+            kind: "field",
+            zIndex: 0,
+            semanticRole: "canvas.root",
+            parentRegionId: null,
+            mode: "cartesian",
+            collisionPolicy: "permeable",
+          },
+        },
+        regions: {
+          reg_a: {
+            id: "reg_a",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 40 },
+            clipChildren: false,
+          },
+          reg_b: {
+            id: "reg_b",
+            kind: "region",
+            zIndex: 1,
+            semanticRole: "entity.primary",
+            fieldId: "field_root",
+            definition: { mode: "parametric", shape: "rectangle", width: 80, height: 40 },
+            clipChildren: false,
+          },
+        },
+        paths: {
+          path_gen: {
+            id: "path_gen",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_a"] },
+            end: { targetIds: ["reg_b"] },
+            startMarker: "none",
+            endMarker: "triangle_hollow",
+          },
+          path_agg: {
+            id: "path_agg",
+            kind: "path",
+            zIndex: 3,
+            semanticRole: "connector.sync",
+            fieldId: "field_root",
+            curveType: "orthogonal",
+            start: { targetIds: ["reg_b"] },
+            end: { targetIds: ["reg_a"] },
+            startMarker: "diamond_hollow",
+            endMarker: "none",
+          },
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [
+          {
+            id: "cst_dist",
+            type: "distribute",
+            entityIds: ["reg_a", "reg_b"],
+            axis: "x",
+            monotonic: true,
+            gapToken: "space.xxl",
+          },
+        ],
+      },
+    };
+
+    assertValidSceneGraph(scene);
+    const resolver = new DesignTokenResolver(loadThemeDictionary("blueprint-light"));
+    const solved = solveSceneGraph(scene, resolver);
+    const svg = renderSvg(solved);
+
+    // `refX` anchors the connector-facing inner edge (base), not the outer tip,
+    // so the tip still lands on the target border after the stroke is trimmed.
+    const triDef =
+      svg.match(/<marker id="marker_triangle_hollow_end_[^"]*"[^>]*>/)?.[0] ?? "";
+    expect(triDef).toContain('refX="0.9"'); // base edge (pad), not the 7.1 tip
+    const diaDef =
+      svg.match(/<marker id="marker_diamond_hollow_start_[^"]*"[^>]*>/)?.[0] ?? "";
+    expect(diaDef).toContain('refX="7.1"'); // line-side vertex, not the 0.53 back
+
+    const pointsOf = (d: string): Array<{ x: number; y: number }> =>
+      [...d.matchAll(/([ML])\s*(-?[\d.]+)\s+(-?[\d.]+)/g)].map((m) => ({
+        x: Number(m[2]),
+        y: Number(m[3]),
+      }));
+
+    // triangle_hollow end: the terminal stroke point is pulled back by the
+    // marker depth (size 8 - 2 * pad 0.9 = 6.2) from the solved endpoint.
+    const genD = svg.match(/<path id="path_gen"[^>]*\bd="([^"]*)"/)?.[1] ?? "";
+    const genPts = pointsOf(genD);
+    const solvedGenEnd = solved.paths.path_gen!.points[solved.paths.path_gen!.points.length - 1]!;
+    const trimmedGenEnd = genPts[genPts.length - 1]!;
+    expect(
+      Math.hypot(trimmedGenEnd.x - solvedGenEnd.x, trimmedGenEnd.y - solvedGenEnd.y)
+    ).toBeCloseTo(6.2, 1);
+
+    // diamond_hollow start: the initial stroke point is pulled forward by 6.2.
+    const aggD = svg.match(/<path id="path_agg"[^>]*\bd="([^"]*)"/)?.[1] ?? "";
+    const aggPts = pointsOf(aggD);
+    const solvedAggStart = solved.paths.path_agg!.points[0]!;
+    const trimmedAggStart = aggPts[0]!;
+    expect(
+      Math.hypot(
+        trimmedAggStart.x - solvedAggStart.x,
+        trimmedAggStart.y - solvedAggStart.y
+      )
+    ).toBeCloseTo(6.2, 1);
+
+    // Filled / open heads keep the exact solved geometry (no trim).
+    const openScene: UniversalDiagramSceneGraph = structuredClone(scene);
+    openScene.entities.paths.path_gen!.endMarker = "arrow_open";
+    const openSvg = renderSvg(solveSceneGraph(openScene, resolver));
+    const openD = openSvg.match(/<path id="path_gen"[^>]*\bd="([^"]*)"/)?.[1] ?? "";
+    expect(openD).toBe(solved.paths.path_gen!.svgPathData);
+  });
+
   it("emits <clipPath> masks for clipChildren: true and fill-rule='evenodd' for BooleanGeometry & boundary_driven Regions", () => {
     const hybridScene: UniversalDiagramSceneGraph = {
       version: "1.0.0",

@@ -178,16 +178,19 @@ function renderMarkerDef(spec: MarkerSpec): string {
 
     case "triangle_hollow": {
       // Closed hollow triangle inset by `pad` so the stroke never clips the viewBox.
+      // `refX` anchors the triangle's base (the edge the connector meets) so the
+      // visible stroke can stop at the base while the tip lands on the target
+      // border (the renderer shortens the connector by the triangle's depth).
       const pad = sw * 0.6;
       const yTop = size * 0.15;
       const yBot = size * 0.85;
       if (placement === "end") {
         const tipX = Math.max(pad, size - pad);
-        return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(tipX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(pad)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(pad)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
+        return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(pad)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(pad)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(pad)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
       }
       const tipX = pad;
       const backX = Math.max(pad, size - pad);
-      return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(tipX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(backX)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(backX)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
+      return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(backX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(backX)} ${fmt(yTop)} L ${fmt(tipX)} ${fmt(half)} L ${fmt(backX)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
     }
 
     case "diamond": {
@@ -199,10 +202,12 @@ function renderMarkerDef(spec: MarkerSpec): string {
 
     case "diamond_hollow": {
       // Hollow diamond inset by `pad` (unlike the strokeless filled `diamond`).
+      // `refX` anchors the inner vertex so the connector can stop there and the
+      // outer vertex lands on the target border.
       const pad = sw * 0.6;
       const yTop = size * 0.14;
       const yBot = size * 0.86;
-      const refX = placement === "end" ? size - sw * 0.35 : sw * 0.35;
+      const refX = placement === "end" ? pad : size - pad;
       return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><path d="M ${fmt(pad)} ${fmt(half)} L ${fmt(half)} ${fmt(yTop)} L ${fmt(size - pad)} ${fmt(half)} L ${fmt(half)} ${fmt(yBot)} Z" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}" stroke-linejoin="round"/></marker>`;
     }
 
@@ -214,7 +219,9 @@ function renderMarkerDef(spec: MarkerSpec): string {
 
     case "circle_hollow": {
       const r = Math.max(1, (size - sw) * 0.42);
-      const refX = placement === "end" ? half + r : half - r;
+      // Anchor the ball's inner edge so the connector stops at the rim and the
+      // outer rim lands on the target border.
+      const refX = placement === "end" ? half - r : half + r;
       return `<marker id="${escapeXml(id)}" viewBox="0 0 ${fmt(size)} ${fmt(size)}" refX="${fmt(refX)}" refY="${fmt(half)}" markerWidth="${fmt(size)}" markerHeight="${fmt(size)}" markerUnits="userSpaceOnUse" orient="auto"><circle cx="${fmt(half)}" cy="${fmt(half)}" r="${fmt(r)}" fill="none" stroke="${strokeEsc}" stroke-width="${fmt(sw)}"/></marker>`;
     }
 
@@ -467,6 +474,153 @@ function renderRegionElement(region: SolvedRegion): string | null {
 // PATH & GLYPH RENDERING
 // ============================================================================
 
+/**
+ * Visible-stroke trim depth (in marker user units) for a closed hollow marker
+ * head. The connector's stroke is shortened by this amount at that endpoint so
+ * it stops at the marker's inner edge (where `refX` anchors) while the marker's
+ * outer tip lands on the original target border (UML generalization /
+ * realization / aggregation). Returns `0` for heads that legitimately sit on the
+ * line (`arrow_filled` / `arrow_open` / `diamond` / `circle` / `bar` / `none`).
+ */
+function hollowMarkerStrokeTrim(
+  markerType: MarkerType,
+  size: number,
+  strokeWidth: number
+): number {
+  const sw = Math.max(1, Math.min(strokeWidth, size * 0.35));
+  switch (markerType) {
+    case "triangle_hollow":
+    case "diamond_hollow": {
+      const pad = sw * 0.6;
+      return Math.max(0, size - 2 * pad);
+    }
+    case "circle_hollow": {
+      const r = Math.max(1, (size - sw) * 0.42);
+      return 2 * r;
+    }
+    default:
+      return 0;
+  }
+}
+
+/** Shortens a polyline's first/last vertices by `startTrim` / `endTrim` units. */
+function trimPolylineEndpoints(
+  points: readonly { x: number; y: number }[],
+  startTrim: number,
+  endTrim: number
+): Array<{ x: number; y: number }> {
+  let pts = points.map((p) => ({ x: p.x, y: p.y }));
+
+  if (startTrim > 0) {
+    let remaining = startTrim;
+    while (pts.length >= 2) {
+      const a = pts[0]!;
+      const b = pts[1]!;
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+      if (segLen <= 1e-9) {
+        pts.shift();
+        continue;
+      }
+      if (segLen > remaining) {
+        const t = remaining / segLen;
+        pts[0] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        remaining = 0;
+        break;
+      }
+      remaining -= segLen;
+      pts.shift();
+    }
+    if (remaining > 0) {
+      const last = pts[pts.length - 1] ?? points[points.length - 1]!;
+      pts = [
+        { x: last.x, y: last.y },
+        { x: last.x, y: last.y },
+      ];
+    }
+  }
+
+  if (endTrim > 0 && pts.length >= 2) {
+    let remaining = endTrim;
+    while (pts.length >= 2) {
+      const a = pts[pts.length - 2]!;
+      const b = pts[pts.length - 1]!;
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+      if (segLen <= 1e-9) {
+        pts.pop();
+        continue;
+      }
+      if (segLen > remaining) {
+        const t = remaining / segLen;
+        pts[pts.length - 1] = { x: b.x + (a.x - b.x) * t, y: b.y + (a.y - b.y) * t };
+        remaining = 0;
+        break;
+      }
+      remaining -= segLen;
+      pts.pop();
+    }
+    if (remaining > 0) {
+      const first = pts[0] ?? points[0]!;
+      pts = [
+        { x: first.x, y: first.y },
+        { x: first.x, y: first.y },
+      ];
+    }
+  }
+
+  return pts;
+}
+
+function formatPolylinePoints(
+  points: readonly { x: number; y: number }[]
+): string {
+  return points
+    .map((p, idx) => `${idx === 0 ? "M" : "L"} ${fmt(p.x)} ${fmt(p.y)}`)
+    .join(" ");
+}
+
+/**
+ * Returns the connector `d`, trimming the visible stroke away from closed
+ * hollow marker heads so the line never crosses their transparent interior.
+ * Filled / open heads and non-polyline curves keep the exact solved geometry.
+ */
+function resolveVisibleStrokePathData(solvedPath: SolvedPath): string {
+  const { style, entity } = solvedPath;
+  if (
+    style.markerSize <= 0 ||
+    solvedPath.curveGeometry.kind !== "polyline" ||
+    solvedPath.points.length < 2
+  ) {
+    return solvedPath.svgPathData;
+  }
+
+  const startTrim =
+    entity.startMarker !== "none"
+      ? hollowMarkerStrokeTrim(
+          entity.startMarker,
+          style.markerSize,
+          style.strokeWidth
+        )
+      : 0;
+  const endTrim =
+    entity.endMarker !== "none"
+      ? hollowMarkerStrokeTrim(
+          entity.endMarker,
+          style.markerSize,
+          style.strokeWidth
+        )
+      : 0;
+
+  if (startTrim <= 0 && endTrim <= 0) return solvedPath.svgPathData;
+  // Never collapse a connector shorter than its marker heads.
+  if (startTrim + endTrim >= solvedPath.totalLength - 0.5) {
+    return solvedPath.svgPathData;
+  }
+
+  const trimmed = trimPolylineEndpoints(solvedPath.points, startTrim, endTrim);
+  if (trimmed.length < 2) return solvedPath.svgPathData;
+  return formatPolylinePoints(trimmed);
+}
+
 function renderPathElement(
   solvedPath: SolvedPath,
   startMarkerId: string | null,
@@ -484,7 +638,7 @@ function renderPathElement(
 
   const attrs: string[] = [
     `id="${escapeXml(solvedPath.id)}"`,
-    `d="${escapeXml(solvedPath.svgPathData)}"`,
+    `d="${escapeXml(resolveVisibleStrokePathData(solvedPath))}"`,
     'fill="none"',
     `stroke="${escapeXml(style.stroke)}"`,
     `stroke-width="${fmt(style.strokeWidth)}"`,
