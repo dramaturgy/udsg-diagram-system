@@ -18,7 +18,12 @@ import {
   type PolygonRing,
 } from "./geometry.js";
 import type { Pass3State } from "./pass3-booleans.js";
-import type { Pass4State, RoutedPathResult } from "./pass4-routing.js";
+import {
+  collectOwnedDescendantRegionIds,
+  collectPathTargetEntityIds,
+  type Pass4State,
+  type RoutedPathResult,
+} from "./pass4-routing.js";
 
 type PolygonClippingModule = typeof polygonClippingNs;
 const polygonClipping: PolygonClippingModule =
@@ -246,6 +251,7 @@ function detectWaypointStale(
 }
 
 function detectSegmentsOnBorder(
+  sceneGraph: UniversalDiagramSceneGraph,
   pass3: Pass3State,
   pass4: Pass4State,
   minOverlap: number,
@@ -253,6 +259,7 @@ function detectSegmentsOnBorder(
   regionIds: readonly EntityID[]
 ): LayoutWarning[] {
   const warnings: LayoutWarning[] = [];
+  const pathTargetIds = collectPathTargetEntityIds(sceneGraph);
 
   for (const pathId of pathIds) {
     const routed = pass4.paths.get(pathId);
@@ -261,9 +268,18 @@ function detectSegmentsOnBorder(
       routed.resolvedStartTargetId,
       routed.resolvedEndTargetId,
     ]);
+    // §0: a connector legitimately runs along/through its own target node's interior
+    // compartments and decorative tabs; only unrelated Regions count here.
+    const ownExcludedRegionIds = collectOwnedDescendantRegionIds(
+      sceneGraph,
+      ownTargets,
+      pathTargetIds,
+      pass3.regions
+    );
 
     for (const regionId of regionIds) {
       if (ownTargets.has(regionId)) continue;
+      if (ownExcludedRegionIds.has(regionId)) continue;
       const geom = pass3.regions.get(regionId);
       if (!geom) continue;
       const b = geom.bounds;
@@ -762,7 +778,7 @@ export function detectPostLayoutWarnings(
 
   return [
     ...detectWaypointStale(sceneGraph, pass3, pass4, staleMargin, pathIds),
-    ...detectSegmentsOnBorder(pass3, pass4, minOverlap, pathIds, regionIds),
+    ...detectSegmentsOnBorder(sceneGraph, pass3, pass4, minOverlap, pathIds, regionIds),
     ...detectPathCollinearOverlap(pass4, minOverlap, pathIds),
     ...detectPathCrossings(pass4, pathIds),
     ...detectShortSegments(sceneGraph, pass4, pathIds),

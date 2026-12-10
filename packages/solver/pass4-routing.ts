@@ -809,6 +809,106 @@ function pointStrictlyInsideBox(
   );
 }
 
+/**
+ * Every `Region`/`Path` `EntityID` referenced as a `Path` endpoint target. Used to
+ * distinguish connectable mounted sub-Regions (ports/pins) from purely decorative
+ * tabs that carry no connector.
+ */
+export function collectPathTargetEntityIds(
+  sceneGraph: UniversalDiagramSceneGraph
+): Set<EntityID> {
+  const ids = new Set<EntityID>();
+  for (const path of Object.values(sceneGraph.entities.paths)) {
+    for (const id of path.start.targetIds) ids.add(id);
+    for (const id of path.end.targetIds) ids.add(id);
+  }
+  return ids;
+}
+
+/** Tolerance for a contained `Region` counting as flush with its host border. */
+const FLUSH_BORDER_EPS = 1;
+
+/** Whether `child` touches (or exceeds) any edge of its `parent`'s bounding box. */
+function isBorderFlush(
+  parent: BoundingBox,
+  child: BoundingBox,
+  eps = FLUSH_BORDER_EPS
+): boolean {
+  return (
+    child.x <= parent.x + eps ||
+    child.y <= parent.y + eps ||
+    child.x + child.width >= parent.x + parent.width - eps ||
+    child.y + child.height >= parent.y + parent.height - eps
+  );
+}
+
+/**
+ * Collects `Region` IDs that are structurally "owned" by a routed Path's resolved
+ * targets and therefore must NOT act as external obstacles, label obstacles, or
+ * border segments:
+ *   - transitive non-free `ContainConstraint` child `Region` descendants that are
+ *     **flush with their host's border** (interior compartments of a compartmented
+ *     node — their 10px inflation otherwise spills outside the host face), and
+ *   - decorative (un-targeted) `MountConstraint` sub-regions of those owners
+ *     (ports/tabs that carry no connector, which straddle the border by design).
+ *
+ * Inset descendants that sit strictly inside their host (e.g. badges) are kept as
+ * obstacles so connectors still avoid them. Connectable mounted sub-Regions
+ * (targeted by some `Path`) are likewise kept. Shared by routing
+ * (`collectObstaclesForPath` / `collectLabelObstacles`) and `diagnostics.ts`.
+ */
+export function collectOwnedDescendantRegionIds(
+  sceneGraph: UniversalDiagramSceneGraph,
+  ownTargetIds: ReadonlySet<EntityID>,
+  pathTargetIds: ReadonlySet<EntityID>,
+  regionBounds: ReadonlyMap<EntityID, { bounds: BoundingBox }>
+): Set<EntityID> {
+  const containChildren = new Map<EntityID, EntityID[]>();
+  const decorativeMountChildren = new Map<EntityID, EntityID[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "contain") {
+      if (cst.layout === "free") continue;
+      const list = containChildren.get(cst.parentRegionId) ?? [];
+      for (const cid of cst.childIds) {
+        if (sceneGraph.entities.regions[cid]) list.push(cid);
+      }
+      containChildren.set(cst.parentRegionId, list);
+    } else if (cst.type === "mount") {
+      if (!sceneGraph.entities.regions[cst.entityId]) continue;
+      if (pathTargetIds.has(cst.entityId)) continue;
+      const list = decorativeMountChildren.get(cst.parentRegionId) ?? [];
+      list.push(cst.entityId);
+      decorativeMountChildren.set(cst.parentRegionId, list);
+    }
+  }
+
+  const owned = new Set<EntityID>();
+  const queue: EntityID[] = [...ownTargetIds];
+  const seen = new Set<EntityID>(queue);
+  while (queue.length > 0) {
+    const cursor = queue.shift()!;
+    const parentBox = regionBounds.get(cursor)?.bounds;
+    for (const childId of containChildren.get(cursor) ?? []) {
+      if (seen.has(childId)) continue;
+      const childBox = regionBounds.get(childId)?.bounds;
+      // Only border-flush compartments spill their inflation outside the host.
+      if (!parentBox || !childBox || !isBorderFlush(parentBox, childBox)) {
+        continue;
+      }
+      seen.add(childId);
+      owned.add(childId);
+      queue.push(childId);
+    }
+    for (const mountId of decorativeMountChildren.get(cursor) ?? []) {
+      if (seen.has(mountId)) continue;
+      seen.add(mountId);
+      owned.add(mountId);
+      queue.push(mountId);
+    }
+  }
+  return owned;
+}
+
 function collectObstaclesForPath(
   startTargetId: EntityID,
   endTargetId: EntityID,
@@ -818,7 +918,8 @@ function collectObstaclesForPath(
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
   freeWrapperIds: ReadonlySet<EntityID>,
   stretchRegionIds: ReadonlySet<EntityID>,
-  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>
+  childFieldsByRegion: ReadonlyMap<EntityID, Field[]>,
+  ownExcludedRegionIds: ReadonlySet<EntityID> = new Set()
 ): BoundingBox[] {
   const startLineage = collectEntityFieldLineage(startTargetId, sceneGraph);
   const endLineage = collectEntityFieldLineage(endTargetId, sceneGraph);
@@ -826,6 +927,9 @@ function collectObstaclesForPath(
 
   for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
     if (regionId === startTargetId || regionId === endTargetId) continue;
+    // §0: interior compartments / decorative tabs owned by the target node are part
+    // of its own body and must not inflate past its face as external obstacles.
+    if (ownExcludedRegionIds.has(regionId)) continue;
 
     const geom = pass3Regions.get(regionId);
     if (!geom || geom.bounds.width <= 0 || geom.bounds.height <= 0) continue;
@@ -2395,7 +2499,8 @@ function collectLabelObstacles(
   laneRegionIds: ReadonlySet<EntityID>,
   freeWrapperIds: ReadonlySet<EntityID>,
   stretchRegionIds: ReadonlySet<EntityID>,
-  ownTargetIds: ReadonlySet<EntityID>
+  ownTargetIds: ReadonlySet<EntityID>,
+  ownExcludedRegionIds: ReadonlySet<EntityID> = new Set()
 ): LabelObstacle[] {
   const obstacles: LabelObstacle[] = [];
   const regionIds = Object.keys(sceneGraph.entities.regions).sort((a, b) =>
@@ -2404,6 +2509,9 @@ function collectLabelObstacles(
 
   for (const regionId of regionIds) {
     if (ownTargetIds.has(regionId)) continue;
+    // §0: a label attached to a path touching a compartmented node legitimately
+    // sits over that node's own interior compartments / decorative tabs.
+    if (ownExcludedRegionIds.has(regionId)) continue;
     if (freeWrapperIds.has(regionId)) continue;
     if (stretchRegionIds.has(regionId)) continue;
     if (laneRegionIds.has(regionId)) continue;
@@ -2595,6 +2703,7 @@ function resolveAllAnchorConstraints(
   );
   const inset = resolver.resolveNumericToken("space.sm", 8);
   const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+  const pathTargetIds = collectPathTargetEntityIds(sceneGraph);
 
   const anchoredGlyphIds: EntityID[] = [];
   const laneDividers = collectLaneDividers(
@@ -2728,13 +2837,20 @@ function resolveAllAnchorConstraints(
         targetPath.resolvedStartTargetId,
         targetPath.resolvedEndTargetId,
       ]);
+      const ownExcludedRegionIds = collectOwnedDescendantRegionIds(
+        sceneGraph,
+        ownTargetIds,
+        pathTargetIds,
+        pass3.regions
+      );
       const obstacles = collectLabelObstacles(
         sceneGraph,
         pass3.regions,
         laneRegionIds,
         freeWrapperIds,
         stretchRegionIds,
-        ownTargetIds
+        ownTargetIds,
+        ownExcludedRegionIds
       );
 
       const hostSegmentIndex =
@@ -3090,6 +3206,7 @@ function computeSharedTrunkGroups(
   const routes = new Map<EntityID, SharedTrunkRoute>();
   const emptyPaths = new Map<EntityID, RoutedPathResult>();
   const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+  const busPathTargetIds = collectPathTargetEntityIds(sceneGraph);
 
   interface BusCandidate {
     path: Path;
@@ -3381,7 +3498,13 @@ function computeSharedTrunkGroups(
         pass3.regions,
         freeWrapperIds,
         stretchRegionIds,
-        childFieldsByRegion
+        childFieldsByRegion,
+        collectOwnedDescendantRegionIds(
+          sceneGraph,
+          new Set<EntityID>([c.startTargetId, c.endTargetId]),
+          busPathTargetIds,
+          pass3.regions
+        )
       );
       const inflated = obstacles.map((o) => ({
         x: o.x - spaceXs,
@@ -3466,6 +3589,10 @@ export function runPass4Routing(
       childFieldsByRegion.set(f.parentRegionId, list);
     }
   }
+
+  // §0: connectable endpoint targets across all Paths (used to keep mounted ports
+  // as obstacles while exempting decorative, un-targeted tabs owned by a target).
+  const pathTargetIds = collectPathTargetEntityIds(sceneGraph);
 
   const allPaths = Object.values(sceneGraph.entities.paths).sort((a, b) =>
     a.id.localeCompare(b.id)
@@ -3752,7 +3879,13 @@ export function runPass4Routing(
         pass3.regions,
         freeWrapperIds,
         stretchRegionIds,
-        childFieldsByRegion
+        childFieldsByRegion,
+        collectOwnedDescendantRegionIds(
+          sceneGraph,
+          new Set<EntityID>([startTargetId, endTargetId]),
+          pathTargetIds,
+          pass3.regions
+        )
       );
       // Satellite callouts route last and avoid crossing the connectors already
       // placed before them (ring arcs, other callouts) by treating each routed
@@ -3766,12 +3899,23 @@ export function runPass4Routing(
 
       // §2: the host Region of a mounted target keeps its raw (un-inflated) bounds
       // so a 12–16px port's 6–8px overhang stays clear of the 10px inflation.
+      // §0: also include the host's non-free contained child Regions (compartments)
+      // so a small port on a compartmented node is never swallowed by their inflation.
       const nonInflatedObstacleBounds: BoundingBox[] = [];
       for (const targetId of [startTargetId, endTargetId]) {
         for (const cst of sceneGraph.operators.constraints) {
           if (cst.type !== "mount" || cst.entityId !== targetId) continue;
-          const hostBounds = pass3.regions.get(cst.parentRegionId)?.bounds;
-          if (hostBounds) nonInflatedObstacleBounds.push(hostBounds);
+          const hostId = cst.parentRegionId;
+          const hostOwned = collectOwnedDescendantRegionIds(
+            sceneGraph,
+            new Set<EntityID>([hostId]),
+            pathTargetIds,
+            pass3.regions
+          );
+          for (const rid of [hostId, ...hostOwned]) {
+            const bounds = pass3.regions.get(rid)?.bounds;
+            if (bounds) nonInflatedObstacleBounds.push(bounds);
+          }
         }
       }
 

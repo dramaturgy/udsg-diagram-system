@@ -817,7 +817,35 @@ function wrapFreeGroupContainers(
   resolver: DesignTokenResolver,
   regionBounds: Map<EntityID, BoundingBox>
 ): void {
-  for (const contain of freeContainers) {
+  // §0: wrap deepest nested `free` groups first so an outer container always measures
+  // its inner container's *initialized* box regardless of declaration order.
+  const groupIds = new Set(freeContainers.map((c) => c.parentRegionId));
+  const groupParent = new Map<EntityID, EntityID>();
+  for (const c of freeContainers) {
+    for (const cid of c.childIds) {
+      if (groupIds.has(cid) && !groupParent.has(cid)) {
+        groupParent.set(cid, c.parentRegionId);
+      }
+    }
+  }
+  const groupDepth = (groupId: EntityID): number => {
+    let depth = 0;
+    const seen = new Set<EntityID>([groupId]);
+    let cursor = groupParent.get(groupId);
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      depth++;
+      cursor = groupParent.get(cursor);
+    }
+    return depth;
+  };
+  const orderedContainers = [...freeContainers].sort(
+    (a, b) =>
+      groupDepth(b.parentRegionId) - groupDepth(a.parentRegionId) ||
+      a.parentRegionId.localeCompare(b.parentRegionId)
+  );
+
+  for (const contain of orderedContainers) {
     const parentBox = regionBounds.get(contain.parentRegionId);
     const parentMeasured = pass1.regions.get(contain.parentRegionId);
     if (!parentBox || !parentMeasured) continue;
@@ -1034,17 +1062,35 @@ function solveTopologicalField(
     }
   }
 
-  // Index edge labels so Dagre allocates sufficient rank separation
+  // Index edge labels so Dagre allocates sufficient rank separation. §0: when
+  // multiple `AnchorConstraint`s target the same Path (e.g. `fromMultiplicity` +
+  // `label` + `toMultiplicity`), accumulate their extents (sum along the rank axis
+  // with a `space.xs` gap, max across the cross axis) instead of overwriting, so
+  // Dagre's `ranksep` / `nodesep` clears every stacked label.
+  const rankAxisIsX = field.direction === "LR" || field.direction === "RL";
+  const labelGap = resolver.resolveNumericToken("space.xs", 4);
   const edgeLabelByPath = new Map<EntityID, { width: number; height: number }>();
   for (const cst of sceneGraph.operators.constraints) {
-    if (cst.type === "anchor") {
-      const mg = pass1.glyphs.get(cst.entityId);
-      if (mg && sceneGraph.entities.paths[cst.targetId]?.fieldId === field.id) {
-        edgeLabelByPath.set(cst.targetId, {
-          width: mg.width + 8,
-          height: mg.height + 8,
-        });
-      }
+    if (cst.type !== "anchor") continue;
+    const mg = pass1.glyphs.get(cst.entityId);
+    if (!mg || sceneGraph.entities.paths[cst.targetId]?.fieldId !== field.id) {
+      continue;
+    }
+    const w = mg.width + 8;
+    const h = mg.height + 8;
+    const prev = edgeLabelByPath.get(cst.targetId);
+    if (!prev) {
+      edgeLabelByPath.set(cst.targetId, { width: w, height: h });
+    } else if (rankAxisIsX) {
+      edgeLabelByPath.set(cst.targetId, {
+        width: prev.width + labelGap + w,
+        height: Math.max(prev.height, h),
+      });
+    } else {
+      edgeLabelByPath.set(cst.targetId, {
+        width: Math.max(prev.width, w),
+        height: prev.height + labelGap + h,
+      });
     }
   }
 
@@ -1061,13 +1107,58 @@ function solveTopologicalField(
     return cursor;
   };
 
+  // §0: `free` group wrappers are compound Dagre clusters whose own node has zero
+  // size; an edge endpoint that resolves to a cluster ranks against a deterministic
+  // leaf descendant instead of being dropped (so `package -> package` edges rank).
+  const groupChildRegionIds = new Map<EntityID, EntityID[]>();
+  for (const fc of freeContainers) {
+    const list = groupChildRegionIds.get(fc.parentRegionId) ?? [];
+    for (const cid of fc.childIds) {
+      if (
+        cid !== fc.parentRegionId &&
+        sceneGraph.entities.regions[cid]?.fieldId === field.id
+      ) {
+        list.push(cid);
+      }
+    }
+    groupChildRegionIds.set(fc.parentRegionId, list);
+  }
+  const resolveGroupLeaf = (groupId: EntityID): EntityID | undefined => {
+    const leaves = new Set<EntityID>();
+    const queue: EntityID[] = [...(groupChildRegionIds.get(groupId) ?? [])];
+    const seen = new Set<EntityID>();
+    while (queue.length > 0) {
+      const cursor = queue.shift()!;
+      if (seen.has(cursor)) continue;
+      seen.add(cursor);
+      if (freeGroupIds.has(cursor)) {
+        queue.push(...(groupChildRegionIds.get(cursor) ?? []));
+      } else if (g.hasNode(cursor)) {
+        leaves.add(cursor);
+      }
+    }
+    if (leaves.size === 0) return undefined;
+    return [...leaves].sort((a, b) => a.localeCompare(b))[0];
+  };
+
+  const resolveDagreEndpoint = (
+    targetIds: readonly EntityID[]
+  ): EntityID | undefined => {
+    for (const targetId of targetIds) {
+      const base = resolveDagreTarget(targetId);
+      if (freeGroupIds.has(base)) {
+        const leaf = resolveGroupLeaf(base);
+        if (leaf) return leaf;
+      } else if (g.hasNode(base)) {
+        return base;
+      }
+    }
+    return undefined;
+  };
+
   for (const path of fieldPaths) {
-    const u = path.start.targetIds
-      .map(resolveDagreTarget)
-      .find((id) => g.hasNode(id) && !freeGroupIds.has(id));
-    const v = path.end.targetIds
-      .map(resolveDagreTarget)
-      .find((id) => g.hasNode(id) && !freeGroupIds.has(id));
+    const u = resolveDagreEndpoint(path.start.targetIds);
+    const v = resolveDagreEndpoint(path.end.targetIds);
     if (u && v && u !== v) {
       const lbl = edgeLabelByPath.get(path.id);
       g.setEdge(
@@ -1138,18 +1229,20 @@ function solveTopologicalField(
     intervalLockedAxes
   );
 
-  // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
-  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
-
+  // §0: wrap free group containers bottom-up, pin mounted sub-Regions to their
+  // host's solved border, then grow host Regions to enclose their offset/mounted
+  // annotations (e.g. package tabs) — matching `solveTrackField` /
+  // `solveCartesianField` post-wrap annotation semantics.
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
 
-  // §2: pin mounted sub-Regions to their host's solved border (after free groups).
   evaluateFieldMounts(
     fieldMounts,
     regionBounds,
     intervalLockedAxes,
     nonFreeContainedRegionIds
   );
+
+  evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
 
   return finalizeLocalFieldBounds(
     field.id,
