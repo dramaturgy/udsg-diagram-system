@@ -1308,49 +1308,91 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 
 ## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN
 
-### Scope (`packages/compiler/macros/structure.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, `packages/compiler/__tests__/`, `skills/universal-diagram/`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
+### Scope (`packages/solver/`, `packages/compiler/macros/structure.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, `packages/compiler/__tests__/`, `packages/solver/__tests__/`, `skills/universal-diagram/`, `docs/architecture-note.md`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
 
-**Why:** the structural umbrella (UML *structure* superfamily: one shared classifier-box engine). Reuses: M16 markers (`triangle_hollow`/`diamond_hollow`), `mount` (ports/tabs), `folded_corner` (notes + package tab), underline (objects), flush compartment containment (Probe B), and package silhouettes (Probe C).
+**Why:** the structural umbrella (UML *structure* superfamily: one shared classifier-box engine). Reuses: M16 markers (`triangle_hollow`/`diamond_hollow`), `mount` (ports/tabs), `folded_corner` (notes), underline (objects), `EncloseConstraint` (narrow-host tab enclosure), and flush compartment containment. Auditing the live `v1.3.1` solver against compartmented nodes, multi-anchor multiplicities, `component` left tabs, and `package`-to-`package` edges uncovered five general solver interactions that must be hardened in §0 before building the macro in §1.
 
-### Pre-Verified Findings (executor re-confirms)
+### Pre-Verified Findings & Probe Gate (executor re-confirms against built `v1.3.1` before editing)
 
-1. Compartment stacks via **wrapper region + flush contained compartment regions** (`ContainConstraint stack_v`, `paddingToken: "space.none"`, `gapToken: "space.none"`): child top edge = wrapper top edge, seams shared — single-border visuals; REGION_OVERLAP exempt via containment ancestry (Probe B validated flush adjacency; executor verifies contained flush variant).
-2. Package tab/body silhouette via tab+body regions is sufficient with `mount`/offset composition; BooleanGeometry union (Probe C) remains available for exotic silhouettes but is **not** required here.
-3. `packages/compiler/macros/flowchart.macro.ts` group/lane machinery (compound `zone.boundary` clusters via `@dagrejs/dagre`) is the reusable pattern for package containment layout; no solver changes expected.
+1. **Compartment sub-regions & Pass-4 obstacle inflation:** Modeling compartments as a wrapper `reg_node_<id>` (`ContainConstraint stack_v`, `align: "stretch"`, `paddingToken: "space.none"`, `gapToken: "space.none"`) containing flush `reg_comp_*` children triggers three issues unless fixed generally in §0:
+   - **Paint order (`svg-renderer.ts:843`):** `"reg_comp_" < "reg_node_"` alphabetically, so at equal `zIndex` the wrapper's fill hides its children, whereas putting `reg_comp_*` above `reg_node_*` muddies the outer border. **Macro fix:** `reg_comp_*` paints at `zIndex: 10` (inheriting fill + `cornerRadius: 0` + hairline `neutral.400` seam stroke), `reg_node_*` paints at `zIndex: 11` with `fill: "none"` (crisp outer frame on top), and compartment glyphs paint at `zIndex: 12`.
+   - **Obstacle inflation (`pass4-routing.ts:827, 1851, 3770`):** `collectObstaclesForPath` and `nonInflatedObstacleBounds` skip `startTargetId` / `endTargetId` (`reg_node_*`) but **not** their `ContainConstraint` child regions (`reg_comp_*`), inflating `reg_comp_*` `10px` outside `reg_node_*`—which breaks the `<= 16px` collinear fast-path and swallows mounted ports. Likewise, `collectLabelObstacles` and `detectSegmentsOnBorder` (`diagnostics.ts:266`) do not exclude contained descendants of `ownTargets`, causing multiplicity `LABEL_OVERLAP` / `SEGMENT_ON_BORDER`. **General fix (§0):** exclude non-free `ContainConstraint` descendants of `ownTargets` (and decorative un-targeted `MountConstraint` sub-regions of `ownTargets`).
+2. **Multi-anchor Dagre extent overwrite (`pass2-fields.ts:1038-1049`):** `edgeLabelByPath.set(cst.targetId, ...)` overwrites earlier `AnchorConstraint`s on the same `Path`. With `fromMultiplicity` + `label` + `toMultiplicity`, Dagre reserves space for only one label, leaving `ranksep = 48px` too tight and causing `LABEL_OVERLAP` (plus Y-only nudges in `LR` mode). **General fix (§0):** accumulate `edgeLabelByPath` extents across all `AnchorConstraint`s targeting the same `Path`.
+3. **Dagre drops `free` container edges & wraps `freeContainers` in array order (`pass2-fields.ts:814, 1065`):** `solveTopologicalField` skips `g.setEdge` whenever an endpoint resolves to `freeGroupIds`, so `package -> package` or `artifact -> node` edges do not rank in Dagre (packages sit side-by-side in `TB` mode, and notes attached to packages float to rank 0). Also `wrapFreeGroupContainers` iterates in array order, so an outer container listed before an inner container wraps the inner's uninitialized `(fieldPad, fieldPad)` box. **General fix (§0):** resolve `freeGroupIds` endpoints to a deterministic leaf descendant inside `g.setEdge` (skipping same-cluster pairs), and order `freeContainers` bottom-up inside `wrapFreeGroupContainers`.
+4. **Package tab shape & `EncloseConstraint` timing (`pass2-fields.ts:1142-1152`):** `folded_corner` draws a sticky-note paper crease; UML package tabs are sharp rectangles (`shape: "rectangle"`, `cornerRadius: "{primitives.radius.none}"`). Furthermore, `MountConstraint(position: "top", at: 0.25)` overhangs the left edge when `tab.width > 0.5 * body.width`, while `OffsetConstraint` + `EncloseConstraint` currently runs **before** `wrapFreeGroupContainers` (`pass2-fields.ts:1142`). **General fix (§0):** run `evaluateFieldEncloses` after `wrapFreeGroupContainers` and `evaluateFieldMounts` in `solveTopologicalField` (matching `solveTrackField`/`solveCartesianField` semantics for post-wrap annotations), and center/align package tabs cleanly without overhang.
+5. **Golden safety:** Confirm all 6 existing goldens (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`) remain byte-identical after §0.
+
+### Execution Split (4 Sessions — Stop Conditions for Executor Agents)
+
+Implement Milestone-18 across **four self-contained sessions** (pick up the first session whose sections are still `status: TODO`). Every session must leave the repository green on `v1.3.1` (except Session 4, which ships `v1.3.2`) and stop cleanly without bleeding into later sessions:
+
+1. **Session 1 — Pre-Verified Probes & General Solver Hardening (`§0`):**
+   - **Goal:** Re-run read-only probes against built `v1.3.1` to confirm the 4 solver interactions above; implement all `§0` Pass-2 (`pass2-fields.ts`), Pass-4 (`pass4-routing.ts`), and Diagnostics (`diagnostics.ts`) hardening plus solver unit tests (`packages/solver/__tests__/`); confirm all 6 existing goldens stay byte-identical.
+   - **Stop here (do NOT implement in Session 1):** `packages/compiler/macros/structure.macro.ts` (`§1`/`§2`), `examples/class-model.*` (`§3`), `skills/universal-diagram/` / `docs/architecture-note.md` (`§3`), or the `1.3.2` version bump (`§4`). Keep all versions at `v1.3.1`.
+   - **Exit gate:** Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (syncs `packages/opencode-plugin/` and verifies 6-golden byte-parity), mark `§0` `status: DONE` in `PLAN.md` with commit hash and gate counts, and stop.
+
+2. **Session 2 — Core Classifier Macro Engine (`§1` — `class` / `interface` / `enum` / `object` / `stereotype` / `metaclass` / `artifact` / leaf `node`, Compartments, Relationships & Notes):**
+   - **Goal:** Implement `packages/compiler/macros/structure.macro.ts` for the 8 non-container classifier kinds, `compartments[]` (`zIndex: 10/11/12` layering), `stereotype` overrides, `icon`+`stereotype` row regions, `object` underline, all 10 `relationships[]` presets + marker overrides + multiplicities (`t = 0.15/0.85`), `notes[]`, and `[UDSG StructureMacro]` validation; wire `"structure"` into `macro-compiler.ts` + `packages/compiler/index.ts`; add core unit tests in `packages/compiler/__tests__/structure.macro.test.ts` and visually inspect `/tmp/opencode/` smoke PNGs.
+   - **Stop here (do NOT implement in Session 2):** `package`, `component`, `part`, `tabs`, `ports[]`, or `parent` container nesting (`§2` — omit/reject cleanly until Session 3 so no unimplemented schema options ship), `examples/class-model.*` / docs (`§3`), or the `1.3.2` version bump (`§4`). Keep all versions at `v1.3.1`.
+   - **Exit gate:** Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), mark `§1` `status: DONE` in `PLAN.md` with commit hash and gate counts, and stop.
+
+3. **Session 3 — Structural Containers, Tabs, Ports & Composite Structure (`§2` — `package` / `component` / `node` nesting, `part`, `ports[]`):**
+   - **Goal:** Extend `packages/compiler/macros/structure.macro.ts` with `package` (sharp `rectangle` tab + solid sharp `zone.boundary` body + `EncloseConstraint`), `component` (`‹component›` + `tabs` dual left-edge `MountConstraint`s), `part`, `ports[]` (`reg_port_<nodeId>_<portId>` + port-targeted relationships), and 2-pass bottom-up `parent` containment (`ContainConstraint(layout: "free")`, rejecting `compartments` + `parent` conflict, self-parenting, and cycles); extend `structure.macro.test.ts` to cover all 11 kinds, nested/out-of-order `parent`s, and `ports[]` + visually inspect `/tmp/opencode/` PNGs for both a Package diagram and a Component/Composite Structure diagram.
+   - **Stop here (do NOT implement in Session 3):** `examples/class-model.*` / `examples/__tests__/golden.test.ts`, `skills/universal-diagram/` / `docs/architecture-note.md` docs (`§3`), or the `1.3.2` version bump (`§4`). Keep all versions at `v1.3.1`.
+   - **Exit gate:** Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), mark `§2` `status: DONE` in `PLAN.md` with commit hash and gate counts, and stop.
+
+4. **Session 4 — Golden, Skill Docs & `v1.3.2` Release (`§3` + `§4`):**
+   - **Goal:** Author and visually inspect `examples/class-model.{macro.json,udsg.json,svg,png}` (`warnings: []`) + add the 7th block to `examples/__tests__/golden.test.ts`; update all 5 `skills/universal-diagram/` docs + `docs/architecture-note.md` §5 (keeping `skill-recipes.test.ts` regex assertions intact and adding a `warnings: []` `structure` recipe); bump `1.3.1` → `1.3.2` across all manifests/tests (`§4`) and rebuild `packages/opencode-plugin/`.
+   - **Exit gate:** Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**7** goldens; first **6** byte-identical), mark `§3`, `§4`, and Milestone-18 `status: DONE` in `PLAN.md` with commit hash(es) and exact test counts.
 
 ### Implementation Plan
 
-#### 1. Macro Schema & Kinds (`packages/compiler/macros/structure.macro.ts`) | status: TODO
+#### 0. General Tier-2 Solver Hardening (`packages/solver/pass2-fields.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`, `packages/solver/__tests__/`) [Session 1] | status: TODO
 
-- Input:
+- **Pass 2 (`packages/solver/pass2-fields.ts`):**
+  - **Accumulate multi-anchor path label extents (`solveTopologicalField`):** when multiple `AnchorConstraint`s target the same `Path`, accumulate `width` and `height` on `edgeLabelByPath` (e.g., sum along the rank axis + `space.xs` gap, `max` across the cross axis—or sum both when direction-agnostic—so Dagre's `ranksep` / `nodesep` clears `fromMultiplicity` + `label` + `toMultiplicity`).
+  - **Compound-cluster edge ranking (`solveTopologicalField`):** when `resolveDagreTarget` lands on a `freeGroupId`, recursively pick a deterministic leaf non-group child node inside that cluster for `g.setEdge(...)` ranking (skipping edges whose resolved endpoints share the same leaf or same cluster); Pass 4 routing still targets the container `Region` directly.
+  - **Bottom-up `wrapFreeGroupContainers` & post-wrap `EncloseConstraint`:** topologically order `freeContainers` deepest-first inside `wrapFreeGroupContainers` (defending nested `parent` chains regardless of input order), and invoke `evaluateFieldEncloses` **after** `wrapFreeGroupContainers` and `evaluateFieldMounts` in `solveTopologicalField` so enclosed tabs widen narrow containers cleanly.
+- **Pass 4 & Diagnostics (`packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`):**
+  - **Contained-descendant & decorative-mount exclusion for `ownTargets`:** add a shared pure helper collecting non-free `ContainConstraint` child `Region` descendants (plus un-targeted `MountConstraint` sub-regions—those not targeted by any `Path`) of `startTargetId` / `endTargetId`:
+    - Exclude those descendants in `collectObstaclesForPath`, `collectLabelObstacles`, and `detectSegmentsOnBorder` (`diagnostics.ts`) so interior compartments and decorative tabs on a node's own border never inflate past the host face or trigger false `LABEL_OVERLAP` / `SEGMENT_ON_BORDER`.
+    - In `runPass4Routing` (`nonInflatedObstacleBounds`), when targeting a `MountConstraint` port, also include its `parentRegionId`'s contained child `Region`s so a `12×12` port on a compartmented node stays un-swallowed.
+- **Solver tests:** Add unit tests covering: (a) `<= 16px` collinear straight-line snap between flush-compartmented `ContainConstraint(stack_v, align: "stretch")` regions; (b) `MountConstraint` port on a compartmented host stays collinear-snap eligible; (c) multi-anchor `Path` (`0.15` / `0.5` / `0.85`) clears Dagre ranksep with `warnings: []`; (d) `freeGroupId -> freeGroupId` Dagre ranking + bottom-up nested `freeContainers` regardless of declaration order. Re-confirm all 6 goldens stay byte-identical.
+
+#### 1. Core Classifier Macro Engine (`packages/compiler/macros/structure.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, `packages/compiler/__tests__/structure.macro.test.ts`) [Session 2] | status: TODO
+
+- Input (`StructureMacroInput` — Session 2 implements leaf classifier fields; `tabs`, `ports`, `parent`, and `package`/`component`/`part` kinds unlock in Session 3 `§2`):
   ```jsonc
   {
     "macro": "structure",
     "themeId": "blueprint-light",
-    "direction": "TB",                       // "TB" | "LR"
+    "direction": "TB",                       // "TB" | "LR" | "BT" | "RL" (default "TB")
     "nodes": [
       {
         "id": "oauth_client",
-        "kind": "class",                     // class | interface | enum | object | stereotype | metaclass | package | component | node | artifact | part
+        "kind": "class",                     // Session 2: class | interface | enum | object | stereotype | metaclass | node | artifact (+ package | component | part in §2)
         "label": "OAuthClient",
+        "stereotype": "entity",              // optional override ("" suppresses auto stereotype)
         "icon": "monitor",                   // optional name-compartment icon
-        "compartments": [                    // optional (class/interface/enum default: none)
+        "compartments": [                    // optional (default: none)
           { "items": ["- id: string", "+ redirectUri: URI"] },
           { "items": ["+ authorize(): Redirect"] }
         ],
-        "tabs": true,                        // component only: two mounted tab regions (default true)
-        "parent": "auth_pkg",                // nesting inside a package/component node
         "semanticRole": "entity.primary",
+        "maxLabelWidth": 200,
         "tokenOverrides": {}
       }
     ],
     "relationships": [
       {
-        "id": "rel_gen", "from": "oauth_client", "to": "abstract_client",
+        "id": "rel_gen",                     // optional; defaults to `${from}_to_${to}` (+ `_${idx}` on collision)
+        "from": "oauth_client", "to": "abstract_client", // node.id (or port.id in §2)
         "kind": "inheritance",               // association | directed_association | inheritance | realization | aggregation | composition | dependency | include | extend | deploy
         "fromMultiplicity": "1", "toMultiplicity": "1..*",
         "label": "extends",                  // optional
-        "fromPort": "auto", "toPort": "auto", "curveType": "orthogonal"
+        "fromPort": "auto", "toPort": "auto",
+        "fromMarker": "none", "toMarker": "triangle_hollow", // optional overrides
+        "curveType": "orthogonal"
       }
     ],
     "notes": [
@@ -1358,22 +1400,52 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
     ]
   }
   ```
-- **Kind presets:** sharp corners (`cornerRadius` none) for class/interface/enum/object; auto stereotypes (`‹interface›`, `‹enumeration›`, `‹stereotype›`, `‹metaclass›`, `‹component›`, `‹node›`, `‹artifact›`) as small glyphs above the name; `object` labels underlined (`decoration: "underline"`); `component` = two mount tabs on the left edge; `package` = body region + `folded_corner` tab mounted on the top edge (label inside tab) and body containing children (`parent`) via flush `zone.boundary`-styled containment (no clip issues; tab label + body label as anchored glyphs); `part` = internal composite-structure part (nested via `parent`, typically with mounted ports + connectors).
-- **Relationship presets (marker/role table):** association → solid, no marker; directed_association → solid + `arrow_open` end; inheritance → solid + `triangle_hollow` end; realization → dashed + `triangle_hollow` end; aggregation → solid + `diamond_hollow` **start**; composition → solid + `diamond` **start**; dependency → dashed + `arrow_open` end; include/extend → dashed + `arrow_open` end + default `‹include›`/`‹extend›` labels; deploy → dashed + `arrow_open` end + `‹deploy›`.
-- **Layout:** `topological` (`direction` TB default) via dagre, package/component containers as compound clusters (mirror `flowchart` `groups`), relationships as edges; nodes with `parent` get `Zone + ContainConstraint` cluster membership; multiplicity labels anchored at `t = 0.1/0.9`.
-- **Compartments:** wrapper + flush child compartment regions (header band only if stereotype present), each compartment containing a glyph stack; deterministic IDs `reg_node_<id>`, `reg_comp_<id>_<n>`, `glyph_node_<id>`, `glyph_comp_<id>_<n>`, `path_<relId>`, `glyph_rel_<relId>`, `reg_note_<id>`, `glyph_note_<id>`, `path_note_<id>_to_<target>`, `cst_*`.
-- **Notes:** `folded_corner` region + contained text + dashed orthogonal anchor Path to `attachTo` (no arrowhead; token overrides for hairline dashed).
-- **Validation & wiring:** duplicate ids, unknown relationship endpoints, `parent` cycles, invalid kinds/relationships throw (`[UDSG StructureMacro]`); wire `"structure"` into `MacroInput`, `isMacroInput`, `compileMacro`, `packages/compiler/index.ts`.
+- **Leaf kind presets (all kinds use `cornerRadius: "{primitives.radius.none}"` across all 4 themes):**
+  - Auto stereotypes (unless `node.stereotype` overrides or is `""`): `interface` → `"‹interface›"`, `enum` → `"‹enumeration›"`, `stereotype` → `"‹stereotype›"`, `metaclass` → `"‹metaclass›"`, `node` → `"‹node›"`, `artifact` → `"‹artifact›"` (plus `component` → `"‹component›"` in `§2`); `class` and `object` have no auto stereotype.
+  - `object`: `glyph_node_<id>` sets `content.decoration: "underline"`.
+  - `icon` + `stereotype`: when both are present, wrap `[glyph_icon_<id>, glyph_node_<id>]` in a transparent `stack_h` row region (`reg_header_row_<id>`) below `glyph_stereo_<id>` inside `stack_v`.
+- **Relationship presets (use `semanticRole: "connector.sync"` + `tokenOverrides: { strokeDash: "{primitives.border.dash.dashed}" }` for dashed UML lines so stroke color stays neutral across themes and bypasses `connector.async`'s satellite keep-out pass):**
+  - `association`: solid, `none` / `none`
+  - `directed_association`: solid, `none` / `arrow_open`
+  - `inheritance`: solid, `none` / `triangle_hollow`
+  - `realization`: dashed, `none` / `triangle_hollow`
+  - `aggregation`: solid, `diamond_hollow` **start** / `none`
+  - `composition`: solid, `diamond` **start** / `none`
+  - `dependency`: dashed, `none` / `arrow_open`
+  - `include` / `extend`: dashed, `none` / `arrow_open` + default `"‹include›"` / `"‹extend›"` label
+  - `deploy`: dashed, `none` / `arrow_open` + default `"‹deploy›"` label
+  - Explicit `fromMarker` / `toMarker` override the preset markers; multiplicity labels (`fromMultiplicity` / `toMultiplicity`) anchor at `t = 0.15` / `t = 0.85` (no hardcoded `offset`, preserving Pass-4 avoidance).
+- **Compartments:**
+  - When `compartments` is omitted/empty, emit a single `reg_node_<id>` (`ContainConstraint`, `paddingToken: "space.md"`).
+  - When `compartments.length > 0`, emit wrapper `reg_node_<id>` (`zIndex: 11`, `tokenOverrides: { fill: "none", cornerRadius: "{primitives.radius.none}", ... }`, `ContainConstraint(layout: "stack_v", align: "stretch", paddingToken: "space.none", gapToken: "space.none")`) containing `reg_comp_<id>_header` (`zIndex: 10`, `align: "center"`, `paddingToken: "space.md"`) + `reg_comp_<id>_<n>` (`zIndex: 10`, `align: "start"`, `paddingToken: "space.md"`, `glyph.content.align: "left"`, `items.join("\n")` — empty `items: []` renders a compact blank band). Both inherit the node's fill and use hairline `neutral.400` seam strokes; `reg_node_<id>` paints the crisp outer border on top (`zIndex: 11`), and glyphs paint at `zIndex: 12`.
+- **Notes:** `folded_corner` region (`reg_note_<id>`) + contained text (`glyph_note_<id>`) + dashed `orthogonal` anchor `Path` (`path_note_<id>_to_<target>`, `connector.sync` + `strokeDash: "{primitives.border.dash.dashed}"`, `stroke: "{primitives.color.neutral.400}"`, no arrowheads); map `side` to Dagre edge direction (`TB`: `"top"`/`"left"` → `note -> attachTo`, `"bottom"`/`"right"` → `attachTo -> note`; `LR`: `"left"`/`"top"` → `note -> attachTo`, `"right"`/`"bottom"` → `attachTo -> note`) using `"auto"` ports when perpendicular so Dagre never forces wraparound bends.
+- **Deterministic IDs (Session 2):** `field_root`, `reg_node_<id>`, `reg_comp_<id>_header`, `reg_comp_<id>_<n>`, `reg_header_row_<id>`, `glyph_stereo_<id>`, `glyph_icon_<id>`, `glyph_node_<id>`, `glyph_comp_<id>_<n>`, `path_<relId>`, `glyph_rel_<relId>`, `glyph_rel_<relId>_from_mult`, `glyph_rel_<relId>_to_mult`, `reg_note_<id>`, `glyph_note_<id>`, `path_note_<id>_to_<target>`, `cst_*`.
+- **Validation, wiring & tests:** Reject invalid IDs (`ENTITY_ID_REGEX`), duplicate node/relationship/note IDs, unknown relationship/note targets, and invalid `kind` / `direction` / `side` (`[UDSG StructureMacro]` prefix). Wire `"structure"` into `MacroInput`, `isMacroInput`, `compileMacro`, and `packages/compiler/index.ts`. Add `packages/compiler/__tests__/structure.macro.test.ts` covering all 8 leaf kinds (`object` underline, `icon`+`stereotype`, stereotypes), all 10 relationship presets + marker overrides, flush compartment bounds + single outer border + `warnings: []` with multiplicities, note shape + anchor path, determinism, and validation errors + inspect `/tmp/opencode/` smoke PNGs.
 
-#### 2. Golden, Tests, Docs | status: TODO
+#### 2. Containers, Tabs, Ports & Composite Structure (`packages/compiler/macros/structure.macro.ts`, `packages/compiler/__tests__/structure.macro.test.ts`) [Session 3] | status: TODO
 
-- New golden `examples/class-model.{macro.json,udsg.json,svg,png}`: package containing two classes + one interface, inheritance, composition with multiplicities, a note — `warnings: []`, PNG verified; golden test block added.
-- Tests (`packages/compiler/__tests__/structure.macro.test.ts`): kind presets (stereotype glyphs, object underline, component tabs, package tab+containment, composite-structure `part` nesting), every relationship preset (marker + stroke assertions), compartment flush bounds, note shape + anchor path, `warnings: []`, determinism, validation errors.
-- Docs: `references/macros-catalog.md` (schema + IDs), `references/udsg-recipes.md` (raw fallback recipe), `SKILL.md` (Stage 1 routing), headers → `v1.3.2`.
+- **Schema additions (`StructureMacroInput`):** unlock `"package" | "component" | "part"` in `StructureNodeKind`, plus optional `tabs?: boolean` (`component` default `true`), `ports?: Array<{ id: string; label?: string; position: "top" | "bottom" | "left" | "right"; at?: number; semanticRole?: string }>`, and `parent?: string` on `StructureNode`, plus port-targeted `relationships[].from`/`to` (`nodeId.portId` / unique port id).
+- **Container & mount presets:**
+  - `component`: auto stereotype `"‹component›"` (unless overridden/suppressed); when `tabs !== false`, emit two compact rectangular `MountConstraint` regions (`reg_comp_tab_<id>_0` / `_1`, `width: 12, height: 6`, `position: "left"`, `at: 0.22` and `0.40`, matching component fill/stroke, excluded as decorative mounts by §0).
+  - `package` (empty or populated with `parent` children): sharp-cornered `zone.boundary`-styled body (`cornerRadius: "{primitives.radius.none}"`, `strokeDash: "{primitives.border.dash.solid}"`) + sharp-cornered `rectangle` tab (`reg_pkg_tab_<id>`, `entity.secondary` / matching fill, `cornerRadius: "{primitives.radius.none}"`) holding `glyph_node_<id>`, mounted cleanly on `top` (`MountConstraint` `at: 0.5` with `EncloseConstraint(axis: "x")` or `OffsetConstraint` + `EncloseConstraint` + `space.xl` top padding so tabs never overhang narrow bodies or collide with children).
+  - Container nodes (`parent` children targeting a `package`, `component`, `node`, or `class`): 2-pass node/parent registration (order-independent `parent` declarations), compile `ContainConstraint(layout: "free")` **bottom-up** (deepest nested parent first), using `zone.boundary` (solid sharp) for `package` and `entity.primary` (sharp) for composite containers (`class`/`component`/`node`).
+  - `part` & `ports[]`: `part` renders as a sharp-cornered internal composite-structure box (no auto stereotype); `ports[]` emit `reg_port_<nodeId>_<portId>` (`MountConstraint` on `reg_node_<nodeId>` with `position`, `at`, optional `label` via `ContainConstraint` `space.xs` or `12×12` bare square), connectable in `relationships[]`.
+- **Validation & tests (`structure.macro.test.ts`):** Reject duplicate port IDs, unknown port targets, unknown `parent` targets, self-parenting, `parent` cycles, node with both `compartments` and `parent` children (`containByParent` allows one `ContainConstraint` per parent), and invalid `ports[].position` (`[UDSG StructureMacro]`). Extend `structure.macro.test.ts` with `package` (empty + populated + nested), `component` (`tabs: true`/`false`), `node`+`artifact` deployment, `part`+`ports[]` composite structure, out-of-order `parent` declarations, `warnings: []`, and determinism; render and visually inspect `/tmp/opencode/` PNGs for both a Package diagram and a Component/Composite Structure diagram.
 
-#### 3. Release Version Bump (`1.3.1` → `1.3.2`) & Re-bundle | status: TODO
+#### 3. Golden & Skill Docs (`examples/`, `skills/universal-diagram/`, `docs/architecture-note.md`) [Session 4] | status: TODO
 
-- Standard bump + assertions + plugin rebuild + full gate; mark `DONE`.
+- New 7th golden `examples/class-model.{macro.json,udsg.json,svg,png}`: package containing two classes (with compartments) + one interface (`‹interface›`), inheritance (`triangle_hollow`), composition (`diamond`) with `fromMultiplicity`/`toMultiplicity`, and a `folded_corner` note — `warnings: []`, PNG visually inspected; add 7th block to `examples/__tests__/golden.test.ts` (all 6 existing goldens stay strictly byte-identical).
+- Docs (keep all existing `skill-recipes.test.ts` regex assertions intact; bump all **5** skill doc headers to `` `v1.3.2` ``):
+  - `skills/universal-diagram/references/macros-catalog.md`: document `"structure"` schema, all 11 kinds, all 10 relationships, `ports[]`, `notes[]`, and deterministic IDs (also add `"structure"` to the §5 intro exclusion list).
+  - `skills/universal-diagram/references/udsg-recipes.md`: add `"structure"` to the intro list and add a `"structure"` macro recipe (verified `warnings: []` by `skill-recipes.test.ts`).
+  - `skills/universal-diagram/SKILL.md`: add `"structure"` macro routing (`class` = default kind & routing alias for class/object/package/component/deployment/composite-structure diagrams) in Stage 1 / Stage 2 Step 1.
+  - `skills/universal-diagram/references/udsg-spec.md` & `references/semantic-roles.md`: bump headers to `v1.3.2` (document §0's general contained-descendant `ownTargets` exclusion and multi-anchor extent accumulation in `udsg-spec.md`).
+  - `docs/architecture-note.md` §5: note `(e.g., structure macro)` on the UML Classifiers, Notes & Frames row.
+
+#### 4. Release Version Bump (`1.3.1` → `1.3.2`) & Standalone Re-bundle [Session 4] | status: TODO
+
+- Bump `1.3.1` → `1.3.2` across root `package.json`, `package-lock.json` (workspace entries only — **do not** touch `tinyexec@^1.3.1`), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.1` → `v1.3.2` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.1` assertions → `1.3.2`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
+- Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**7** goldens; first 6 byte-identical), and mark Milestone-18 + all status markers `DONE` in `PLAN.md` with commit hash(es) and exact test counts.
 
 ---
 
