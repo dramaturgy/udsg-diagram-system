@@ -1308,6 +1308,8 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 
 ## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN
 
+**Commit:** `2db837c` (Plan refinement)
+
 ### Scope (`packages/solver/`, `packages/compiler/macros/structure.macro.ts`, `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, `packages/compiler/__tests__/`, `packages/solver/__tests__/`, `skills/universal-diagram/`, `docs/architecture-note.md`, `examples/`, `packages/opencode-plugin/`, manifests, and `PLAN.md`)
 
 **Why:** the structural umbrella (UML *structure* superfamily: one shared classifier-box engine). Reuses: M16 markers (`triangle_hollow`/`diamond_hollow`), `mount` (ports/tabs), `folded_corner` (notes), underline (objects), `EncloseConstraint` (narrow-host tab enclosure), and flush compartment containment. Auditing the live `v1.3.1` solver against compartmented nodes, multi-anchor multiplicities, `component` left tabs, and `package`-to-`package` edges uncovered five general solver interactions that must be hardened in §0 before building the macro in §1.
