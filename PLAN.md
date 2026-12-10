@@ -1349,7 +1349,10 @@ Implement Milestone-18 across **four self-contained sessions** (pick up the firs
 
 ### Implementation Plan
 
-#### 0. General Tier-2 Solver Hardening (`packages/solver/pass2-fields.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`, `packages/solver/__tests__/`) [Session 1] | status: TODO
+#### 0. General Tier-2 Solver Hardening (`packages/solver/pass2-fields.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`, `packages/solver/__tests__/`) [Session 1] | status: DONE
+
+> **Session 1 complete — commit `4a208d4`.** Re-confirmed all 4 Pre-Verified Findings with read-only probes against the built `v1.3.1` `dist/` packages, then implemented §0. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **241 passed / 25 files** (`packages/solver/__tests__/tier2-structure-hardening.test.ts` adds 8, of which 5 fail against the pre-§0 `v1.3.1` solver); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical (`examples/` untouched). All versions stay `v1.3.1`.
+> **Deviation (justified):** the contained-descendant exclusion is scoped to `ContainConstraint` children that are **border-flush** with their host (touching a host edge) rather than all non-free descendants. A blanket exclusion changed `examples/mlops-delivery-loop.svg` (its inset `reg_badge_*` circles legitimately keep connectors clear of the node interior); the flush rule confines the fix to inflating compartments (`reg_comp_*`, `paddingToken: "space.none"` + `gapToken: "space.none"` + `align: "stretch"`) while keeping the goldens byte-identical.
 
 - **Pass 2 (`packages/solver/pass2-fields.ts`):**
   - **Accumulate multi-anchor path label extents (`solveTopologicalField`):** when multiple `AnchorConstraint`s target the same `Path`, accumulate `width` and `height` on `edgeLabelByPath` (e.g., sum along the rank axis + `space.xs` gap, `max` across the cross axis—or sum both when direction-agnostic—so Dagre's `ranksep` / `nodesep` clears `fromMultiplicity` + `label` + `toMultiplicity`).
