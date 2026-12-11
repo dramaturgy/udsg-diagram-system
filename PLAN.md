@@ -1693,6 +1693,27 @@ Two independent defaults produce the excess: the note callout detours around a d
 
 ---
 
+## Milestone-22 — `v1.3.6` Layout-Level Bend Minimization (Alignment-Aware Region Positioning) | status: PLAN
+
+> **Stub.** Reserved but intentionally thin — its exact scope depends on which bends remain after `## Milestone-21` (routing-only) lands. Fill in Pre-Verified Findings against the built `v1.3.5` packages before implementing.
+
+**Origin:** the `##### Session 4 Insight — The \`class-model\` Golden Also Captures Unnecessary Bend Complexity` under Milestone-18 §4 (committed fixture `examples/class-model.*`), plus the explicit boundary in M21's scope that bend minimization is **routing-only** (it moves connectors, never nodes).
+
+**Why:** M21 can only exploit straight lanes the layout *already* exposes (a connector whose two attachment faces' cross-ranges overlap). Some avoidable bends are unfixable by routing alone because the two endpoint `Region`s never share a column/row. In `examples/class-model.*`, the inheritance `path_rel_implements` sits at **1 bend** that is minimal *for the current positions*: OAuthClient (`x = 259.16`, inside the `auth` compound cluster) and Authenticator (`x = 657.18`, outside it) land on different ranks and are ordered side-by-side by Dagre, so no straight orthogonal lane exists. Reaching 0 bends there requires **moving a node** (a Pass-2 positioning decision) — the complement of M21, and the reason it is scoped separately: node moves re-route everything downstream and re-frame the golden-immutability guardrail.
+
+**Scope (candidate):** `packages/compiler/macros/` (macro-emitted alignment — safest) and/or `packages/solver/pass2-fields.ts` (a general deterministic alignment/straightening pass), `packages/solver/__tests__/`, `skills/universal-diagram/` (only if a new field option / solver semantics are documented), `examples/`, and `PLAN.md`. **No new primitives are strictly required** — `AlignConstraint` / `HierarchyConstraint` already express deterministic alignment.
+
+**Candidate work items:**
+1. **Macro-scoped alignment (lowest risk, additive).** Have `structure` emit an `AlignConstraint` (`axis`, `mode: "center"`) linking a classifier to a single rank-opposite neighbor when the relationship is unambiguous (single parent/successor chain), so aligned columns yield 0-bend connectors under the existing collinear fast-path. Existing goldens stay untouched (only diagrams that emit it change).
+2. **General solver straightening pass (higher power, higher risk).** A post-Dagre Pass-2 pass that aligns/nudges chain-like nodes toward a single rank-opposite neighbor's barycenter (or toward face-overlap) while respecting compound-cluster membership. General/geometric (no domain conditionals), but moves nodes across every macro → golden churn.
+3. **Reconcile explicit `port` pins.** Alignment can make a macro's pinned side port unnecessary (e.g. `class-model`'s inheritance sets `fromPort: "right"` only to keep the label off the package border). Decide whether the macro drops the pin when a straight lane is exposed, or the router prefers the straight lane over a low-cost explicit pin — without violating the "explicit ports are locked" contract.
+4. **Determinism & tie-breaks.** Pure, byte-identical re-runs; a total order over candidate columns/nodes (by id/rank) so the objective is stable; an explicit convergence cap for any iterate-to-fixed-point; no oscillation.
+5. **Golden strategy (blocking decision).** Prefer an opt-in toggle (a `Field`/macro flag) that leaves all existing goldens byte-identical; otherwise regenerate only under an explicit, visually-inspected scope. Decide this before implementation.
+
+**Acceptance (to refine after M21):** where a connector's endpoints *can* be co-linearized, the layout aligns them so the route reaches the routing minimum (0 bends for `examples/class-model.*`'s composition `path_rel_owns`, and for the inheritance `path_rel_implements` once its `fromPort` pin is reconciled); determinism preserved (`JSON.stringify` / `Buffer.compare`); the existing goldens byte-identical (or regenerated only under an explicit, visually-inspected scope); full gate green; marked `DONE` with commit hash and exact counts.
+
+---
+
 ## UML Expansion — Probe Reproduction Notes
 
 - M16/M17 findings were produced by two read-only scripts (`/tmp/opencode/udsg-probe1.mjs`, `/tmp/opencode/udsg-probe2.mjs`; sandbox temp may not persist across sessions — recreate from the scene descriptions in each milestone's **Pre-Verified Findings**).
