@@ -1306,7 +1306,7 @@ Two rendering-polish defects remain in the M17 `sequence` combined-fragment outp
 
 ---
 
-## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: PLAN
+## Milestone-18 — `v1.3.2` `structure` — Structural Classifier Macro (Class / Object / Profile / Package / Component / Deployment / Composite Structure) | status: DONE
 
 **Commit:** `2db837c` (Plan refinement)
 
@@ -1532,6 +1532,36 @@ Measured on `examples/stress-container.*` (blueprint-light):
 
 **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical); the new assertions fail pre-fix and pass post-fix; mark this iteration `status: DONE` with commit hash and gate counts.
 
+### Insight — The Engine Still Defaults to Unnecessary Bend Complexity | status: DONE
+
+**Why:** while reviewing the untracked `examples/stress-package.*` fixture (M18 `structure` package output), a bend-count audit **verified that the solver still emits avoidable routing complexity** even where the geometry admits straight (0-bend) connectors. This is an engine-wide observation, not an M18 defect — **Milestone-18 is closed as successfully completed**.
+
+#### Evidence (`examples/stress-package.*`, blueprint-light)
+
+`stress-package` solves with **13 total bends**; several are provably unnecessary:
+
+| path | bends | why it is avoidable |
+|---|---|---|
+| `path_pkg_web_to_pkg_core` | 2 | `pkg_web` left `y[56,567.6]` ∩ `pkg_core` right `y[395.6,963.6]` = `[395.6,567.6]`: a straight horizontal at any y in that band connects them, yet the endpoints sit 197px apart in y. |
+| `path_pkg_core_to_pkg_data` | 2 | `pkg_core` bottom `x[69.6,578.6]` ∩ `pkg_data` top `x[337.2,548.8]` = `[337.2,548.8]`: endpoints are 119px apart in x. |
+| `path_svc_api_to_iface_handler` | 2 | bottom→top faces overlap; endpoints off-centre. |
+| `path_svc_auth_to_svc_token` | 2 | same. |
+| `path_note_note_ns_to_pkg_core` | 1 | the note sits beside `pkg_core` (right), but its auto-port picks **bottom** instead of the host-facing **left** face. |
+
+#### Root cause — two independent solver defaults
+
+1. **The collinear fast-path gate is too strict.** `routeOrthogonalPath` aligns two opposing-cardinal endpoints to a shared lane only when their cross-coordinate gap is `<= COLLINEAR_SNAP_THRESHOLD_PX` (**16px**). When the attachment faces **overlap** but the endpoints are further apart, the route falls through to the A* channel router and emits a 2-bend Z instead of a straight line.
+2. **The auto-port heuristic ignores face overlap.** `resolveEndpointPointAndPort` picks the face by the larger **centroid delta normalized by the node's own box size**. For a wide/short node (the note: 224.5×48.8) the normalized vertical delta dominates, so it exits **bottom** even though the host is directly lateral.
+
+#### Demonstrated fix directions (prototyped, verified, reverted — no code changed)
+
+- Relaxing the fast-path gate to align **whenever the faces' cross-ranges overlap** (scoped to `topological` fields so the `ring` macro's `connector.async` callouts keep wrapping the ring) reduced `stress-package` from **13 → 5 bends** (the four 2-bend paths above → 0) with `warnings: []` and **all 6 goldens byte-identical**.
+- Making the auto-port prefer the **host-facing** face when the node's box overlaps the host on the perpendicular axis would straighten the note connector to 0 bends.
+
+#### Conclusion / follow-up
+
+The engine **still defaults to unnecessary bend complexity**: two general solver defaults (the 16px collinear gate and the box-normalized auto-port heuristic) systematically produce extra elbows where straight orthogonal routes exist. Because this is engine-wide (every macro / field mode) and touches golden routes, it warrants a **dedicated milestone** — see `## Milestone-21 — Bend-Count Minimization` — rather than another M18 iteration.
+
 ---
 
 ## Milestone-19 — `v1.3.3` `usecase` / `activity` / `state` Macros | status: PLAN
@@ -1612,6 +1642,23 @@ Measured on `examples/stress-container.*` (blueprint-light):
 #### 5. Release Version Bump (`1.3.3` → `1.3.4`) & Re-bundle | status: TODO
 
 - Standard bump + assertions + plugin rebuild + full gate; mark `DONE`.
+
+---
+
+## Milestone-21 — `v1.3.5` Bend-Count Minimization (Orthogonal Route Complexity) | status: PLAN
+
+**Origin:** the `### Insight — The Engine Still Defaults to Unnecessary Bend Complexity` under Milestone-18, found while auditing the untracked `examples/stress-package.*` fixture.
+
+**Why:** the solver systematically emits avoidable elbows where straight orthogonal routes exist. On `stress-package` it produced **13 bends**, 4 of which are provably unnecessary (four paths whose attachment faces overlap but whose endpoints sit far apart, each routed as a 2-bend Z). This is engine-wide (all macros / field modes) and touches golden routes, so it is scoped as its own milestone rather than a macro or M18 iteration.
+
+**Scope (candidate):** `packages/solver/pass4-routing.ts` (collinear fast-path + auto-port heuristic), `packages/solver/__tests__/`, and — only if a new `LayoutWarningCode` or a solver-semantics doc change is needed — the usual sync checklist.
+
+**Candidate work items:**
+1. **Face-overlap lane alignment.** In the collinear fast-path, align opposing-cardinal endpoints to a shared lane whenever the two attachment faces' cross-ranges overlap (not only when the gap is `<= 16px`), subject to obstacle clearance. A prototype reduced `stress-package` **13 → 5 bends** with all 6 goldens byte-identical (scoped to `topological` fields to protect the `ring` macro's wrapping `connector.async` callouts).
+2. **Host-facing auto-port.** Prefer the face that points at the host when the node's box overlaps the host on the perpendicular axis (fixes a wide/short note exiting `bottom` where `left` would be straight).
+3. **Golden strategy.** Prefer changes that leave the 6 existing goldens byte-identical; any golden whose route legitimately changes must be regenerated only under an explicit, visually-inspected scope (repo golden-immutability guardrail).
+
+**Acceptance:** `stress-package` (and a comparable package/composite fixture) drops to the minimum bends per path with `warnings: []`; the 6 existing goldens byte-identical (or regenerated only under an explicit scope); full gate green; marked `DONE` with commit hash and exact counts.
 
 ---
 
