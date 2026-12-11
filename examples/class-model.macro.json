@@ -1,0 +1,62 @@
+{
+  "macro": "structure",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    {
+      "id": "oauth_client",
+      "kind": "class",
+      "label": "OAuthClient",
+      "parent": "auth",
+      "compartments": [
+        { "items": ["- clientId: string", "- redirectUri: URI"] },
+        { "items": ["+ authorize(scopes): Redirect", "+ refresh(): Token"] }
+      ]
+    },
+    {
+      "id": "token_store",
+      "kind": "class",
+      "label": "TokenStore",
+      "parent": "auth",
+      "compartments": [
+        { "items": ["- cache: Map<String, Token>"] },
+        { "items": ["+ get(key): Token", "+ put(key, token): void"] }
+      ]
+    },
+    {
+      "id": "authenticator",
+      "kind": "interface",
+      "label": "Authenticator",
+      "compartments": [
+        { "items": ["+ authenticate(credentials): Token"] }
+      ]
+    },
+    { "id": "auth", "kind": "package", "label": "auth" }
+  ],
+  "relationships": [
+    {
+      "id": "rel_implements",
+      "from": "oauth_client",
+      "to": "authenticator",
+      "kind": "inheritance",
+      "label": "implements",
+      "fromPort": "right"
+    },
+    {
+      "id": "rel_owns",
+      "from": "oauth_client",
+      "to": "token_store",
+      "kind": "composition",
+      "fromMultiplicity": "1",
+      "toMultiplicity": "0..*"
+    }
+  ],
+  "notes": [
+    {
+      "id": "note_pkce",
+      "text": "PKCE required for public clients",
+      "attachTo": "oauth_client",
+      "side": "left"
+    }
+  ]
+}

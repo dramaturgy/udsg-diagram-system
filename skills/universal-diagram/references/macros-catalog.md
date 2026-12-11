@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.3.1`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.2`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
 
@@ -295,9 +295,101 @@ Compiles hybrid `track` + monotonic time `Y` sequence diagrams with participant 
 
 ---
 
-## 5. Atomic Scene Graph Compositions (Non-Macro Domains)
+## 5. Built-In Macro: `"structure"` (UML Structural Classifiers, Packages, Components & Composite Structure)
 
-Diagrams outside `"flowchart"`, `"ring"`, `"tree"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
+Composes UML **structure** diagrams — the *class / interface / enum / object / package / component / deployment / profile / composite-structure* superfamily — from one shared classifier-box engine. Leaf classifiers become sharp compartmented boxes, container kinds (`package` / `component` / composite `class` / `node`) nest their `parent` children in a compound cluster, `ports[]` mount connectable sub-regions on a host border, and `notes[]` attach folded-corner callouts. Reuses the Tier-2 primitives (hollow markers, `mount` ports/tabs, `folded_corner` notes, underline, `EncloseConstraint`). `class` is the default kind and the skill routing alias for "class diagram".
+
+### Schema (`StructureMacroInput`)
+
+```json
+{
+  "macro": "structure",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    {
+      "id": "oauth_client",
+      "kind": "class",
+      "label": "OAuthClient",
+      "parent": "auth",
+      "stereotype": "entity",
+      "icon": "monitor",
+      "compartments": [
+        { "items": ["- clientId: string", "- redirectUri: URI"] },
+        { "items": ["+ authorize(scopes): Redirect"] }
+      ],
+      "semanticRole": "entity.primary",
+      "maxLabelWidth": 200,
+      "tokenOverrides": {}
+    },
+    { "id": "auth", "kind": "package", "label": "auth" }
+  ],
+  "relationships": [
+    {
+      "id": "rel_gen",
+      "from": "oauth_client",
+      "to": "authenticator",
+      "kind": "inheritance",
+      "fromMultiplicity": "1",
+      "toMultiplicity": "1..*",
+      "label": "implements",
+      "fromPort": "right",
+      "toPort": "auto",
+      "fromMarker": "none",
+      "toMarker": "triangle_hollow",
+      "curveType": "orthogonal"
+    }
+  ],
+  "notes": [
+    { "id": "note_pkce", "text": "PKCE required for public clients", "attachTo": "oauth_client", "side": "left" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`direction`** *(optional)*: `"TB"` (default) | `"LR"` | `"BT"` | `"RL"` — sets the root `topological` field direction; notes map their `side` to the Dagre rank direction so they never float to rank 0.
+- **`nodes[]` — `kind` (all 11):**
+  - Leaf classifiers: `class`, `interface`, `enum`, `object`, `stereotype`, `metaclass`, `node`, `artifact`, `part`. Each renders a sharp-cornered (`cornerRadius: "{primitives.radius.none}"`) classifier box.
+  - Container kinds (`parent` children allowed): `package`, `component`, and `class` / `node` used as composite containers.
+- **Auto stereotypes** (guillemet-wrapped, overridable via `stereotype`, suppressible with `""`): `interface` → `‹interface›`, `enum` → `‹enumeration›`, `stereotype` → `‹stereotype›`, `metaclass` → `‹metaclass›`, `node` → `‹node›`, `artifact` → `‹artifact›`, `component` → `‹component›`. `class`, `object`, `package`, and `part` have no auto stereotype.
+- **`icon` / `stereotype`:** when both are present, `[icon, label]` compose into a transparent `stack_h` header row under the stereotype line.
+- **`object`:** the name `Glyph` gets `content.decoration: "underline"`.
+- **`compartments[]`:** each `{ "items": string[] }` becomes a flush `stack_v` band (an empty `items: []` renders a compact blank band); omitted/empty yields a single name compartment. The outer `reg_node_<id>` paints the crisp border (`zIndex: 11`) over the flush `reg_comp_*` seam bands (`zIndex: 10`).
+- **`parent`:** id of a container node; nesting is **order-independent** and compiled bottom-up (`ContainConstraint(layout: "free")`). Rejected: unknown/self/cyclic parents, non-container parents, and a node that declares **both** `compartments` and container children.
+- **`ports[]`:** `{ "id", "label?", "position": "top"|"bottom"|"left"|"right", "at?": 0..1, "semanticRole?" }` mounts `reg_port_<nodeId>_<portId>` on the node border (a labeled port grows to fit its text; a bare port is `12×12`); a port is a fully connectable routing target. Relationship endpoints may reference `"nodeId.portId"` or a globally unique bare `portId`.
+- **`tabs`** *(component only, default `true`)*: two decorative `12×6` left-edge tabs; suppressed when the component declares a `left` port.
+- **Relationship presets (`kind`):**
+
+  | `kind` | line | markers | default label |
+  | :--- | :--- | :--- | :--- |
+  | `association` | solid | `none` / `none` | — |
+  | `directed_association` | solid | `none` / `arrow_open` | — |
+  | `inheritance` | solid | `none` / `triangle_hollow` | — |
+  | `realization` | dashed | `none` / `triangle_hollow` | — |
+  | `aggregation` | solid | `diamond_hollow` / `none` | — |
+  | `composition` | solid | `diamond` / `none` | — |
+  | `dependency` | dashed | `none` / `arrow_open` | — |
+  | `include` | dashed | `none` / `arrow_open` | `‹include›` |
+  | `extend` | dashed | `none` / `arrow_open` | `‹extend›` |
+  | `deploy` | dashed | `none` / `arrow_open` | `‹deploy›` |
+
+  Explicit `fromMarker` / `toMarker` override the preset markers (e.g. an end `triangle_hollow` vs. a start `diamond`); `fromPort` / `toPort` steer the faces; `fromMultiplicity` / `toMultiplicity` anchor labels at `t = 0.15` / `0.85` (no hardcoded offset, so Pass-4 avoidance still applies); an explicit `label` overrides the preset default.
+- **`notes[]`:** `{ "id", "text", "attachTo", "side?" }` builds a `folded_corner` region with a contained text glyph and a dashed neutral orthogonal callout (no arrowheads).
+- **Validation:** all errors are prefixed `[UDSG StructureMacro]` (invalid/duplicate IDs, unknown relationship/note/port/parent targets, `parent` cycles, `compartments`+`parent` conflict, invalid `kind` / `direction` / `side` / `ports[].position`, ambiguous bare port ids).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Classifier frame / compartment bands / header row: `reg_node_<id>`, `reg_comp_<id>_header`, `reg_comp_<id>_<n>`, `reg_header_row_<id>`
+  - Stereotype / icon / name / compartment glyphs: `glyph_stereo_<id>`, `glyph_icon_<id>`, `glyph_node_<id>`, `glyph_comp_<id>_<n>`
+  - Package tab / component tabs: `reg_pkg_tab_<id>`, `reg_comp_tab_<id>_<n>`
+  - Ports: `reg_port_<nodeId>_<portId>`, `glyph_port_<nodeId>_<portId>`
+  - Relationships: `path_<relId>`, `glyph_rel_<relId>`, `glyph_rel_<relId>_from_mult`, `glyph_rel_<relId>_to_mult`
+  - Notes: `reg_note_<id>`, `glyph_note_<id>`, `path_note_<id>_to_<target>`
+
+---
+
+## 6. Atomic Scene Graph Compositions (Non-Macro Domains)
+
+Diagrams outside `"flowchart"`, `"structure"`, `"ring"`, `"tree"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

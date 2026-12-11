@@ -115,7 +115,7 @@ UDSG is designed to support arbitrary diagram types. The table below is **not** 
 | **Pyramids, Funnels & Matrices** | `cartesian` (`axis: "y"` `distribute`) or 2D `track` matrix | Sloped `trapezoid` (`topWidthRatio`) tiers; flush zero-gap `zone.lane` matrix bands with rotated (`rotation`) row headers. |
 | **Radial & Ribbon Charts** | `polar` (radar) / `track` columns (Sankey) | `boundary_driven` `Region`s bounded by radial/arc grid `Path`s (radar) or offset cubic `bezier` ribbons + vertical cap `Path`s (Sankey). |
 | **Set Overlaps & Nested Statecharts** | `cartesian` (Venn) or recursive `permeable` `topological` `Field`s | `BooleanGeometry` (`intersect`, `union`, `subtract`) $\rightarrow$ `derived` `zone.overlap.*` `Region`s; nested `Field`s (`parentRegionId`) with reserved header title bands. |
-| **UML Classifiers, Notes & Frames** | `cartesian` (diagonal `interval` bounds) or `topological` | Compartment box = one `Region` + same-region `linear` divider `Path`s; hollow marker relationship `Path`s (`triangle_hollow` / `diamond_hollow` / `circle_hollow`); `folded_corner` note `Region`s; `mount` ports/tabs; `zone.frame` frames (`derived` + dual-axis `interval` + guard `anchor`); `text` `decoration: "underline"` object names. |
+| **UML Classifiers, Notes & Frames** (e.g., `structure` macro) | `cartesian` (diagonal `interval` bounds) or `topological` | Compartment box = one `Region` + same-region `linear` divider `Path`s; hollow marker relationship `Path`s (`triangle_hollow` / `diamond_hollow` / `circle_hollow`); `folded_corner` note `Region`s; `mount` ports/tabs; `zone.frame` frames (`derived` + dual-axis `interval` + guard `anchor`); `text` `decoration: "underline"` object names. |
 
 ---
 

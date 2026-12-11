@@ -1,0 +1,801 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "structure"
+        }
+      }
+    },
+    "regions": {
+      "reg_node_oauth_client": {
+        "id": "reg_node_oauth_client",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "fill": "none"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "oauth_client",
+          "kind": "class"
+        }
+      },
+      "reg_comp_oauth_client_header": {
+        "id": "reg_comp_oauth_client_header",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment_header",
+          "nodeId": "oauth_client"
+        }
+      },
+      "reg_comp_oauth_client_0": {
+        "id": "reg_comp_oauth_client_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment",
+          "nodeId": "oauth_client",
+          "compartmentIndex": 0
+        }
+      },
+      "reg_comp_oauth_client_1": {
+        "id": "reg_comp_oauth_client_1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment",
+          "nodeId": "oauth_client",
+          "compartmentIndex": 1
+        }
+      },
+      "reg_node_token_store": {
+        "id": "reg_node_token_store",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "fill": "none"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "token_store",
+          "kind": "class"
+        }
+      },
+      "reg_comp_token_store_header": {
+        "id": "reg_comp_token_store_header",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment_header",
+          "nodeId": "token_store"
+        }
+      },
+      "reg_comp_token_store_0": {
+        "id": "reg_comp_token_store_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment",
+          "nodeId": "token_store",
+          "compartmentIndex": 0
+        }
+      },
+      "reg_comp_token_store_1": {
+        "id": "reg_comp_token_store_1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment",
+          "nodeId": "token_store",
+          "compartmentIndex": 1
+        }
+      },
+      "reg_node_auth": {
+        "id": "reg_node_auth",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "strokeDash": "{primitives.border.dash.solid}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "auth",
+          "kind": "package",
+          "role": "container"
+        }
+      },
+      "reg_pkg_tab_auth": {
+        "id": "reg_pkg_tab_auth",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "package_tab",
+          "nodeId": "auth"
+        }
+      },
+      "reg_node_authenticator": {
+        "id": "reg_node_authenticator",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "fill": "none"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "authenticator",
+          "kind": "interface"
+        }
+      },
+      "reg_comp_authenticator_header": {
+        "id": "reg_comp_authenticator_header",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment_header",
+          "nodeId": "authenticator"
+        }
+      },
+      "reg_comp_authenticator_0": {
+        "id": "reg_comp_authenticator_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "stroke": "{primitives.color.neutral.400}",
+          "strokeWidth": "{primitives.border.width.hairline}",
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "compartment",
+          "nodeId": "authenticator",
+          "compartmentIndex": 0
+        }
+      },
+      "reg_note_note_pkce": {
+        "id": "reg_note_note_pkce",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "folded_corner"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "note",
+          "noteId": "note_pkce"
+        }
+      }
+    },
+    "paths": {
+      "path_rel_implements": {
+        "id": "path_rel_implements",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_oauth_client"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_authenticator"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "triangle_hollow",
+        "meta": {
+          "sourceMacro": "structure",
+          "relationshipId": "rel_implements",
+          "from": "oauth_client",
+          "to": "authenticator",
+          "kind": "inheritance"
+        }
+      },
+      "path_rel_owns": {
+        "id": "path_rel_owns",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_oauth_client"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_token_store"
+          ]
+        },
+        "startMarker": "diamond",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "structure",
+          "relationshipId": "rel_owns",
+          "from": "oauth_client",
+          "to": "token_store",
+          "kind": "composition"
+        }
+      },
+      "path_note_note_pkce_to_oauth_client": {
+        "id": "path_note_note_pkce_to_oauth_client",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_note_note_pkce"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_oauth_client"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}",
+          "stroke": "{primitives.color.neutral.400}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "note_anchor",
+          "noteId": "note_pkce",
+          "attachTo": "oauth_client",
+          "side": "left"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_node_oauth_client": {
+        "id": "glyph_node_oauth_client",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "OAuthClient",
+          "align": "center"
+        }
+      },
+      "glyph_comp_oauth_client_0": {
+        "id": "glyph_comp_oauth_client_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "- clientId: string\n- redirectUri: URI",
+          "align": "left"
+        }
+      },
+      "glyph_comp_oauth_client_1": {
+        "id": "glyph_comp_oauth_client_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "+ authorize(scopes): Redirect\n+ refresh(): Token",
+          "align": "left"
+        }
+      },
+      "glyph_node_token_store": {
+        "id": "glyph_node_token_store",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "TokenStore",
+          "align": "center"
+        }
+      },
+      "glyph_comp_token_store_0": {
+        "id": "glyph_comp_token_store_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "- cache: Map<String, Token>",
+          "align": "left"
+        }
+      },
+      "glyph_comp_token_store_1": {
+        "id": "glyph_comp_token_store_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "+ get(key): Token\n+ put(key, token): void",
+          "align": "left"
+        }
+      },
+      "glyph_node_auth": {
+        "id": "glyph_node_auth",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "auth",
+          "align": "center"
+        }
+      },
+      "glyph_stereo_authenticator": {
+        "id": "glyph_stereo_authenticator",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹interface›",
+          "align": "center"
+        }
+      },
+      "glyph_node_authenticator": {
+        "id": "glyph_node_authenticator",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Authenticator",
+          "align": "center"
+        }
+      },
+      "glyph_comp_authenticator_0": {
+        "id": "glyph_comp_authenticator_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "+ authenticate(credentials): Token",
+          "align": "left"
+        }
+      },
+      "glyph_rel_rel_implements": {
+        "id": "glyph_rel_rel_implements",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "implements",
+          "align": "center"
+        }
+      },
+      "glyph_rel_rel_owns_from_mult": {
+        "id": "glyph_rel_rel_owns_from_mult",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "1",
+          "align": "center"
+        }
+      },
+      "glyph_rel_rel_owns_to_mult": {
+        "id": "glyph_rel_rel_owns_to_mult",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "0..*",
+          "align": "center"
+        }
+      },
+      "glyph_note_note_pkce": {
+        "id": "glyph_note_note_pkce",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "PKCE required for public clients",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_comp_oauth_client_header",
+        "type": "contain",
+        "parentRegionId": "reg_comp_oauth_client_header",
+        "childIds": [
+          "glyph_node_oauth_client"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_comp_oauth_client_0",
+        "type": "contain",
+        "parentRegionId": "reg_comp_oauth_client_0",
+        "childIds": [
+          "glyph_comp_oauth_client_0"
+        ],
+        "layout": "stack_v",
+        "align": "start",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_comp_oauth_client_1",
+        "type": "contain",
+        "parentRegionId": "reg_comp_oauth_client_1",
+        "childIds": [
+          "glyph_comp_oauth_client_1"
+        ],
+        "layout": "stack_v",
+        "align": "start",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_oauth_client",
+        "type": "contain",
+        "parentRegionId": "reg_node_oauth_client",
+        "childIds": [
+          "reg_comp_oauth_client_header",
+          "reg_comp_oauth_client_0",
+          "reg_comp_oauth_client_1"
+        ],
+        "layout": "stack_v",
+        "align": "stretch",
+        "paddingToken": "space.none",
+        "gapToken": "space.none"
+      },
+      {
+        "id": "cst_contain_comp_token_store_header",
+        "type": "contain",
+        "parentRegionId": "reg_comp_token_store_header",
+        "childIds": [
+          "glyph_node_token_store"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_comp_token_store_0",
+        "type": "contain",
+        "parentRegionId": "reg_comp_token_store_0",
+        "childIds": [
+          "glyph_comp_token_store_0"
+        ],
+        "layout": "stack_v",
+        "align": "start",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_comp_token_store_1",
+        "type": "contain",
+        "parentRegionId": "reg_comp_token_store_1",
+        "childIds": [
+          "glyph_comp_token_store_1"
+        ],
+        "layout": "stack_v",
+        "align": "start",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_token_store",
+        "type": "contain",
+        "parentRegionId": "reg_node_token_store",
+        "childIds": [
+          "reg_comp_token_store_header",
+          "reg_comp_token_store_0",
+          "reg_comp_token_store_1"
+        ],
+        "layout": "stack_v",
+        "align": "stretch",
+        "paddingToken": "space.none",
+        "gapToken": "space.none"
+      },
+      {
+        "id": "cst_contain_container_auth",
+        "type": "contain",
+        "parentRegionId": "reg_node_auth",
+        "childIds": [
+          "reg_node_oauth_client",
+          "reg_node_token_store"
+        ],
+        "layout": "free",
+        "align": "start",
+        "paddingToken": "space.xl",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pkg_tab_auth",
+        "type": "contain",
+        "parentRegionId": "reg_pkg_tab_auth",
+        "childIds": [
+          "glyph_node_auth"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_pkg_tab_auth",
+        "type": "mount",
+        "entityId": "reg_pkg_tab_auth",
+        "parentRegionId": "reg_node_auth",
+        "position": "top",
+        "at": 0.5
+      },
+      {
+        "id": "cst_enclose_pkg_tab_auth",
+        "type": "enclose",
+        "entityId": "reg_pkg_tab_auth",
+        "targetId": "reg_node_auth",
+        "axis": "x"
+      },
+      {
+        "id": "cst_contain_comp_authenticator_header",
+        "type": "contain",
+        "parentRegionId": "reg_comp_authenticator_header",
+        "childIds": [
+          "glyph_stereo_authenticator",
+          "glyph_node_authenticator"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_comp_authenticator_0",
+        "type": "contain",
+        "parentRegionId": "reg_comp_authenticator_0",
+        "childIds": [
+          "glyph_comp_authenticator_0"
+        ],
+        "layout": "stack_v",
+        "align": "start",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_authenticator",
+        "type": "contain",
+        "parentRegionId": "reg_node_authenticator",
+        "childIds": [
+          "reg_comp_authenticator_header",
+          "reg_comp_authenticator_0"
+        ],
+        "layout": "stack_v",
+        "align": "stretch",
+        "paddingToken": "space.none",
+        "gapToken": "space.none"
+      },
+      {
+        "id": "cst_anchor_rel_rel_implements",
+        "type": "anchor",
+        "entityId": "glyph_rel_rel_implements",
+        "targetId": "path_rel_implements",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_rel_rel_owns_from_mult",
+        "type": "anchor",
+        "entityId": "glyph_rel_rel_owns_from_mult",
+        "targetId": "path_rel_owns",
+        "position": 0.15
+      },
+      {
+        "id": "cst_anchor_rel_rel_owns_to_mult",
+        "type": "anchor",
+        "entityId": "glyph_rel_rel_owns_to_mult",
+        "targetId": "path_rel_owns",
+        "position": 0.85
+      },
+      {
+        "id": "cst_contain_note_note_pkce",
+        "type": "contain",
+        "parentRegionId": "reg_note_note_pkce",
+        "childIds": [
+          "glyph_note_note_pkce"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      }
+    ]
+  }
+}

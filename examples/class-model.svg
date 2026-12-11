@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 833.57 822.4" width="833.57" height="822.4">
+  <defs>
+    <marker id="marker_diamond_start_8_1p5_hex_334155" viewBox="0 0 8 8" refX="0.53" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 4 L 4 1.12 L 8 4 L 4 6.88 Z" fill="#334155" stroke="none"/></marker>
+    <marker id="marker_triangle_hollow_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="0.9" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8 Z" fill="none" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="833.57" height="822.4" fill="#F8FAFC"/>
+  <rect id="reg_node_auth" x="65.93" y="216.8" width="350.84" height="573.6" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.5"/>
+  <path id="path_note_note_pkce_to_oauth_client" d="M 259.16 80.8 L 259.16 194.4 L 265.41 194.4 L 265.41 232.8 L 259.16 232.8 L 259.16 248.8" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+  <path id="path_rel_implements" d="M 384.78 338.8 L 657.18 338.8 L 657.18 611.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_triangle_hollow_end_8_1p5_hex_334155)"/>
+  <path id="path_rel_owns" d="M 259.16 428.8 L 259.16 547.2 L 219.68 547.2 L 219.68 595.2" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#marker_diamond_start_8_1p5_hex_334155)"/>
+  <rect id="reg_comp_authenticator_0" x="512.78" y="687.2" width="288.79" height="48.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_authenticator_header" x="512.78" y="617.6" width="288.79" height="69.6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_oauth_client_0" x="133.55" y="297.6" width="251.23" height="65.6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_oauth_client_1" x="133.55" y="363.2" width="251.23" height="65.6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_oauth_client_header" x="133.55" y="248.8" width="251.23" height="48.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_token_store_0" x="97.93" y="644" width="243.49" height="48.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_token_store_1" x="97.93" y="692.8" width="243.49" height="65.6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_comp_token_store_header" x="97.93" y="595.2" width="243.49" height="48.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1"/>
+  <g id="reg_note_note_pkce" data-shape="folded_corner"><path d="M 119.57 32 L 389.97 32 L 398.76 40.78 L 398.76 80.8 L 119.57 80.8 Z" fill-rule="evenodd" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/><path d="M 389.97 32 L 389.97 40.78 L 398.76 40.78" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/></g>
+  <rect id="reg_node_authenticator" x="512.78" y="617.6" width="288.79" height="118.4" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_oauth_client" x="133.55" y="248.8" width="251.23" height="180" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_token_store" x="97.93" y="595.2" width="243.49" height="163.2" fill="none" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pkg_tab_auth" x="221.05" y="204.4" width="40.61" height="24.8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <text id="glyph_comp_authenticator_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start"><tspan x="528.78" y="716.5">+ authenticate(credentials): Token</tspan></text>
+  <text id="glyph_comp_oauth_client_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start"><tspan x="149.55" y="326.9">- clientId: string</tspan><tspan x="149.55" y="343.7">- redirectUri: URI</tspan></text>
+  <text id="glyph_comp_oauth_client_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start"><tspan x="149.55" y="392.5">+ authorize(scopes): Redirect</tspan><tspan x="149.55" y="409.3">+ refresh(): Token</tspan></text>
+  <text id="glyph_comp_token_store_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start"><tspan x="113.93" y="673.3">- cache: Map&lt;String, Token&gt;</tspan></text>
+  <text id="glyph_comp_token_store_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="start"><tspan x="113.93" y="722.1">+ get(key): Token</tspan><tspan x="113.93" y="738.9">+ put(key, token): void</tspan></text>
+  <text id="glyph_node_auth" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="241.36" y="221.7">auth</tspan></text>
+  <text id="glyph_node_authenticator" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="657.17" y="667.7">Authenticator</tspan></text>
+  <text id="glyph_node_oauth_client" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="259.17" y="278.1">OAuthClient</tspan></text>
+  <text id="glyph_node_token_store" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="219.68" y="624.5">TokenStore</tspan></text>
+  <text id="glyph_note_note_pkce" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="254.77" y="61.3">PKCE required for public clients</tspan></text>
+  <g id="glyph_rel_rel_implements" data-glyph="edge-label"><rect x="661.18" y="333.4" width="75.1" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="698.73" y="345.85">implements</tspan></text></g>
+  <g id="glyph_rel_rel_owns_from_mult" data-glyph="edge-label"><rect x="263.16" y="451.08" width="14.71" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="270.52" y="463.53">1</tspan></text></g>
+  <g id="glyph_rel_rel_owns_to_mult" data-glyph="edge-label"><rect x="223.68" y="555.72" width="34.84" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="241.1" y="568.17">0..*</tspan></text></g>
+  <text id="glyph_stereo_authenticator" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="657.18" y="646.9">‹interface›</tspan></text>
+</svg>

@@ -40,6 +40,8 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(recipesMd).toMatch(/co-circular/i);
     // Recipe 6 leads with the `tree` macro for balanced hierarchies
     expect(recipesMd).toContain('"macro": "tree"');
+    // Recipe 11 leads with the `structure` macro for UML structural classifiers
+    expect(recipesMd).toContain('"macro": "structure"');
     // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
     expect(recipesMd).toContain("trapezoid");
     expect(recipesMd).toContain("topWidthRatio");
@@ -294,7 +296,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.1", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.2", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -303,7 +305,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.1`");
+      expect(doc).toContain("`v1.3.2`");
     }
   });
 
