@@ -1448,6 +1448,105 @@ Implement Milestone-18 across **four self-contained sessions** (pick up the firs
   - `part` & `ports[]`: `part` renders as a sharp-cornered internal composite-structure box (no auto stereotype); `ports[]` emit `reg_port_<nodeId>_<portId>` (`MountConstraint` on `reg_node_<nodeId>` with `position`, `at`, optional `label` via `ContainConstraint` `space.xs` or `12×12` bare square), connectable in `relationships[]`.
 - **Validation & tests (`structure.macro.test.ts`):** Reject duplicate port IDs, unknown port targets, unknown `parent` targets, self-parenting, `parent` cycles, node with both `compartments` and `parent` children (`containByParent` allows one `ContainConstraint` per parent), and invalid `ports[].position` (`[UDSG StructureMacro]`). Extend `structure.macro.test.ts` with `package` (empty + populated + nested), `component` (`tabs: true`/`false`), `node`+`artifact` deployment, `part`+`ports[]` composite structure, out-of-order `parent` declarations, `warnings: []`, and determinism; render and visually inspect `/tmp/opencode/` PNGs for both a Package diagram and a Component/Composite Structure diagram.
 
+##### Session 3 Iteration-1 — Reverse-Test Defects: Composite-Container Edge/Port Geometry | status: DONE
+
+> **Iteration-1 complete — commit `d842f16`.** Both defects fixed generally in the solver and guarded by two new diagnostics. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **27 files / 260 tests** (`packages/solver/__tests__/path-through-port-label.test.ts` adds 5); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical.
+> **F1 fix:** `resolveEndpointPointAndPort` (`packages/solver/pass4-routing.ts`) now nudges a face-centre endpoint (`t = 0.5`, no explicit `t` / slot / Pass-2 axial lock) off the footprint of any decorative (un-targeted) `MountConstraint` on the resolved host (`softFaceAvoidT`), so a connector never lands on a port it does not target. Verified on `examples/stress-container.*`: the realization now attaches at `y = 668.2` (clear of the `http` port's `[672.8, 697.6]`).
+> **F2 fix:** the orthogonal router now adds **uncovered** node label-`Glyph` boxes (labels of permeable containers / free wrappers / endpoint-hosting Regions — i.e. Regions excluded as obstacles) to its obstacle set, so a connector routes around a container title instead of through it. Verified: the `deploy` edge detours around `‹component› ApiGateway`.
+> **Diagnostics (safety net):** new `PATH_THROUGH_PORT` (a segment through a decorative port on the path's own endpoint host) and `PATH_THROUGH_LABEL` (a segment crossing another node's label; UML lifelines and labels inside a mounted sub-Region are exempt). Synced `diagnostics.ts`, `SKILL.md` (Invariant 8 + Stage 2), `udsg-spec.md` §5, and both `skill-recipes.test.ts` allowlists.
+> **Deviation (justified):** F2 is fixed via the router's **obstacle set** rather than an endpoint-`t` nudge — the crossed title belongs to the *container* (not the path's endpoint host), so the endpoint-nudge mechanism could not reach it. The router change is golden-safe (all 6 byte-identical).
+
+**Why:** a read-only reverse test of the untracked `examples/stress-container.*` fixture (vision-read the PNG → compare against the SVG geometry → trace the SVG back to `stress-container.macro.json` and the `stress-container.udsg.json` sidecar) confirmed the fixture renders `warnings: []` and traces faithfully end-to-end, but surfaced **two silent visual/semantic defects** that no existing diagnostic catches. Both are general to composite containers (`ContainConstraint(layout: "free")`), not specific to the fixture. Findings + reproduction notes: `/tmp/stress-container.findings.md` (recreate from the fixture if the sandbox temp is gone).
+
+**Scope (`packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`, `packages/solver/__tests__/`, `skills/universal-diagram/` (only if a new `LayoutWarningCode` is added), and `PLAN.md`).** No macro/schema change is expected.
+
+###### Findings
+
+1. **F1 — an unused port impersonates a live connection (semantic misread).** `reg_port_comp_gateway_http_in` bounds `x[218.18,258.79] y[672.80,697.60]` → centre `(238.49, 685.20)`. The `realization` `path_comp_gateway_to_iface_identity` starts at exactly `(238.49, 685.20)`: the container `reg_node_comp_gateway` spans `y[478,892.4]`, so the edge exits the left face's vertical centre — precisely where `at: 0.5` mounts the port. The port (zIndex 11) paints over the path (zIndex 5), so the connector appears to emanate from the port's left edge. The port is **unwired** (no path references `reg_port_comp_gateway_http_in` — verified in the sidecar). Net effect: the diagram reads as “ApiGateway realizes IIdentity *through the http port*”, which is false.
+2. **F2 — an edge strikes through the container's header title (visual defect).** The `deploy` `path_artifact_jar_to_comp_auth` is the vertical line `x = 325.37, y[205.2, 567.6]`. It enters `reg_node_comp_gateway` at `y = 478` (top border) and runs to `comp_auth` at `y = 567.6`. The container's header glyphs — `glyph_stereo_comp_gateway` `x[262.49,356.26] y[502.0,518.8]` and `glyph_node_comp_gateway` `x[262.49,349.56] y[534.8,551.6]` — both contain `x = 325.37`, so the line crosses the `‹component›` and `ApiGateway` text.
+3. **Vision self-correction (methodology caveat).** The PNG's arrowhead into `IIdentity` was read as an open arrow; the SVG proves `marker_triangle_hollow` (realization). Low-resolution hollow triangles resemble open arrows — vision review alone is not authoritative for marker discrimination.
+
+###### Root cause
+
+- **F1 (solver; a consequence of §0).** M18 §0 excludes un-targeted `MountConstraint` sub-regions of `ownTargets` from obstacle inflation (`collectObstaclesForPath`, `nonInflatedObstacleBounds`, `collectLabelObstacles`, `detectSegmentsOnBorder`). Consequence: a `Path` whose `start`/`end` target **is** the host `Region` is *not* repelled by an unused decorative port mounted on that host, and Pass-4's exit-point selection for the host face lands on the face centre — identical to the port's `at: 0.5` centre. No diagnostic covers path-vs-region overlap (`REGION_OVERLAP` is region-vs-region; `SEGMENT_ON_BORDER` is collinear-on-border), so the condition is silent.
+- **F2 (solver + missing diagnostic).** A composite container's title is emitted as a top **header band** (the container's `glyph_stereo_*` / `glyph_node_*` are direct glyph children of the `layout: "free"` `ContainConstraint`; `wrapFreeGroupContainers` reserves the band and `positionContainedChildren` places it top-left). An edge from an outside node into a child of the container enters through the container's **top border**, i.e. straight across that band. There is no diagnostic for a `Path` crossing a **node** label glyph (`LABEL_OVERLAP` is scoped to edge-label anchors via `collectLabelObstacles`), so it is silent.
+- **Both** are invisible to `npm test` / `test:golden`: the fixture is `warnings: []` and all 6 goldens stay byte-identical. **A green gate does not certify visual/semantic correctness of composite-container diagrams.**
+
+###### Plan to fix
+
+1. **Pass-4 soft endpoint avoidance (`packages/solver/pass4-routing.ts`) — fixes F1 + F2 generally.** Keep §0's exclusion for obstacle *inflation* (it protects the `<= 16px` collinear fast-path), but add a distinct **soft-avoidance** step when selecting a path endpoint on a host `Region`: nudge the endpoint `t` along the face away from (a) the footprint of any **un-targeted** `MountConstraint` on that host and (b) the host's own label-glyph bounding boxes. Prefer the nearest free `t` that clears the footprint by a small clearance token; fall back to the current centre when the face is fully occupied. This steers the connector off an unused port and off the header band without hard-inflating the host.
+2. **Diagnostics safety net (`packages/solver/diagnostics.ts`).** Add `PATH_THROUGH_PORT` (a routed segment overlapping an un-targeted port mount on the path's own endpoint host) and `PATH_THROUGH_LABEL` (a routed segment crossing a node label-glyph bbox). New `LayoutWarningCode`s ⇒ apply the AGENTS.md sync checklist: `diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 + Stage 2), `references/udsg-spec.md` §5, and **both** allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
+3. **Regression tests (`packages/solver/__tests__/`).** Reproduce both defects as raw scene graphs (the stress-container scene): assert the pre-fix behaviour is caught, then assert the fixed endpoint clears the port/label footprint with `warnings: []`. Re-confirm all 6 goldens byte-identical (fix routing, never weaken detectors or thresholds).
+4. **Re-verify the fixture.** Re-render `examples/stress-container.*` and confirm the realization edge no longer originates from the unused `http` port and the `deploy` edge no longer crosses the ApiGateway title. Keep the stress fixtures untracked unless a milestone scopes them.
+
+**Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), with both defects reproduced (failing pre-fix) and cleared (passing post-fix); mark this iteration `status: DONE` with commit hash and gate counts.
+
+##### Session 3 Iteration-2 — Composite-Container Visual Polish: Title Gap, Port Clearance & Bend Reduction | status: DONE
+
+> **Iteration-2 complete — commit `3c7b0ac`.** All three findings fixed. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **27 files / 261 tests** (`packages/solver/__tests__/path-through-port-label.test.ts` 5 → 6); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical.
+> **D1:** the container's free `ContainConstraint` `gapToken` changed `space.md` → `space.xs`; the container title gap is now `4.0px`, matching leaf classifiers.
+> **D2:** the `softFaceAvoidT` clearance changed `space.xs` → `space.sm`; the realization now clears the `http` port by `8.6px`.
+> **D3:** a new `shiftStraightLane` helper in the collinear fast-path (gated by label boxes) re-selects the shared lane within the two faces' overlap; the deploy path is now a **0-bend** straight line at `x = 366.4` clearing both title glyphs (was 4 bends). Diagram total bends `5 → 1` (the remaining bend is the realization, already minimal).
+> **Deviation (justified):** the lane shift is gated to **label-blocked** lanes only (region-blocked lanes still fall through to the A* channel router), so existing routing is preserved byte-for-byte — all 6 goldens stay byte-identical.
+
+**Why:** a visual review of the untracked `examples/stress-container.*` fixture (post-Iteration-1) surfaced three cosmetic/bend issues: (D1) a composite container's title line spacing is looser than a leaf node's; (D2) the Iteration-1 soft-avoid leaves a connector only ~4.6px off a decorative port; (D3) the Iteration-1 label detour inflates the `deploy` path from 0 → 4 bends where a 0-bend lane exists. All three are general to composite containers / decorative mounts, not fixture-specific.
+
+**Scope (`packages/compiler/macros/structure.macro.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`, and `PLAN.md`).** No schema change and no new `LayoutWarningCode`, so no skill-doc / allowlist sync is required.
+
+###### Findings
+
+Measured on `examples/stress-container.*` (blueprint-light):
+
+1. **D1 — container title gap.** The gap between a container's `‹stereotype›` and name glyphs is `16.0px` (`glyph_stereo_comp_gateway.y = 502.0` → `glyph_node_comp_gateway.y = 534.8`), whereas a leaf node's is `4.0px` (`glyph_stereo_comp_auth` → `glyph_node_comp_auth`). The container's `cst_contain_container_comp_gateway` is `layout: "free"` with `gapToken: "space.md"`; leaf nodes use `layout: "stack_v"` with `gapToken: "space.xs"`.
+2. **D2 — decorative-port clearance.** The realization attaches at `y = 668.20`; the decorative `http` port spans `y[672.80, 697.60]` → a `4.60px` clearance. The Iteration-1 `softFaceAvoidT` clearance token is `space.xs` (4px) with a 1px scan step.
+3. **D3 — bend count.** `path_artifact_jar_to_comp_auth` (deploy) routes `(325.4,205.2)→(325.4,492)→(359.6,492)→(359.6,551.6)→(325.4,551.6)→(325.4,567.6)` = **4 bends** (0 pre-Iteration-1) because the F2 label detour must return to the endpoint pinned at comp_auth's top-face centre (`x = 325.37`, inside the title's x-range). The realization (`path_comp_gateway_to_iface_identity`) is **1 bend** — already minimal (the exit/entry faces share no axis under the TB rank separation), so it is left as-is. A **0-bend lane exists**: auth.jar's bottom face `x[270.2,380.53]` ∩ comp_auth's top face `x[262.49,388.26]` = `[270.2,380.53]`, and any lane `x > 356.26` clears both title glyphs (right edges `356.26` / `349.56`) — e.g. `x ≈ 360` yields a straight vertical with 0 bends and no label crossing.
+
+###### Root cause
+
+- **D1 (macro).** A free container's title glyphs are laid out as a top header band by `wrapFreeGroupContainers` / `positionContainedChildren` (free branch), which stack glyph children using the **contain's `gapToken`**. `structure.macro.ts` emits `space.md` (16) for the container but `space.xs` (4) for leaf `stack_v` headers — an inconsistency.
+- **D2 (solver).** The Iteration-1 `softFaceAvoidT` clearance is a fixed `space.xs` (4px); the scan lands ~4.6px past the port edge.
+- **D3 (solver).** The collinear straight-line fast-path in `routeOrthogonalPath` only re-selects the shared lane when the two endpoints differ by ≤ `COLLINEAR_SNAP_THRESHOLD_PX`; when the straight lane is blocked by a label box it falls through to the A* channel router, which detours and returns to the fixed endpoint — adding elbows the geometry does not need.
+
+###### Plan to fix
+
+1. **D1 — container title gap (`packages/compiler/macros/structure.macro.ts`).** Emit the container's `ContainConstraint(layout: "free")` with `gapToken: "space.xs"` so the title line spacing matches leaf nodes. Verified: the gap becomes `4.0px` (the container also tightens ~12px, since the free gap also sets the header→children spacing). No goldens use structure containers; confirm the 6 goldens stay byte-identical.
+2. **D2 — decorative-port clearance (`packages/solver/pass4-routing.ts`).** Raise the `softFaceAvoidT` clearance from `space.xs` to `space.sm` (8px) so a nudged endpoint clears a decorative port by ~8.6px. Re-confirm goldens (no golden has a decorative port coinciding with a face centre).
+3. **D3 — label-aware lane shift (`packages/solver/pass4-routing.ts`).** In the collinear fast-path, when the candidate straight lane is blocked by a **label** box, shift the shared lane within the two faces' overlapping cross-axis range to the nearest coordinate that clears every blocking box, falling back to the current A* detour only when no clear lane exists. This turns the 4-bend deploy detour into a 0-bend straight line at `x ≈ 360` while keeping `warnings: []`. Guardrails: keep region (obstacle) avoidance unchanged; only label boxes participate in the lane shift; preserve the existing `<= 4px` snap semantics when no label blocks the lane.
+4. **Regression tests (`packages/solver/__tests__/path-through-port-label.test.ts`).** Extend with: (a) the container title gap equals the leaf gap; (b) the decorative-port clearance is `>= space.sm`; (c) the deploy path in the container scene is 0-bend and crosses no label box with `warnings: []`. Re-confirm all 6 goldens byte-identical.
+5. **Re-verify the fixture.** Re-render `examples/stress-container.*` and visually inspect the tightened container title, the wider port clearance, and the straightened deploy edge. Keep the stress fixtures untracked unless a milestone scopes them.
+
+**Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical); the new assertions fail pre-fix and pass post-fix; mark this iteration `status: DONE` with commit hash and gate counts.
+
+##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity | status: DONE
+
+**Why:** while reviewing the untracked `examples/stress-package.*` fixture (M18 `structure` package output), a bend-count audit **verified that the solver still emits avoidable routing complexity** even where the geometry admits straight (0-bend) connectors. This is an engine-wide observation, not an M18 defect — **Milestone-18 is closed as successfully completed**.
+
+###### Evidence (`examples/stress-package.*`, blueprint-light)
+
+`stress-package` solves with **13 total bends**; several are provably unnecessary:
+
+| path | bends | why it is avoidable |
+|---|---|---|
+| `path_pkg_web_to_pkg_core` | 2 | `pkg_web` left `y[56,567.6]` ∩ `pkg_core` right `y[395.6,963.6]` = `[395.6,567.6]`: a straight horizontal at any y in that band connects them, yet the endpoints sit 197px apart in y. |
+| `path_pkg_core_to_pkg_data` | 2 | `pkg_core` bottom `x[69.6,578.6]` ∩ `pkg_data` top `x[337.2,548.8]` = `[337.2,548.8]`: endpoints are 119px apart in x. |
+| `path_svc_api_to_iface_handler` | 2 | bottom→top faces overlap; endpoints off-centre. |
+| `path_svc_auth_to_svc_token` | 2 | same. |
+| `path_note_note_ns_to_pkg_core` | 1 | the note sits beside `pkg_core` (right), but its auto-port picks **bottom** instead of the host-facing **left** face. |
+
+###### Root cause — two independent solver defaults
+
+1. **The collinear fast-path gate is too strict.** `routeOrthogonalPath` aligns two opposing-cardinal endpoints to a shared lane only when their cross-coordinate gap is `<= COLLINEAR_SNAP_THRESHOLD_PX` (**16px**). When the attachment faces **overlap** but the endpoints are further apart, the route falls through to the A* channel router and emits a 2-bend Z instead of a straight line.
+2. **The auto-port heuristic ignores face overlap.** `resolveEndpointPointAndPort` picks the face by the larger **centroid delta normalized by the node's own box size**. For a wide/short node (the note: 224.5×48.8) the normalized vertical delta dominates, so it exits **bottom** even though the host is directly lateral.
+
+###### Demonstrated fix directions (prototyped, verified, reverted — no code changed)
+
+- Relaxing the fast-path gate to align **whenever the faces' cross-ranges overlap** (scoped to `topological` fields so the `ring` macro's `connector.async` callouts keep wrapping the ring) reduced `stress-package` from **13 → 5 bends** (the four 2-bend paths above → 0) with `warnings: []` and **all 6 goldens byte-identical**.
+- Making the auto-port prefer the **host-facing** face when the node's box overlaps the host on the perpendicular axis would straighten the note connector to 0 bends.
+
+###### Conclusion / follow-up
+
+The engine **still defaults to unnecessary bend complexity**: two general solver defaults (the 16px collinear gate and the box-normalized auto-port heuristic) systematically produce extra elbows where straight orthogonal routes exist. Because this is engine-wide (every macro / field mode) and touches golden routes, it warrants a **dedicated milestone** — see `## Milestone-21 — Bend-Count Minimization` — rather than another M18 iteration.
+
 #### 3. Golden & Skill Docs (`examples/`, `skills/universal-diagram/`, `docs/architecture-note.md`) [Session 4] | status: TODO
 
 - New 7th golden `examples/class-model.{macro.json,udsg.json,svg,png}`: package containing two classes (with compartments) + one interface (`‹interface›`), inheritance (`triangle_hollow`), composition (`diamond`) with `fromMultiplicity`/`toMultiplicity`, and a `folded_corner` note — `warnings: []`, PNG visually inspected; add 7th block to `examples/__tests__/golden.test.ts` (all 6 existing goldens stay strictly byte-identical).
@@ -1462,105 +1561,6 @@ Implement Milestone-18 across **four self-contained sessions** (pick up the firs
 
 - Bump `1.3.1` → `1.3.2` across root `package.json`, `package-lock.json` (workspace entries only — **do not** touch `tinyexec@^1.3.1`), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.1` → `v1.3.2` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.1` assertions → `1.3.2`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**7** goldens; first 6 byte-identical), and mark Milestone-18 + all status markers `DONE` in `PLAN.md` with commit hash(es) and exact test counts.
-
-### Iteration-1 — Reverse-Test Defects: Composite-Container Edge/Port Geometry | status: DONE
-
-> **Iteration-1 complete — commit `d842f16`.** Both defects fixed generally in the solver and guarded by two new diagnostics. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **27 files / 260 tests** (`packages/solver/__tests__/path-through-port-label.test.ts` adds 5); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical.
-> **F1 fix:** `resolveEndpointPointAndPort` (`packages/solver/pass4-routing.ts`) now nudges a face-centre endpoint (`t = 0.5`, no explicit `t` / slot / Pass-2 axial lock) off the footprint of any decorative (un-targeted) `MountConstraint` on the resolved host (`softFaceAvoidT`), so a connector never lands on a port it does not target. Verified on `examples/stress-container.*`: the realization now attaches at `y = 668.2` (clear of the `http` port's `[672.8, 697.6]`).
-> **F2 fix:** the orthogonal router now adds **uncovered** node label-`Glyph` boxes (labels of permeable containers / free wrappers / endpoint-hosting Regions — i.e. Regions excluded as obstacles) to its obstacle set, so a connector routes around a container title instead of through it. Verified: the `deploy` edge detours around `‹component› ApiGateway`.
-> **Diagnostics (safety net):** new `PATH_THROUGH_PORT` (a segment through a decorative port on the path's own endpoint host) and `PATH_THROUGH_LABEL` (a segment crossing another node's label; UML lifelines and labels inside a mounted sub-Region are exempt). Synced `diagnostics.ts`, `SKILL.md` (Invariant 8 + Stage 2), `udsg-spec.md` §5, and both `skill-recipes.test.ts` allowlists.
-> **Deviation (justified):** F2 is fixed via the router's **obstacle set** rather than an endpoint-`t` nudge — the crossed title belongs to the *container* (not the path's endpoint host), so the endpoint-nudge mechanism could not reach it. The router change is golden-safe (all 6 byte-identical).
-
-**Why:** a read-only reverse test of the untracked `examples/stress-container.*` fixture (vision-read the PNG → compare against the SVG geometry → trace the SVG back to `stress-container.macro.json` and the `stress-container.udsg.json` sidecar) confirmed the fixture renders `warnings: []` and traces faithfully end-to-end, but surfaced **two silent visual/semantic defects** that no existing diagnostic catches. Both are general to composite containers (`ContainConstraint(layout: "free")`), not specific to the fixture. Findings + reproduction notes: `/tmp/stress-container.findings.md` (recreate from the fixture if the sandbox temp is gone).
-
-**Scope (`packages/solver/pass4-routing.ts`, `packages/solver/diagnostics.ts`, `packages/solver/__tests__/`, `skills/universal-diagram/` (only if a new `LayoutWarningCode` is added), and `PLAN.md`).** No macro/schema change is expected.
-
-#### Findings
-
-1. **F1 — an unused port impersonates a live connection (semantic misread).** `reg_port_comp_gateway_http_in` bounds `x[218.18,258.79] y[672.80,697.60]` → centre `(238.49, 685.20)`. The `realization` `path_comp_gateway_to_iface_identity` starts at exactly `(238.49, 685.20)`: the container `reg_node_comp_gateway` spans `y[478,892.4]`, so the edge exits the left face's vertical centre — precisely where `at: 0.5` mounts the port. The port (zIndex 11) paints over the path (zIndex 5), so the connector appears to emanate from the port's left edge. The port is **unwired** (no path references `reg_port_comp_gateway_http_in` — verified in the sidecar). Net effect: the diagram reads as “ApiGateway realizes IIdentity *through the http port*”, which is false.
-2. **F2 — an edge strikes through the container's header title (visual defect).** The `deploy` `path_artifact_jar_to_comp_auth` is the vertical line `x = 325.37, y[205.2, 567.6]`. It enters `reg_node_comp_gateway` at `y = 478` (top border) and runs to `comp_auth` at `y = 567.6`. The container's header glyphs — `glyph_stereo_comp_gateway` `x[262.49,356.26] y[502.0,518.8]` and `glyph_node_comp_gateway` `x[262.49,349.56] y[534.8,551.6]` — both contain `x = 325.37`, so the line crosses the `‹component›` and `ApiGateway` text.
-3. **Vision self-correction (methodology caveat).** The PNG's arrowhead into `IIdentity` was read as an open arrow; the SVG proves `marker_triangle_hollow` (realization). Low-resolution hollow triangles resemble open arrows — vision review alone is not authoritative for marker discrimination.
-
-#### Root cause
-
-- **F1 (solver; a consequence of §0).** M18 §0 excludes un-targeted `MountConstraint` sub-regions of `ownTargets` from obstacle inflation (`collectObstaclesForPath`, `nonInflatedObstacleBounds`, `collectLabelObstacles`, `detectSegmentsOnBorder`). Consequence: a `Path` whose `start`/`end` target **is** the host `Region` is *not* repelled by an unused decorative port mounted on that host, and Pass-4's exit-point selection for the host face lands on the face centre — identical to the port's `at: 0.5` centre. No diagnostic covers path-vs-region overlap (`REGION_OVERLAP` is region-vs-region; `SEGMENT_ON_BORDER` is collinear-on-border), so the condition is silent.
-- **F2 (solver + missing diagnostic).** A composite container's title is emitted as a top **header band** (the container's `glyph_stereo_*` / `glyph_node_*` are direct glyph children of the `layout: "free"` `ContainConstraint`; `wrapFreeGroupContainers` reserves the band and `positionContainedChildren` places it top-left). An edge from an outside node into a child of the container enters through the container's **top border**, i.e. straight across that band. There is no diagnostic for a `Path` crossing a **node** label glyph (`LABEL_OVERLAP` is scoped to edge-label anchors via `collectLabelObstacles`), so it is silent.
-- **Both** are invisible to `npm test` / `test:golden`: the fixture is `warnings: []` and all 6 goldens stay byte-identical. **A green gate does not certify visual/semantic correctness of composite-container diagrams.**
-
-#### Plan to fix
-
-1. **Pass-4 soft endpoint avoidance (`packages/solver/pass4-routing.ts`) — fixes F1 + F2 generally.** Keep §0's exclusion for obstacle *inflation* (it protects the `<= 16px` collinear fast-path), but add a distinct **soft-avoidance** step when selecting a path endpoint on a host `Region`: nudge the endpoint `t` along the face away from (a) the footprint of any **un-targeted** `MountConstraint` on that host and (b) the host's own label-glyph bounding boxes. Prefer the nearest free `t` that clears the footprint by a small clearance token; fall back to the current centre when the face is fully occupied. This steers the connector off an unused port and off the header band without hard-inflating the host.
-2. **Diagnostics safety net (`packages/solver/diagnostics.ts`).** Add `PATH_THROUGH_PORT` (a routed segment overlapping an un-targeted port mount on the path's own endpoint host) and `PATH_THROUGH_LABEL` (a routed segment crossing a node label-glyph bbox). New `LayoutWarningCode`s ⇒ apply the AGENTS.md sync checklist: `diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 + Stage 2), `references/udsg-spec.md` §5, and **both** allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
-3. **Regression tests (`packages/solver/__tests__/`).** Reproduce both defects as raw scene graphs (the stress-container scene): assert the pre-fix behaviour is caught, then assert the fixed endpoint clears the port/label footprint with `warnings: []`. Re-confirm all 6 goldens byte-identical (fix routing, never weaken detectors or thresholds).
-4. **Re-verify the fixture.** Re-render `examples/stress-container.*` and confirm the realization edge no longer originates from the unused `http` port and the `deploy` edge no longer crosses the ApiGateway title. Keep the stress fixtures untracked unless a milestone scopes them.
-
-**Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), with both defects reproduced (failing pre-fix) and cleared (passing post-fix); mark this iteration `status: DONE` with commit hash and gate counts.
-
-### Iteration-2 — Composite-Container Visual Polish: Title Gap, Port Clearance & Bend Reduction | status: DONE
-
-> **Iteration-2 complete — commit `3c7b0ac`.** All three findings fixed. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **27 files / 261 tests** (`packages/solver/__tests__/path-through-port-label.test.ts` 5 → 6); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical.
-> **D1:** the container's free `ContainConstraint` `gapToken` changed `space.md` → `space.xs`; the container title gap is now `4.0px`, matching leaf classifiers.
-> **D2:** the `softFaceAvoidT` clearance changed `space.xs` → `space.sm`; the realization now clears the `http` port by `8.6px`.
-> **D3:** a new `shiftStraightLane` helper in the collinear fast-path (gated by label boxes) re-selects the shared lane within the two faces' overlap; the deploy path is now a **0-bend** straight line at `x = 366.4` clearing both title glyphs (was 4 bends). Diagram total bends `5 → 1` (the remaining bend is the realization, already minimal).
-> **Deviation (justified):** the lane shift is gated to **label-blocked** lanes only (region-blocked lanes still fall through to the A* channel router), so existing routing is preserved byte-for-byte — all 6 goldens stay byte-identical.
-
-**Why:** a visual review of the untracked `examples/stress-container.*` fixture (post-Iteration-1) surfaced three cosmetic/bend issues: (D1) a composite container's title line spacing is looser than a leaf node's; (D2) the Iteration-1 soft-avoid leaves a connector only ~4.6px off a decorative port; (D3) the Iteration-1 label detour inflates the `deploy` path from 0 → 4 bends where a 0-bend lane exists. All three are general to composite containers / decorative mounts, not fixture-specific.
-
-**Scope (`packages/compiler/macros/structure.macro.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`, and `PLAN.md`).** No schema change and no new `LayoutWarningCode`, so no skill-doc / allowlist sync is required.
-
-#### Findings
-
-Measured on `examples/stress-container.*` (blueprint-light):
-
-1. **D1 — container title gap.** The gap between a container's `‹stereotype›` and name glyphs is `16.0px` (`glyph_stereo_comp_gateway.y = 502.0` → `glyph_node_comp_gateway.y = 534.8`), whereas a leaf node's is `4.0px` (`glyph_stereo_comp_auth` → `glyph_node_comp_auth`). The container's `cst_contain_container_comp_gateway` is `layout: "free"` with `gapToken: "space.md"`; leaf nodes use `layout: "stack_v"` with `gapToken: "space.xs"`.
-2. **D2 — decorative-port clearance.** The realization attaches at `y = 668.20`; the decorative `http` port spans `y[672.80, 697.60]` → a `4.60px` clearance. The Iteration-1 `softFaceAvoidT` clearance token is `space.xs` (4px) with a 1px scan step.
-3. **D3 — bend count.** `path_artifact_jar_to_comp_auth` (deploy) routes `(325.4,205.2)→(325.4,492)→(359.6,492)→(359.6,551.6)→(325.4,551.6)→(325.4,567.6)` = **4 bends** (0 pre-Iteration-1) because the F2 label detour must return to the endpoint pinned at comp_auth's top-face centre (`x = 325.37`, inside the title's x-range). The realization (`path_comp_gateway_to_iface_identity`) is **1 bend** — already minimal (the exit/entry faces share no axis under the TB rank separation), so it is left as-is. A **0-bend lane exists**: auth.jar's bottom face `x[270.2,380.53]` ∩ comp_auth's top face `x[262.49,388.26]` = `[270.2,380.53]`, and any lane `x > 356.26` clears both title glyphs (right edges `356.26` / `349.56`) — e.g. `x ≈ 360` yields a straight vertical with 0 bends and no label crossing.
-
-#### Root cause
-
-- **D1 (macro).** A free container's title glyphs are laid out as a top header band by `wrapFreeGroupContainers` / `positionContainedChildren` (free branch), which stack glyph children using the **contain's `gapToken`**. `structure.macro.ts` emits `space.md` (16) for the container but `space.xs` (4) for leaf `stack_v` headers — an inconsistency.
-- **D2 (solver).** The Iteration-1 `softFaceAvoidT` clearance is a fixed `space.xs` (4px); the scan lands ~4.6px past the port edge.
-- **D3 (solver).** The collinear straight-line fast-path in `routeOrthogonalPath` only re-selects the shared lane when the two endpoints differ by ≤ `COLLINEAR_SNAP_THRESHOLD_PX`; when the straight lane is blocked by a label box it falls through to the A* channel router, which detours and returns to the fixed endpoint — adding elbows the geometry does not need.
-
-#### Plan to fix
-
-1. **D1 — container title gap (`packages/compiler/macros/structure.macro.ts`).** Emit the container's `ContainConstraint(layout: "free")` with `gapToken: "space.xs"` so the title line spacing matches leaf nodes. Verified: the gap becomes `4.0px` (the container also tightens ~12px, since the free gap also sets the header→children spacing). No goldens use structure containers; confirm the 6 goldens stay byte-identical.
-2. **D2 — decorative-port clearance (`packages/solver/pass4-routing.ts`).** Raise the `softFaceAvoidT` clearance from `space.xs` to `space.sm` (8px) so a nudged endpoint clears a decorative port by ~8.6px. Re-confirm goldens (no golden has a decorative port coinciding with a face centre).
-3. **D3 — label-aware lane shift (`packages/solver/pass4-routing.ts`).** In the collinear fast-path, when the candidate straight lane is blocked by a **label** box, shift the shared lane within the two faces' overlapping cross-axis range to the nearest coordinate that clears every blocking box, falling back to the current A* detour only when no clear lane exists. This turns the 4-bend deploy detour into a 0-bend straight line at `x ≈ 360` while keeping `warnings: []`. Guardrails: keep region (obstacle) avoidance unchanged; only label boxes participate in the lane shift; preserve the existing `<= 4px` snap semantics when no label blocks the lane.
-4. **Regression tests (`packages/solver/__tests__/path-through-port-label.test.ts`).** Extend with: (a) the container title gap equals the leaf gap; (b) the decorative-port clearance is `>= space.sm`; (c) the deploy path in the container scene is 0-bend and crosses no label box with `warnings: []`. Re-confirm all 6 goldens byte-identical.
-5. **Re-verify the fixture.** Re-render `examples/stress-container.*` and visually inspect the tightened container title, the wider port clearance, and the straightened deploy edge. Keep the stress fixtures untracked unless a milestone scopes them.
-
-**Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical); the new assertions fail pre-fix and pass post-fix; mark this iteration `status: DONE` with commit hash and gate counts.
-
-### Insight — The Engine Still Defaults to Unnecessary Bend Complexity | status: DONE
-
-**Why:** while reviewing the untracked `examples/stress-package.*` fixture (M18 `structure` package output), a bend-count audit **verified that the solver still emits avoidable routing complexity** even where the geometry admits straight (0-bend) connectors. This is an engine-wide observation, not an M18 defect — **Milestone-18 is closed as successfully completed**.
-
-#### Evidence (`examples/stress-package.*`, blueprint-light)
-
-`stress-package` solves with **13 total bends**; several are provably unnecessary:
-
-| path | bends | why it is avoidable |
-|---|---|---|
-| `path_pkg_web_to_pkg_core` | 2 | `pkg_web` left `y[56,567.6]` ∩ `pkg_core` right `y[395.6,963.6]` = `[395.6,567.6]`: a straight horizontal at any y in that band connects them, yet the endpoints sit 197px apart in y. |
-| `path_pkg_core_to_pkg_data` | 2 | `pkg_core` bottom `x[69.6,578.6]` ∩ `pkg_data` top `x[337.2,548.8]` = `[337.2,548.8]`: endpoints are 119px apart in x. |
-| `path_svc_api_to_iface_handler` | 2 | bottom→top faces overlap; endpoints off-centre. |
-| `path_svc_auth_to_svc_token` | 2 | same. |
-| `path_note_note_ns_to_pkg_core` | 1 | the note sits beside `pkg_core` (right), but its auto-port picks **bottom** instead of the host-facing **left** face. |
-
-#### Root cause — two independent solver defaults
-
-1. **The collinear fast-path gate is too strict.** `routeOrthogonalPath` aligns two opposing-cardinal endpoints to a shared lane only when their cross-coordinate gap is `<= COLLINEAR_SNAP_THRESHOLD_PX` (**16px**). When the attachment faces **overlap** but the endpoints are further apart, the route falls through to the A* channel router and emits a 2-bend Z instead of a straight line.
-2. **The auto-port heuristic ignores face overlap.** `resolveEndpointPointAndPort` picks the face by the larger **centroid delta normalized by the node's own box size**. For a wide/short node (the note: 224.5×48.8) the normalized vertical delta dominates, so it exits **bottom** even though the host is directly lateral.
-
-#### Demonstrated fix directions (prototyped, verified, reverted — no code changed)
-
-- Relaxing the fast-path gate to align **whenever the faces' cross-ranges overlap** (scoped to `topological` fields so the `ring` macro's `connector.async` callouts keep wrapping the ring) reduced `stress-package` from **13 → 5 bends** (the four 2-bend paths above → 0) with `warnings: []` and **all 6 goldens byte-identical**.
-- Making the auto-port prefer the **host-facing** face when the node's box overlaps the host on the perpendicular axis would straighten the note connector to 0 bends.
-
-#### Conclusion / follow-up
-
-The engine **still defaults to unnecessary bend complexity**: two general solver defaults (the 16px collinear gate and the box-normalized auto-port heuristic) systematically produce extra elbows where straight orthogonal routes exist. Because this is engine-wide (every macro / field mode) and touches golden routes, it warrants a **dedicated milestone** — see `## Milestone-21 — Bend-Count Minimization` — rather than another M18 iteration.
 
 ---
 
