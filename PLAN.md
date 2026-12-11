@@ -1575,6 +1575,24 @@ The engine **still defaults to unnecessary bend complexity**: two general solver
 - Bump `1.3.1` → `1.3.2` across root `package.json`, `package-lock.json` (workspace entries only — **do not** touch `tinyexec@^1.3.1`), all 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`), `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (`v1.3.1` → `v1.3.2` header assertion), and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (both `1.3.1` assertions → `1.3.2`). Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"`.
 - Run `npm run build` before `npm test` (re-bundles `packages/opencode-plugin/` and syncs `skills/universal-diagram/`), run the full gate `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**7** goldens; first 6 byte-identical), and mark Milestone-18 + all status markers `DONE` in `PLAN.md` with commit hash(es) and exact test counts.
 
+##### Session 4 Insight — The `class-model` Golden Also Captures Unnecessary Bend Complexity
+
+**Why:** the committed 7th golden `examples/class-model.*` (blueprint-light) solves with `warnings: []` but still routes its connectors with avoidable elbows — the same engine-wide defaults (`## Milestone-21`) that the Session-3 `stress-package` Insight recorded, now visible in a **committed** fixture rather than an untracked stress probe.
+
+###### Evidence (`examples/class-model.*`, blueprint-light — read-only probe of the committed macro)
+
+| path | bends | why avoidable |
+|---|---|---|
+| `path_note_note_pkce_to_oauth_client` | **4** | The note bottom and the OAuthClient top both sit on `x = 259.16`, so a straight vertical is **0 bends**; the router instead detours `±6.25px` (`x = 265.41` out and back) around the decorative package tab `reg_pkg_tab_auth` (`x[221.05, 261.66]`, `y[204.4, 229.2]`), which merely straddles that lane. A clear straight lane exists anywhere in the face overlap `x[133.55, 384.78]` outside the tab (e.g. `x > 261.66`). |
+| `path_rel_owns` (composition) | **2** | The OAuthClient bottom face `x[133.55, 384.78]` and the TokenStore top face `x[97.93, 341.42]` overlap on `x[133.55, 341.42]`; the endpoints (`x = 259.16` → `219.68`, `~39.5px` apart) could share any lane in that overlap → **0 bends**. |
+| `path_rel_implements` (inheritance) | **1** | Exits the OAuthClient `right` face horizontally then drops vertically into the Authenticator `top`. The two `Region`s share no x/y range (OAuthClient `x[133.55, 384.78] y[248.8, 428.8]` vs Authenticator `x[512.78, 801.57] y[617.6, 736]`), so an orthogonal route needs `>= 1` bend — **already minimal** (not a 0-bend candidate). |
+
+**Verification of the reported finding (executor):** of the three connectors in `class-model`, **two** (`path_note_note_pkce_to_oauth_client` and `path_rel_owns`) can reach **0 bends** along an existing face-overlap lane; the third (`path_rel_implements`) is genuinely minimal at **1 bend** because its endpoint `Region`s share no axis. Diagram total = **7 bends**, of which **6** belong to the two fixable paths.
+
+###### Conclusion / follow-up
+
+Two independent defaults produce the excess: the note callout detours around a decorative `MountConstraint` tab that merely brushes the straight lane, and the composition edge is a face-overlap case the `<= 16px` collinear fast-path does not align. Both are engine-wide and touch golden routes, so the fix belongs to `## Milestone-21 — Bend-Count Minimization`, not another M18 iteration — and `examples/class-model.*` now supplies a **committed** regression fixture for it (the M21 acceptance target already covers "a connector whose two attachment faces overlap must not be routed as a multi-bend Z when a straight orthogonal lane is clear").
+
 ---
 
 ## Milestone-19 — `v1.3.3` `usecase` / `activity` / `state` Macros | status: PLAN
