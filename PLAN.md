@@ -1496,7 +1496,13 @@ Implement Milestone-18 across **four self-contained sessions** (pick up the firs
 
 **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), with both defects reproduced (failing pre-fix) and cleared (passing post-fix); mark this iteration `status: DONE` with commit hash and gate counts.
 
-### Iteration-2 — Composite-Container Visual Polish: Title Gap, Port Clearance & Bend Reduction | status: PLAN
+### Iteration-2 — Composite-Container Visual Polish: Title Gap, Port Clearance & Bend Reduction | status: DONE
+
+> **Iteration-2 complete — commit `3c7b0ac`.** All three findings fixed. Gate: `npm run build` + `npm run typecheck` clean; `npm test` **27 files / 261 tests** (`packages/solver/__tests__/path-through-port-label.test.ts` 5 → 6); `npm run test:schema` **21 passed**; `npm run test:golden` **6 passed** — all 6 goldens byte-identical.
+> **D1:** the container's free `ContainConstraint` `gapToken` changed `space.md` → `space.xs`; the container title gap is now `4.0px`, matching leaf classifiers.
+> **D2:** the `softFaceAvoidT` clearance changed `space.xs` → `space.sm`; the realization now clears the `http` port by `8.6px`.
+> **D3:** a new `shiftStraightLane` helper in the collinear fast-path (gated by label boxes) re-selects the shared lane within the two faces' overlap; the deploy path is now a **0-bend** straight line at `x = 366.4` clearing both title glyphs (was 4 bends). Diagram total bends `5 → 1` (the remaining bend is the realization, already minimal).
+> **Deviation (justified):** the lane shift is gated to **label-blocked** lanes only (region-blocked lanes still fall through to the A* channel router), so existing routing is preserved byte-for-byte — all 6 goldens stay byte-identical.
 
 **Why:** a visual review of the untracked `examples/stress-container.*` fixture (post-Iteration-1) surfaced three cosmetic/bend issues: (D1) a composite container's title line spacing is looser than a leaf node's; (D2) the Iteration-1 soft-avoid leaves a connector only ~4.6px off a decorative port; (D3) the Iteration-1 label detour inflates the `deploy` path from 0 → 4 bends where a 0-bend lane exists. All three are general to composite containers / decorative mounts, not fixture-specific.
 
