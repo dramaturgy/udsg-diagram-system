@@ -27,6 +27,8 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
    - `SEGMENT_ON_BORDER` — a routed path runs along a region border; change `start.port` / `end.port` or re-anchor the connected nodes.
    - `PATH_COLLINEAR_OVERLAP` — paths share collinear overlapping segments; re-target a port so the routes diverge.
    - `PATH_CROSSING` — two connectors properly cross (their segments intersect in their interiors); swap or reassign `start.port` / `end.port` on the crossing connectors so the routes diverge.
+   - `PATH_THROUGH_PORT` — a connector runs through a decorative (un-targeted) mounted port on its own host; the port is not actually wired, so move the `port` (or the connector's `start.port` / `end.port`) so the route clears it.
+   - `PATH_THROUGH_LABEL` — a connector crosses another node's label; reroute it (change `start.port` / `end.port`) or move the label so the route clears it.
    - `SHORT_SEGMENT` — a routed non-UML connector spans `< 48px` between its endpoints; widen node/lane spacing or adjust `start.port` / `end.port`.
    - `REGION_OVERLAP` — two peer `Region`s intersect (true polygon overlap `> 1px²`); widen container padding/gaps, reduce card widths/labels, or switch to a `ring` / polar layout so cards separate. Containment (`contain`, nested `Field`s), `derived` / `boundary_driven` (Venn) Regions, and exactly-one-zone groupings are exempt.
 9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First:** Prefer adding/adjusting `AlignConstraint`s and explicit `start.port` / `end.port` locks in `patch_diagram` before resorting to `waypoints`.
@@ -58,7 +60,7 @@ Once the user confirms or adjusts Stage 1:
 2. **Compile & Solve:**
    - Call `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
 3. **Silent Telemetry & Bend Cleanup:**
-   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `SHORT_SEGMENT`, `REGION_OVERLAP`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
+   - Inspect `layout` and `warnings[]` immediately. If any warnings fire (`PATH_CROSSING`, `PATH_THROUGH_PORT`, `PATH_THROUGH_LABEL`, `LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `SHORT_SEGMENT`, `REGION_OVERLAP`) or avoidable `bendCount >= 2` staircases appear, apply up to 2 batched `patch_diagram` calls to reach `warnings: []` *before* presenting the draft.
 4. **Present Baseline + Updated Reference Table:**
    - Show the rendered PNG alongside the updated **Connections / Layout** table (including resolved `Ports` and `Bends` from `layout`), and offer 2–3 ID-referenced polish options (e.g., *"Highlight `N5` with `entity.accent`"* or *"Make `E8` dashed async"*).
 

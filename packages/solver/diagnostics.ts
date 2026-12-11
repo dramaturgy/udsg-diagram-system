@@ -21,6 +21,8 @@ import type { Pass3State } from "./pass3-booleans.js";
 import {
   collectOwnedDescendantRegionIds,
   collectPathTargetEntityIds,
+  collectRegionLabelGlyphBoxes,
+  segmentIntersectsBoxInterior,
   type Pass4State,
   type RoutedPathResult,
 } from "./pass4-routing.js";
@@ -38,6 +40,8 @@ export type LayoutWarningCode =
   | "SEGMENT_ON_BORDER"
   | "PATH_COLLINEAR_OVERLAP"
   | "PATH_CROSSING"
+  | "PATH_THROUGH_LABEL"
+  | "PATH_THROUGH_PORT"
   | "SHORT_SEGMENT"
   | "REGION_OVERLAP";
 
@@ -755,6 +759,119 @@ function detectRegionOverlaps(
 }
 
 /**
+ * §Iteration-1: a routed connector must not run through a **decorative** (un-targeted)
+ * mounted port on its own endpoint host — that would make the port look wired to a
+ * connection it does not carry. Pass-4 nudges the face endpoint off such footprints;
+ * this flags any case it cannot clear (e.g. a fully-occupied face).
+ */
+function detectPathsThroughPorts(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3: Pass3State,
+  pass4: Pass4State,
+  pathIds: readonly EntityID[]
+): LayoutWarning[] {
+  const pathTargetIds = collectPathTargetEntityIds(sceneGraph);
+  const decorativeByHost = new Map<EntityID, EntityID[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount") continue;
+    if (pathTargetIds.has(cst.entityId)) continue;
+    if (!sceneGraph.entities.regions[cst.entityId]) continue;
+    const list = decorativeByHost.get(cst.parentRegionId) ?? [];
+    list.push(cst.entityId);
+    decorativeByHost.set(cst.parentRegionId, list);
+  }
+
+  const warnings: LayoutWarning[] = [];
+  for (const pathId of pathIds) {
+    const routed = pass4.paths.get(pathId);
+    if (!routed || routed.points.length < 2) continue;
+    for (const hostId of [
+      routed.resolvedStartTargetId,
+      routed.resolvedEndTargetId,
+    ]) {
+      for (const mountId of decorativeByHost.get(hostId) ?? []) {
+        const box = pass3.regions.get(mountId)?.bounds;
+        if (!box || box.width <= 0 || box.height <= 0) continue;
+        const indices: number[] = [];
+        for (let i = 0; i + 1 < routed.points.length; i++) {
+          if (
+            segmentIntersectsBoxInterior(routed.points[i]!, routed.points[i + 1]!, box)
+          ) {
+            indices.push(i);
+          }
+        }
+        if (indices.length > 0) {
+          warnings.push(
+            createLayoutWarning(
+              "PATH_THROUGH_PORT",
+              `Path "${pathId}" runs through decorative port "${mountId}" mounted on its host "${hostId}".`,
+              [pathId, mountId],
+              indices
+            )
+          );
+        }
+      }
+    }
+  }
+  return warnings;
+}
+
+/**
+ * §Iteration-1: a routed connector must not cross another node's label Glyph.
+ * Pass-4 treats uncovered label boxes (permeable containers / wrappers / endpoint
+ * hosts) as obstacles; this flags any path that still crosses one. UML lifeline
+ * stems (which intentionally span a whole column) and labels living inside a
+ * mounted sub-Region (port / tab text) are exempt.
+ */
+function detectPathsThroughLabels(
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass4: Pass4State,
+  pathIds: readonly EntityID[]
+): LayoutWarning[] {
+  const labelBoxes = collectRegionLabelGlyphBoxes(sceneGraph, pass4.glyphBounds);
+  const mountedRegionIds = new Set<EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type === "mount") mountedRegionIds.add(cst.entityId);
+  }
+
+  const warnings: LayoutWarning[] = [];
+  for (const pathId of pathIds) {
+    const path = sceneGraph.entities.paths[pathId];
+    if (path?.semanticRole === "connector.lifeline") continue;
+    const routed = pass4.paths.get(pathId);
+    if (!routed || routed.points.length < 2) continue;
+    const endpoints = new Set<EntityID>([
+      routed.resolvedStartTargetId,
+      routed.resolvedEndTargetId,
+    ]);
+    for (const [regionId, boxes] of labelBoxes) {
+      if (endpoints.has(regionId) || mountedRegionIds.has(regionId)) continue;
+      const indices: number[] = [];
+      for (const box of boxes) {
+        for (let i = 0; i + 1 < routed.points.length; i++) {
+          if (
+            segmentIntersectsBoxInterior(routed.points[i]!, routed.points[i + 1]!, box)
+          ) {
+            indices.push(i);
+          }
+        }
+      }
+      if (indices.length > 0) {
+        warnings.push(
+          createLayoutWarning(
+            "PATH_THROUGH_LABEL",
+            `Path "${pathId}" crosses the label of node "${regionId}".`,
+            [pathId, regionId],
+            indices
+          )
+        );
+      }
+    }
+  }
+  return warnings;
+}
+
+/**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
  * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
  * are emitted inside Pass 4 where the avoidance context is still available; this
@@ -781,6 +898,8 @@ export function detectPostLayoutWarnings(
     ...detectSegmentsOnBorder(sceneGraph, pass3, pass4, minOverlap, pathIds, regionIds),
     ...detectPathCollinearOverlap(pass4, minOverlap, pathIds),
     ...detectPathCrossings(pass4, pathIds),
+    ...detectPathsThroughPorts(sceneGraph, pass3, pass4, pathIds),
+    ...detectPathsThroughLabels(sceneGraph, pass4, pathIds),
     ...detectShortSegments(sceneGraph, pass4, pathIds),
     ...detectRegionOverlaps(sceneGraph, pass3, regionIds),
   ];

@@ -267,6 +267,8 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "SEGMENT_ON_BORDER",
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
+      "PATH_THROUGH_LABEL",
+      "PATH_THROUGH_PORT",
       "SHORT_SEGMENT",
       "REGION_OVERLAP",
     ]) {
@@ -411,6 +413,8 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "SEGMENT_ON_BORDER",
       "PATH_COLLINEAR_OVERLAP",
       "PATH_CROSSING",
+      "PATH_THROUGH_LABEL",
+      "PATH_THROUGH_PORT",
       "SHORT_SEGMENT",
       "REGION_OVERLAP",
     ]) {

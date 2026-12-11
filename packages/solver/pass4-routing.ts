@@ -450,6 +450,44 @@ function intersectPolygonVertical(
   return side === "top" ? Math.min(...ys) : Math.max(...ys);
 }
 
+/**
+ * §Iteration-1: when a connector attaches to a host Region's face at the default
+ * centre (`t = 0.5`, no explicit `t` / slot / Pass-2 axial lock), nudge it along
+ * the face so it never lands on a decorative (un-targeted) mounted port's
+ * footprint — which would make the port look wired to a connector that does not
+ * actually target it. Returns a normalized `t`, or `undefined` to keep the centre.
+ */
+function softFaceAvoidT(
+  face: Exclude<CardinalPort, "center">,
+  hostBox: BoundingBox,
+  avoidBoxes: readonly BoundingBox[],
+  clearance: number
+): number | undefined {
+  const horizontal = face === "left" || face === "right";
+  const start = horizontal ? hostBox.y : hostBox.x;
+  const size = horizontal ? hostBox.height : hostBox.width;
+  if (size <= 0) return undefined;
+  const end = start + size;
+  const base = start + size * 0.5;
+
+  const blocked = (coord: number): boolean =>
+    avoidBoxes.some((box) => {
+      const lo = (horizontal ? box.y : box.x) - clearance;
+      const hi = (horizontal ? box.y + box.height : box.x + box.width) + clearance;
+      return coord >= lo && coord <= hi;
+    });
+
+  if (!blocked(base)) return undefined;
+
+  for (let d = 1; d <= size; d += 1) {
+    const up = base - d;
+    if (up >= start && !blocked(up)) return (up - start) / size;
+    const down = base + d;
+    if (down <= end && !blocked(down)) return (down - start) / size;
+  }
+  return undefined;
+}
+
 function resolveEndpointPointAndPort(
   endpoint: PathEndpoint,
   resolvedTargetId: EntityID,
@@ -458,7 +496,11 @@ function resolveEndpointPointAndPort(
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
   routedPaths: ReadonlyMap<EntityID, RoutedPathResult>,
   overridePort?: CardinalPort,
-  slotT?: number
+  slotT?: number,
+  softAvoid?: {
+    boundsByHost: ReadonlyMap<EntityID, readonly BoundingBox[]>;
+    clearance: number;
+  }
 ): { point: Point2D; port: CardinalPort } {
   const reg = pass3Regions.get(resolvedTargetId);
   if (reg) {
@@ -496,7 +538,24 @@ function resolveEndpointPointAndPort(
       return { point: { ...reg.centroid }, port: "center" };
     }
 
-    const effectiveT = endpoint.t ?? slotT;
+    let effectiveT = endpoint.t ?? slotT;
+    if (effectiveT === undefined && softAvoid) {
+      const crossLocked =
+        port === "left" || port === "right"
+          ? axial?.y !== undefined
+          : axial?.x !== undefined;
+      if (!crossLocked) {
+        const avoidBoxes = softAvoid.boundsByHost.get(resolvedTargetId);
+        if (avoidBoxes && avoidBoxes.length > 0) {
+          effectiveT = softFaceAvoidT(
+            port as Exclude<CardinalPort, "center">,
+            b,
+            avoidBoxes,
+            softAvoid.clearance
+          );
+        }
+      }
+    }
 
     if (port === "left" || port === "right") {
       // Guardrail #3: Preserve Pass-2 solved Y instead of snapping to height / 2
@@ -909,6 +968,32 @@ export function collectOwnedDescendantRegionIds(
   return owned;
 }
 
+/**
+ * §Iteration-1: bounding boxes of node label Glyphs keyed by their owning Region
+ * (via `ContainConstraint`). A connector must not be drawn through another node's
+ * label even when that Region is excluded as a routing obstacle (a permeable
+ * container, a free wrapper, or a Region containing the path endpoint — e.g. a
+ * container the path enters to reach a nested child). Shared by routing and
+ * `diagnostics.ts`.
+ */
+export function collectRegionLabelGlyphBoxes(
+  sceneGraph: UniversalDiagramSceneGraph,
+  glyphBounds: ReadonlyMap<EntityID, BoundingBox>
+): Map<EntityID, BoundingBox[]> {
+  const byRegion = new Map<EntityID, BoundingBox[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "contain") continue;
+    for (const cid of cst.childIds) {
+      const box = glyphBounds.get(cid);
+      if (!box || box.width <= 0 || box.height <= 0) continue;
+      const list = byRegion.get(cst.parentRegionId) ?? [];
+      list.push(box);
+      byRegion.set(cst.parentRegionId, list);
+    }
+  }
+  return byRegion;
+}
+
 function collectObstaclesForPath(
   startTargetId: EntityID,
   endTargetId: EntityID,
@@ -999,7 +1084,7 @@ function routedPathSegmentObstacles(
   return boxes;
 }
 
-function segmentIntersectsBoxInterior(
+export function segmentIntersectsBoxInterior(
   p0: Point2D,
   p1: Point2D,
   box: BoundingBox,
@@ -3594,6 +3679,26 @@ export function runPass4Routing(
   // as obstacles while exempting decorative, un-targeted tabs owned by a target).
   const pathTargetIds = collectPathTargetEntityIds(sceneGraph);
 
+  // §Iteration-1: decorative (un-targeted) mounted ports per host Region, so a
+  // connector attaching to the host face avoids landing on a port it does not
+  // target (which would visually impersonate a connection).
+  const softClearance = resolver.resolveNumericToken("space.xs", 4);
+  const decorativeMountBounds = new Map<EntityID, BoundingBox[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount") continue;
+    if (pathTargetIds.has(cst.entityId)) continue;
+    const box = pass3.regions.get(cst.entityId)?.bounds;
+    if (!box) continue;
+    const list = decorativeMountBounds.get(cst.parentRegionId) ?? [];
+    list.push(box);
+    decorativeMountBounds.set(cst.parentRegionId, list);
+  }
+  const softAvoid = { boundsByHost: decorativeMountBounds, clearance: softClearance };
+
+  // §Iteration-1: node label Glyph boxes per owning Region (a connector must not be
+  // drawn through another node's label).
+  const regionLabelBoxes = collectRegionLabelGlyphBoxes(sceneGraph, glyphBounds);
+
   const allPaths = Object.values(sceneGraph.entities.paths).sort((a, b) =>
     a.id.localeCompare(b.id)
   );
@@ -3749,7 +3854,8 @@ export function runPass4Routing(
       pass3.regions,
       routedPaths,
       mountStartPort ?? arcStartOverride ?? startSlot?.port,
-      startSlot?.t
+      startSlot?.t,
+      softAvoid
     );
     const mountEndPort =
       !path.end.port || path.end.port === "auto"
@@ -3768,7 +3874,8 @@ export function runPass4Routing(
       pass3.regions,
       routedPaths,
       mountEndPort ?? arcEndOverride ?? endSlot?.port,
-      endSlot?.t
+      endSlot?.t,
+      softAvoid
     );
 
     const startPt = startAttach.point;
@@ -3895,6 +4002,28 @@ export function runPass4Routing(
           ...obstacles,
           ...routedPathSegmentObstacles(routedPaths, arcClearance),
         ];
+      }
+
+      // §Iteration-1: a connector must not be drawn through another node's label.
+      // Only add label boxes whose owning Region is NOT already a routing obstacle
+      // (i.e. excluded permeable containers / wrappers / endpoint-hosting Regions) —
+      // labels inside a blocked Region are already protected by its inflation.
+      const labelBoxes: BoundingBox[] = [];
+      for (const [regionId, boxes] of regionLabelBoxes) {
+        if (regionId === startTargetId || regionId === endTargetId) continue;
+        for (const box of boxes) {
+          const covered = obstacles.some(
+            (o) =>
+              box.x >= o.x - 1e-6 &&
+              box.y >= o.y - 1e-6 &&
+              box.x + box.width <= o.x + o.width + 1e-6 &&
+              box.y + box.height <= o.y + o.height + 1e-6
+          );
+          if (!covered) labelBoxes.push(box);
+        }
+      }
+      if (labelBoxes.length > 0) {
+        obstacles = [...obstacles, ...labelBoxes];
       }
 
       // §2: the host Region of a mounted target keeps its raw (un-inflated) bounds
