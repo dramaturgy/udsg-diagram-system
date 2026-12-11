@@ -1496,6 +1496,36 @@ Implement Milestone-18 across **four self-contained sessions** (pick up the firs
 
 **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical), with both defects reproduced (failing pre-fix) and cleared (passing post-fix); mark this iteration `status: DONE` with commit hash and gate counts.
 
+### Iteration-2 — Composite-Container Visual Polish: Title Gap, Port Clearance & Bend Reduction | status: PLAN
+
+**Why:** a visual review of the untracked `examples/stress-container.*` fixture (post-Iteration-1) surfaced three cosmetic/bend issues: (D1) a composite container's title line spacing is looser than a leaf node's; (D2) the Iteration-1 soft-avoid leaves a connector only ~4.6px off a decorative port; (D3) the Iteration-1 label detour inflates the `deploy` path from 0 → 4 bends where a 0-bend lane exists. All three are general to composite containers / decorative mounts, not fixture-specific.
+
+**Scope (`packages/compiler/macros/structure.macro.ts`, `packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`, and `PLAN.md`).** No schema change and no new `LayoutWarningCode`, so no skill-doc / allowlist sync is required.
+
+#### Findings
+
+Measured on `examples/stress-container.*` (blueprint-light):
+
+1. **D1 — container title gap.** The gap between a container's `‹stereotype›` and name glyphs is `16.0px` (`glyph_stereo_comp_gateway.y = 502.0` → `glyph_node_comp_gateway.y = 534.8`), whereas a leaf node's is `4.0px` (`glyph_stereo_comp_auth` → `glyph_node_comp_auth`). The container's `cst_contain_container_comp_gateway` is `layout: "free"` with `gapToken: "space.md"`; leaf nodes use `layout: "stack_v"` with `gapToken: "space.xs"`.
+2. **D2 — decorative-port clearance.** The realization attaches at `y = 668.20`; the decorative `http` port spans `y[672.80, 697.60]` → a `4.60px` clearance. The Iteration-1 `softFaceAvoidT` clearance token is `space.xs` (4px) with a 1px scan step.
+3. **D3 — bend count.** `path_artifact_jar_to_comp_auth` (deploy) routes `(325.4,205.2)→(325.4,492)→(359.6,492)→(359.6,551.6)→(325.4,551.6)→(325.4,567.6)` = **4 bends** (0 pre-Iteration-1) because the F2 label detour must return to the endpoint pinned at comp_auth's top-face centre (`x = 325.37`, inside the title's x-range). The realization (`path_comp_gateway_to_iface_identity`) is **1 bend** — already minimal (the exit/entry faces share no axis under the TB rank separation), so it is left as-is. A **0-bend lane exists**: auth.jar's bottom face `x[270.2,380.53]` ∩ comp_auth's top face `x[262.49,388.26]` = `[270.2,380.53]`, and any lane `x > 356.26` clears both title glyphs (right edges `356.26` / `349.56`) — e.g. `x ≈ 360` yields a straight vertical with 0 bends and no label crossing.
+
+#### Root cause
+
+- **D1 (macro).** A free container's title glyphs are laid out as a top header band by `wrapFreeGroupContainers` / `positionContainedChildren` (free branch), which stack glyph children using the **contain's `gapToken`**. `structure.macro.ts` emits `space.md` (16) for the container but `space.xs` (4) for leaf `stack_v` headers — an inconsistency.
+- **D2 (solver).** The Iteration-1 `softFaceAvoidT` clearance is a fixed `space.xs` (4px); the scan lands ~4.6px past the port edge.
+- **D3 (solver).** The collinear straight-line fast-path in `routeOrthogonalPath` only re-selects the shared lane when the two endpoints differ by ≤ `COLLINEAR_SNAP_THRESHOLD_PX`; when the straight lane is blocked by a label box it falls through to the A* channel router, which detours and returns to the fixed endpoint — adding elbows the geometry does not need.
+
+#### Plan to fix
+
+1. **D1 — container title gap (`packages/compiler/macros/structure.macro.ts`).** Emit the container's `ContainConstraint(layout: "free")` with `gapToken: "space.xs"` so the title line spacing matches leaf nodes. Verified: the gap becomes `4.0px` (the container also tightens ~12px, since the free gap also sets the header→children spacing). No goldens use structure containers; confirm the 6 goldens stay byte-identical.
+2. **D2 — decorative-port clearance (`packages/solver/pass4-routing.ts`).** Raise the `softFaceAvoidT` clearance from `space.xs` to `space.sm` (8px) so a nudged endpoint clears a decorative port by ~8.6px. Re-confirm goldens (no golden has a decorative port coinciding with a face centre).
+3. **D3 — label-aware lane shift (`packages/solver/pass4-routing.ts`).** In the collinear fast-path, when the candidate straight lane is blocked by a **label** box, shift the shared lane within the two faces' overlapping cross-axis range to the nearest coordinate that clears every blocking box, falling back to the current A* detour only when no clear lane exists. This turns the 4-bend deploy detour into a 0-bend straight line at `x ≈ 360` while keeping `warnings: []`. Guardrails: keep region (obstacle) avoidance unchanged; only label boxes participate in the lane shift; preserve the existing `<= 4px` snap semantics when no label blocks the lane.
+4. **Regression tests (`packages/solver/__tests__/path-through-port-label.test.ts`).** Extend with: (a) the container title gap equals the leaf gap; (b) the decorative-port clearance is `>= space.sm`; (c) the deploy path in the container scene is 0-bend and crosses no label box with `warnings: []`. Re-confirm all 6 goldens byte-identical.
+5. **Re-verify the fixture.** Re-render `examples/stress-container.*` and visually inspect the tightened container title, the wider port clearance, and the straightened deploy edge. Keep the stress fixtures untracked unless a milestone scopes them.
+
+**Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (6 existing goldens byte-identical); the new assertions fail pre-fix and pass post-fix; mark this iteration `status: DONE` with commit hash and gate counts.
+
 ---
 
 ## Milestone-19 — `v1.3.3` `usecase` / `activity` / `state` Macros | status: PLAN
