@@ -1658,7 +1658,7 @@ The engine **still defaults to unnecessary bend complexity**: two general solver
 2. **Host-facing auto-port.** Prefer the face that points at the host when the node's box overlaps the host on the perpendicular axis (fixes a wide/short note exiting `bottom` where `left` would be straight).
 3. **Golden strategy.** Prefer changes that leave the 6 existing goldens byte-identical; any golden whose route legitimately changes must be regenerated only under an explicit, visually-inspected scope (repo golden-immutability guardrail).
 
-**Acceptance:** `stress-package` (and a comparable package/composite fixture) drops to the minimum bends per path with `warnings: []`; the 6 existing goldens byte-identical (or regenerated only under an explicit scope); full gate green; marked `DONE` with commit hash and exact counts.
+**Acceptance:** the universal solver yields the minimum achievable bend count for orthogonal connectors across all diagram families — a connector whose two attachment faces overlap must not be routed as a multi-bend Z when a straight orthogonal lane is clear — verified against a representative fixture set with `warnings: []`; the 6 existing goldens byte-identical (or regenerated only under an explicit, visually-inspected scope); full gate green; marked `DONE` with commit hash and exact counts.
 
 ---
 
