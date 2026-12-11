@@ -1909,6 +1909,115 @@ function resolveCoCircularArc(
   };
 }
 
+/**
+ * §Iteration-2: re-select a straight (0-bend) lane's cross-axis coordinate within
+ * the two attachment faces' overlap so it clears every obstacle — e.g. a container
+ * title label that the default centre lane would strike. Returns the shifted
+ * `[start, end]` points, or `undefined` when no clear lane exists (the caller then
+ * falls through to the A* channel router).
+ */
+function shiftStraightLane(
+  axis: "x" | "y",
+  base: number,
+  lo: number,
+  hi: number,
+  startReg: Pass3RegionGeometry | undefined,
+  startPort: CardinalPort,
+  endReg: Pass3RegionGeometry | undefined,
+  endPort: CardinalPort,
+  obstacles: readonly BoundingBox[]
+): [Point2D, Point2D] | undefined {
+  if (hi < lo) return undefined;
+
+  const laneAt = (cross: number): [Point2D, Point2D] => {
+    if (axis === "x") {
+      const yStart = startReg
+        ? intersectPolygonVertical(
+            startReg.polygons,
+            cross,
+            startPort as "top" | "bottom",
+            startPort === "top"
+              ? startReg.bounds.y
+              : startReg.bounds.y + startReg.bounds.height
+          )
+        : 0;
+      const yEnd = endReg
+        ? intersectPolygonVertical(
+            endReg.polygons,
+            cross,
+            endPort as "top" | "bottom",
+            endPort === "top"
+              ? endReg.bounds.y
+              : endReg.bounds.y + endReg.bounds.height
+          )
+        : 0;
+      return [
+        { x: cross, y: yStart },
+        { x: cross, y: yEnd },
+      ];
+    }
+    const xStart = startReg
+      ? intersectPolygonHorizontal(
+          startReg.polygons,
+          cross,
+          startPort as "left" | "right",
+          startPort === "left"
+            ? startReg.bounds.x
+            : startReg.bounds.x + startReg.bounds.width
+        )
+      : 0;
+    const xEnd = endReg
+      ? intersectPolygonHorizontal(
+          endReg.polygons,
+          cross,
+          endPort as "left" | "right",
+          endPort === "left"
+            ? endReg.bounds.x
+            : endReg.bounds.x + endReg.bounds.width
+        )
+      : 0;
+    return [
+      { x: xStart, y: cross },
+      { x: xEnd, y: cross },
+    ];
+  };
+
+  const clearAt = (cross: number): [Point2D, Point2D] | undefined => {
+    const [a, b] = laneAt(cross);
+    const ordered =
+      axis === "x"
+        ? startPort === "bottom"
+          ? a.y <= b.y
+          : a.y >= b.y
+        : startPort === "right"
+          ? a.x <= b.x
+          : a.x >= b.x;
+    if (!ordered) return undefined;
+    if (obstacles.some((obs) => segmentIntersectsBoxInterior(a, b, obs))) {
+      return undefined;
+    }
+    return [a, b];
+  };
+
+  const baseLane = clearAt(base);
+  if (baseLane) return baseLane;
+
+  const span = Math.max(hi - lo, 1);
+  for (let d = 1; d <= span; d += 1) {
+    const up = base - d;
+    if (up >= lo) {
+      const lane = clearAt(up);
+      if (lane) return lane;
+    }
+    const down = base + d;
+    if (down <= hi) {
+      const lane = clearAt(down);
+      if (lane) return lane;
+    }
+  }
+  return undefined;
+}
+
 function routeOrthogonalPath(
   path: Path,
   startPt: Point2D,
@@ -1921,7 +2030,8 @@ function routeOrthogonalPath(
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>,
   obstacles: readonly BoundingBox[],
   sceneGraph: UniversalDiagramSceneGraph,
-  nonInflatedObstacleBounds: readonly BoundingBox[] = []
+  nonInflatedObstacleBounds: readonly BoundingBox[] = [],
+  labelObstacleBounds: readonly BoundingBox[] = []
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
   const isSameEntitySelfLoop = startTargetId === endTargetId;
@@ -2048,6 +2158,16 @@ function routeOrthogonalPath(
         }
   );
 
+  // §Iteration-2: label boxes (never non-inflated) that gate the straight-lane shift.
+  const inflatedLabelBounds: BoundingBox[] = labelObstacleBounds.map((obs) => ({
+    x: obs.x - clearance,
+    y: obs.y - clearance,
+    width: obs.width + 2 * clearance,
+    height: obs.height + 2 * clearance,
+  }));
+  const laneBlockedByLabel = (a: Point2D, b: Point2D): boolean =>
+    inflatedLabelBounds.some((obs) => segmentIntersectsBoxInterior(a, b, obs));
+
   // 3. Collinear <= 4px fast-path for opposing cardinal ports when unobstructed
   const isOpposingHorizontal =
     (startPort === "right" && endPort === "left" && startPt.x <= endPt.x) ||
@@ -2057,39 +2177,39 @@ function routeOrthogonalPath(
     (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y);
 
   if (isOpposingHorizontal && Math.abs(startPt.y - endPt.y) <= COLLINEAR_SNAP_THRESHOLD_PX) {
+    const startReg = pass3Regions.get(startTargetId);
+    const endReg = pass3Regions.get(endTargetId);
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
 
-    if (Math.abs(startPt.y - endPt.y) > 1e-4) {
-      const startReg = pass3Regions.get(startTargetId);
-      const endReg = pass3Regions.get(endTargetId);
-      const sInset = startReg ? Math.min(2, startReg.bounds.height * 0.2) : 0;
-      const eInset = endReg ? Math.min(2, endReg.bounds.height * 0.2) : 0;
-      const sLo = startReg ? startReg.bounds.y + sInset : startPt.y;
-      const sHi = startReg
-        ? startReg.bounds.y + startReg.bounds.height - sInset
+    const sInset = startReg ? Math.min(2, startReg.bounds.height * 0.2) : 0;
+    const eInset = endReg ? Math.min(2, endReg.bounds.height * 0.2) : 0;
+    const sLo = startReg ? startReg.bounds.y + sInset : startPt.y;
+    const sHi = startReg
+      ? startReg.bounds.y + startReg.bounds.height - sInset
+      : startPt.y;
+    const eLo = endReg ? endReg.bounds.y + eInset : endPt.y;
+    const eHi = endReg
+      ? endReg.bounds.y + endReg.bounds.height - eInset
+      : endPt.y;
+
+    let overlapLo = Math.max(sLo, eLo);
+    let overlapHi = Math.min(sHi, eHi);
+    if (overlapLo > overlapHi) {
+      const rawSLo = startReg ? startReg.bounds.y : startPt.y;
+      const rawSHi = startReg
+        ? startReg.bounds.y + startReg.bounds.height
         : startPt.y;
-      const eLo = endReg ? endReg.bounds.y + eInset : endPt.y;
-      const eHi = endReg
-        ? endReg.bounds.y + endReg.bounds.height - eInset
+      const rawELo = endReg ? endReg.bounds.y : endPt.y;
+      const rawEHi = endReg
+        ? endReg.bounds.y + endReg.bounds.height
         : endPt.y;
+      overlapLo = Math.max(rawSLo, rawELo);
+      overlapHi = Math.min(rawSHi, rawEHi);
+    }
 
-      let overlapLo = Math.max(sLo, eLo);
-      let overlapHi = Math.min(sHi, eHi);
-      if (overlapLo > overlapHi) {
-        const rawSLo = startReg ? startReg.bounds.y : startPt.y;
-        const rawSHi = startReg
-          ? startReg.bounds.y + startReg.bounds.height
-          : startPt.y;
-        const rawELo = endReg ? endReg.bounds.y : endPt.y;
-        const rawEHi = endReg
-          ? endReg.bounds.y + endReg.bounds.height
-          : endPt.y;
-        overlapLo = Math.max(rawSLo, rawELo);
-        overlapHi = Math.min(rawSHi, rawEHi);
-      }
-
+    if (Math.abs(startPt.y - endPt.y) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
         let preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
         // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
@@ -2157,43 +2277,59 @@ function routeOrthogonalPath(
       if (clear) {
         return [alignedStart, alignedEnd];
       }
+      // §Iteration-2: when a label blocks the straight lane, re-select the lane
+      // within the faces' overlap instead of detouring through the A* router.
+      if (laneBlockedByLabel(alignedStart, alignedEnd)) {
+        const shifted = shiftStraightLane(
+          "y",
+          alignedStart.y,
+          overlapLo,
+          overlapHi,
+          startReg,
+          startPort,
+          endReg,
+          endPort,
+          inflatedObstacles
+        );
+        if (shifted) return shifted;
+      }
     }
   }
 
   if (isOpposingVertical && Math.abs(startPt.x - endPt.x) <= COLLINEAR_SNAP_THRESHOLD_PX) {
+    const startReg = pass3Regions.get(startTargetId);
+    const endReg = pass3Regions.get(endTargetId);
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
 
-    if (Math.abs(startPt.x - endPt.x) > 1e-4) {
-      const startReg = pass3Regions.get(startTargetId);
-      const endReg = pass3Regions.get(endTargetId);
-      const sInset = startReg ? Math.min(2, startReg.bounds.width * 0.2) : 0;
-      const eInset = endReg ? Math.min(2, endReg.bounds.width * 0.2) : 0;
-      const sLo = startReg ? startReg.bounds.x + sInset : startPt.x;
-      const sHi = startReg
-        ? startReg.bounds.x + startReg.bounds.width - sInset
+    const sInset = startReg ? Math.min(2, startReg.bounds.width * 0.2) : 0;
+    const eInset = endReg ? Math.min(2, endReg.bounds.width * 0.2) : 0;
+    const sLo = startReg ? startReg.bounds.x + sInset : startPt.x;
+    const sHi = startReg
+      ? startReg.bounds.x + startReg.bounds.width - sInset
+      : startPt.x;
+    const eLo = endReg ? endReg.bounds.x + eInset : endPt.x;
+    const eHi = endReg
+      ? endReg.bounds.x + endReg.bounds.width - eInset
+      : endPt.x;
+
+    let overlapLo = Math.max(sLo, eLo);
+    let overlapHi = Math.min(sHi, eHi);
+    if (overlapLo > overlapHi) {
+      const rawSLo = startReg ? startReg.bounds.x : startPt.x;
+      const rawSHi = startReg
+        ? startReg.bounds.x + startReg.bounds.width
         : startPt.x;
-      const eLo = endReg ? endReg.bounds.x + eInset : endPt.x;
-      const eHi = endReg
-        ? endReg.bounds.x + endReg.bounds.width - eInset
+      const rawELo = endReg ? endReg.bounds.x : endPt.x;
+      const rawEHi = endReg
+        ? endReg.bounds.x + endReg.bounds.width
         : endPt.x;
+      overlapLo = Math.max(rawSLo, rawELo);
+      overlapHi = Math.min(rawSHi, rawEHi);
+    }
 
-      let overlapLo = Math.max(sLo, eLo);
-      let overlapHi = Math.min(sHi, eHi);
-      if (overlapLo > overlapHi) {
-        const rawSLo = startReg ? startReg.bounds.x : startPt.x;
-        const rawSHi = startReg
-          ? startReg.bounds.x + startReg.bounds.width
-          : startPt.x;
-        const rawELo = endReg ? endReg.bounds.x : endPt.x;
-        const rawEHi = endReg
-          ? endReg.bounds.x + endReg.bounds.width
-          : endPt.x;
-        overlapLo = Math.max(rawSLo, rawELo);
-        overlapHi = Math.min(rawSHi, rawEHi);
-      }
-
+    if (Math.abs(startPt.x - endPt.x) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
         let preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
         // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
@@ -2260,6 +2396,22 @@ function routeOrthogonalPath(
       );
       if (clear) {
         return [alignedStart, alignedEnd];
+      }
+      // §Iteration-2: when a label blocks the straight lane, re-select the lane
+      // within the faces' overlap instead of detouring through the A* router.
+      if (laneBlockedByLabel(alignedStart, alignedEnd)) {
+        const shifted = shiftStraightLane(
+          "x",
+          alignedStart.x,
+          overlapLo,
+          overlapHi,
+          startReg,
+          startPort,
+          endReg,
+          endPort,
+          inflatedObstacles
+        );
+        if (shifted) return shifted;
       }
     }
   }
@@ -3682,7 +3834,9 @@ export function runPass4Routing(
   // §Iteration-1: decorative (un-targeted) mounted ports per host Region, so a
   // connector attaching to the host face avoids landing on a port it does not
   // target (which would visually impersonate a connection).
-  const softClearance = resolver.resolveNumericToken("space.xs", 4);
+  // §Iteration-2: clear a nudged endpoint by `space.sm` so it does not sit
+  // uncomfortably close to the port footprint.
+  const softClearance = resolver.resolveNumericToken("space.sm", 8);
   const decorativeMountBounds = new Map<EntityID, BoundingBox[]>();
   for (const cst of sceneGraph.operators.constraints) {
     if (cst.type !== "mount") continue;
@@ -4060,7 +4214,8 @@ export function runPass4Routing(
         pass3.regions,
         obstacles,
         sceneGraph,
-        nonInflatedObstacleBounds
+        nonInflatedObstacleBounds,
+        labelBoxes
       );
       curveGeometry = { kind: "polyline" };
     }

@@ -771,7 +771,9 @@ export function compileStructureMacro(
         // Package padding clears a nested package's top tab (`pad >= tabHeight`)
         // so stacked tabs never collide.
         paddingToken: isPackage ? "space.xl" : "space.lg",
-        gapToken: "space.md",
+        // Match the leaf `stack_v` header gap so a container's `‹stereotype›` /
+        // name line spacing is consistent with leaf classifiers.
+        gapToken: "space.xs",
       });
     } else if (isPackage) {
       // ---------------------------------------------------------------------

@@ -60,7 +60,7 @@ function segmentIntersectsBox(a: { x: number; y: number }, b: { x: number; y: nu
   return false;
 }
 
-describe("Milestone-18 Iteration-1 — connector/port & connector/label avoidance", () => {
+describe("Milestone-18 Iteration-1/2 — connector/port & connector/label avoidance", () => {
   it("attaches a realization off a decorative port's footprint on its host face (F1)", () => {
     const graph = compileMacro({
       macro: "structure",
@@ -92,12 +92,20 @@ describe("Milestone-18 Iteration-1 — connector/port & connector/label avoidanc
     // ...but no longer lands on the unused port's footprint (its centre).
     const portCenterY = port.y + port.height / 2;
     expect(Math.abs(start.y - portCenterY)).toBeGreaterThan(port.height / 2);
+    // §Iteration-2: clears the port by at least `space.sm` (8px).
+    const verticalGap =
+      start.y < port.y
+        ? port.y - start.y
+        : start.y > port.y + port.height
+          ? start.y - (port.y + port.height)
+          : 0;
+    expect(verticalGap).toBeGreaterThanOrEqual(8);
     expect(
       solved.warnings.filter((w) => w.code === "PATH_THROUGH_PORT")
     ).toEqual([]);
   });
 
-  it("routes a connector around a container's header title instead of through it (F2)", () => {
+  it("routes a connector around a container's header title with a straight 0-bend lane (F2)", () => {
     const graph = compileMacro({
       macro: "structure",
       direction: "TB",
@@ -112,11 +120,17 @@ describe("Milestone-18 Iteration-1 — connector/port & connector/label avoidanc
     const solved = solve(graph);
     expect(solved.warnings).toEqual([]);
 
+    const deploy = solved.paths.path_outside_to_child!;
+    // §Iteration-2: the lane shifts within the faces' overlap to a clear x, so the
+    // connector is a straight 0-bend line rather than an A* detour.
+    expect(deploy.bendCount).toBe(0);
+    expect(deploy.points).toHaveLength(2);
+
     const labelBoxes: BoundingBox[] = [
       solved.glyphs.glyph_stereo_box!.bounds,
       solved.glyphs.glyph_node_box!.bounds,
     ];
-    const points = solved.paths.path_outside_to_child!.points;
+    const points = deploy.points;
     for (let i = 0; i + 1 < points.length; i++) {
       for (const box of labelBoxes) {
         expect(segmentIntersectsBox(points[i]!, points[i + 1]!, box)).toBe(false);
@@ -125,6 +139,29 @@ describe("Milestone-18 Iteration-1 — connector/port & connector/label avoidanc
     expect(
       solved.warnings.filter((w) => w.code === "PATH_THROUGH_LABEL")
     ).toEqual([]);
+  });
+
+  it("gives a container title the same line gap as a leaf classifier (Iteration-2 D1)", () => {
+    const graph = compileMacro({
+      macro: "structure",
+      direction: "TB",
+      nodes: [
+        { id: "box", kind: "component", label: "ApiGateway" },
+        { id: "child", kind: "component", label: "AuthService", parent: "box" },
+      ],
+    });
+    const solved = solve(graph);
+    const gapOf = (stereo: string, name: string): number =>
+      solved.glyphs[name]!.bounds.y -
+      (solved.glyphs[stereo]!.bounds.y + solved.glyphs[stereo]!.bounds.height);
+    // §Iteration-2: the container's free `ContainConstraint` uses the same header
+    // gap (`space.xs` = 4px) as a leaf node's `stack_v`.
+    expect(gapOf("glyph_stereo_box", "glyph_node_box")).toBeCloseTo(4, 2);
+    expect(gapOf("glyph_stereo_child", "glyph_node_child")).toBeCloseTo(4, 2);
+    expect(gapOf("glyph_stereo_box", "glyph_node_box")).toBeCloseTo(
+      gapOf("glyph_stereo_child", "glyph_node_child"),
+      2
+    );
   });
 
   it("flags PATH_THROUGH_PORT when a connector cannot clear a fully-blocked host face", () => {
