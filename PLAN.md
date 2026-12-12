@@ -1597,6 +1597,8 @@ Two independent defaults produce the excess: the note callout detours around a d
 
 ## Milestone-19 — `v1.3.3` `usecase` / `activity` / `state` Macros | status: PLAN
 
+**Commit:** `60a36b8` (Plan refinement)
+
 > **Hardened (plan review).** The original single-pass plan assumed M19 needed **zero** `packages/solver/` changes. Tracing the live `v1.3.2` solver proves that is false: fork/join bars, nested-`Field` composite states, and the final-pseudostate bullseye each hit concrete general solver interactions that must be fixed in a new **`§0`** before any macro lands. The milestone is split into **5 sessions** (below) — one per macro plus a solver pre-work session and a release session — each leaving the repo green on `v1.3.2` except Session 5, which ships `v1.3.3`.
 
 ### Scope (`packages/solver/` (`pass2-fields.ts`, `diagnostics.ts`, `__tests__/`), `packages/renderer/icons.ts`, `packages/compiler/macros/{usecase,activity,state}.macro.ts`, compiler wiring (`macro-compiler.ts`, `index.ts`), MCP/CLI macro unions + `Supported macros:` error strings, `packages/compiler/__tests__/`, `skills/universal-diagram/` (all 5 docs), `packages/renderer/__tests__/skill-recipes.test.ts`, `docs/architecture-note.md`, `AGENTS.md`, `examples/` + `examples/__tests__/golden.test.ts`, `packages/opencode-plugin/`, workspace manifests + `package-lock.json`, `PLAN.md`)
