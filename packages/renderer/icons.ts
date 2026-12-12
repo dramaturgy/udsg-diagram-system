@@ -57,6 +57,7 @@ const ICON_BODY_MAP: Record<string, string> = {
     '<circle cx="12" cy="12" r="9.5"/><polyline points="8 12.5 10.8 15.3 16.5 9.2"/>',
   cross:
     '<line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/>',
+  dot: '<circle cx="12" cy="12" r="10"/>',
   alert:
     '<path d="M10.3 3.9L1.8 18.5a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13.5"/><circle cx="12" cy="17.2" r="0.8"/>',
   info:

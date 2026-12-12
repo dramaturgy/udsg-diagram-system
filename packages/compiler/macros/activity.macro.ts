@@ -124,8 +124,10 @@ const INK_OVERRIDES: Record<string, string> = {
 const INITIAL_DIAMETER = 20;
 /** 1:1 diamond side for an unlabeled `decision` / `merge` (px). */
 const UNLABELED_DIAMOND_SIZE = 40;
-/** Intrinsic diameter of the `final` bullseye's inner filled circle (px). */
-const FINAL_INNER_DIAMETER = 10;
+/** Intrinsic diameter of the `final` stop ring (px). */
+const FINAL_DIAMETER = 22;
+/** Size of the `final` centered ink dot icon (px). */
+const FINAL_DOT_SIZE = 12;
 /** Size of the `finalFlow` `cross` icon (px). */
 const FINAL_FLOW_ICON_SIZE = 14;
 /** Cross-axis thickness token for a `fork` / `join` synchronization bar. */
@@ -224,8 +226,8 @@ function estimateNodeLabelExtent(node: ActivityNode): number {
  *
  * - Root `topological` `field_root` (or `track` when `partitions` are declared,
  *   mirroring `flowchart` swimlanes with `zone.lane` bands).
- * - `initial` / `finalFlow` → ink/`cross`-adorned `circle` pseudostates;
- *   `final` → an outer `circle` bullseye containing an ink-filled inner `circle`.
+ * - `initial` / `finalFlow` → ink / `cross`-adorned `circle` pseudostates;
+ *   `final` → a compact stop ring with a centered ink `dot` Glyph.
  * - `action` → rounded rectangle (`cornerRadius: radius.lg`); `decision` / `merge`
  *   → `diamond` (1:1 `{ 40, 40 }` when unlabeled); `fork` / `join` → thin `derived`
  *   bars spanning their branch Regions (`spanMode: "span"`, vertical in `LR`/`RL`).
@@ -576,41 +578,47 @@ export function compileActivityMacro(
       }
 
       case "final": {
-        const innerId = `reg_final_inner_${nodeId}`;
+        const dotGlyphId = `glyph_${nodeId}`;
         regions[regionId] = {
           id: regionId,
           kind: "region",
           zIndex: 10,
           semanticRole: node.semanticRole ?? "entity.primary",
           fieldId: rootFieldId,
-          definition: { mode: "parametric", shape: "circle" },
+          definition: {
+            mode: "parametric",
+            shape: "circle",
+            width: FINAL_DIAMETER,
+            height: FINAL_DIAMETER,
+          },
           clipChildren: false,
           ...(node.tokenOverrides ? { tokenOverrides: { ...node.tokenOverrides } } : {}),
           meta: baseMeta,
         };
-        regions[innerId] = {
-          id: innerId,
-          kind: "region",
-          zIndex: 11,
-          semanticRole: "entity.primary",
+        // The inner dot is a centered icon Glyph (never a routing obstacle), so the
+        // ring can stay compact with a natural gap — unlike a contained child
+        // Region, which the solver inflates by 10px and would force a wide ring.
+        glyphs[dotGlyphId] = {
+          id: dotGlyphId,
+          kind: "glyph",
+          zIndex: 12,
+          semanticRole: "glyph.icon.default",
           fieldId: rootFieldId,
-          definition: {
-            mode: "parametric",
-            shape: "circle",
-            width: FINAL_INNER_DIAMETER,
-            height: FINAL_INNER_DIAMETER,
+          content: { contentType: "vector_icon", iconKey: "dot", aspectRatio: 1 },
+          tokenOverrides: {
+            size: FINAL_DOT_SIZE,
+            fill: NEUTRAL_900,
+            stroke: NEUTRAL_900,
           },
-          clipChildren: false,
-          tokenOverrides: { ...INK_OVERRIDES },
-          meta: {
-            sourceMacro: "activity",
-            role: "final_inner",
-            nodeId,
-          },
+          meta: { sourceMacro: "activity", role: "final_dot", nodeId },
         };
-        // `space.sm` + a 10x10 inner keeps the ~13px ring margin above the solver's
-        // 10px obstacle inflation (Milestone-19 Finding 4).
-        pushContain(`cst_contain_${nodeId}`, [innerId], "space.sm");
+        constraints.push({
+          id: `cst_anchor_${nodeId}`,
+          type: "anchor",
+          entityId: dotGlyphId,
+          targetId: regionId,
+          position: "center",
+        });
         break;
       }
 

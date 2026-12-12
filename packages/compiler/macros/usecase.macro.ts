@@ -117,6 +117,7 @@ const KNOWN_ICON_KEYS: ReadonlySet<string> = new Set([
   "cpu",
   "cross",
   "database",
+  "dot",
   "file",
   "folder",
   "globe",

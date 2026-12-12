@@ -89,33 +89,34 @@ describe("Activity Macro Compiler (Milestone-19 §2)", () => {
       meta: { sourceMacro: "activity", kind: "initial", nodeId: "start" },
     });
 
-    // `final` — outer circle bullseye containing a 10x10 ink inner circle.
-    expect(graph.entities.regions.reg_final_done?.definition).toEqual({
-      mode: "parametric",
-      shape: "circle",
-    });
-    expect(graph.entities.regions.reg_final_inner_done).toMatchObject({
+    // `final` — a compact stop ring with a centered ink `dot` icon Glyph.
+    expect(graph.entities.regions.reg_final_done).toMatchObject({
       definition: {
         mode: "parametric",
         shape: "circle",
-        width: 10,
-        height: 10,
+        width: 22,
+        height: 22,
       },
+      meta: { sourceMacro: "activity", kind: "final", nodeId: "done" },
+    });
+    expect(graph.entities.glyphs.glyph_done).toMatchObject({
+      content: { contentType: "vector_icon", iconKey: "dot", aspectRatio: 1 },
       tokenOverrides: {
+        size: 12,
         fill: "{primitives.color.neutral.900}",
         stroke: "{primitives.color.neutral.900}",
       },
-      meta: { role: "final_inner", nodeId: "done" },
+      meta: { role: "final_dot", nodeId: "done" },
     });
     expect(
-      graph.operators.constraints.find((c) => c.id === "cst_contain_done")
+      graph.operators.constraints.find((c) => c.id === "cst_anchor_done")
     ).toMatchObject({
-      type: "contain",
-      parentRegionId: "reg_final_done",
-      childIds: ["reg_final_inner_done"],
-      layout: "stack_v",
-      paddingToken: "space.sm",
+      type: "anchor",
+      entityId: "glyph_done",
+      targetId: "reg_final_done",
+      position: "center",
     });
+    expect(graph.entities.regions.reg_final_inner_done).toBeUndefined();
 
     // `finalFlow` — circle hosting a `cross` icon (`space.xs` padding).
     expect(graph.entities.regions.reg_finalFlow_aborted?.definition).toEqual({
@@ -348,13 +349,12 @@ describe("Activity Macro Compiler (Milestone-19 §2)", () => {
     expect(fork.x).toBeCloseTo(branchLo, 1);
     expect(fork.x + fork.width).toBeCloseTo(branchHi, 1);
 
-    // The `final` bullseye keeps its inner circle inside the ring.
+    // The `final` dot Glyph sits at the ring center and the ring stays compact.
     const ring = solved.regions.reg_final_done!.bounds;
-    const inner = solved.regions.reg_final_inner_done!.bounds;
-    expect(inner.x).toBeGreaterThanOrEqual(ring.x);
-    expect(inner.y).toBeGreaterThanOrEqual(ring.y);
-    expect(inner.x + inner.width).toBeLessThanOrEqual(ring.x + ring.width + 1e-6);
-    expect(inner.y + inner.height).toBeLessThanOrEqual(ring.y + ring.height + 1e-6);
+    expect(ring.width).toBeCloseTo(22, 1);
+    const dot = solved.glyphs.glyph_done!.bounds;
+    expect(centerX(dot)).toBeCloseTo(centerX(ring), 1);
+    expect(centerY(dot)).toBeCloseTo(centerY(ring), 1);
 
     // Every routed path is finite/non-degenerate.
     for (const pathId of Object.keys(solved.paths).sort()) {
