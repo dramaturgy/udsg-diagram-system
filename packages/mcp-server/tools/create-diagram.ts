@@ -21,7 +21,7 @@ export const createDiagramInputSchema = {
   input: z
     .union([z.record(z.string(), z.unknown()), z.string()])
     .describe(
-      "Declarative UDSG Macro JSON ('flowchart', 'sequence', 'ring', 'tree', 'structure', or 'usecase') or raw UniversalDiagramSceneGraph JSON object."
+      "Declarative UDSG Macro JSON ('flowchart', 'sequence', 'ring', 'tree', 'structure', 'usecase', or 'activity') or raw UniversalDiagramSceneGraph JSON object."
     ),
   outputPath: z
     .string()
@@ -58,7 +58,7 @@ export interface CreateDiagramParams {
 export interface CreateDiagramMetadata extends DiagramArtifactMetadata {
   operation: "create_diagram";
   inputKind: "macro" | "scene_graph";
-  macro?: "flowchart" | "sequence" | "ring" | "tree" | "structure" | "usecase";
+  macro?: "flowchart" | "sequence" | "ring" | "tree" | "structure" | "usecase" | "activity";
 }
 
 export function executeCreateDiagram(
@@ -132,7 +132,7 @@ export function registerCreateDiagramTool(
     {
       title: "Create UDSG Diagram",
       description:
-        "Compile a declarative UDSG Macro ('flowchart', 'sequence', 'ring', 'tree', 'structure', or 'usecase') or atomic UniversalDiagramSceneGraph into <name>.udsg.json, solve layout deterministically across 4 passes, write <name>.svg and <name>.png, and return artifact metadata plus a base64 PNG image for visual verification.",
+        "Compile a declarative UDSG Macro ('flowchart', 'sequence', 'ring', 'tree', 'structure', 'usecase', or 'activity') or atomic UniversalDiagramSceneGraph into <name>.udsg.json, solve layout deterministically across 4 passes, write <name>.svg and <name>.png, and return artifact metadata plus a base64 PNG image for visual verification.",
       inputSchema: createDiagramInputSchema,
     },
     async (args): Promise<CallToolResult> => {

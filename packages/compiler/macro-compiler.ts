@@ -26,6 +26,10 @@ import {
   compileUseCaseMacro,
   type UseCaseMacroInput,
 } from "./macros/usecase.macro.js";
+import {
+  compileActivityMacro,
+  type ActivityMacroInput,
+} from "./macros/activity.macro.js";
 import { assertReferentialIntegrity } from "./patch-engine.js";
 
 export type MacroInput =
@@ -34,7 +38,8 @@ export type MacroInput =
   | RingMacroInput
   | TreeMacroInput
   | StructureMacroInput
-  | UseCaseMacroInput;
+  | UseCaseMacroInput
+  | ActivityMacroInput;
 
 /**
  * Type guard checking whether an input payload is a high-level UDSG Macro.
@@ -48,13 +53,14 @@ export function isMacroInput(value: unknown): value is MacroInput {
     macro === "ring" ||
     macro === "tree" ||
     macro === "structure" ||
-    macro === "usecase"
+    macro === "usecase" ||
+    macro === "activity"
   );
 }
 
 /**
  * Compiles a high-level domain Macro (`flowchart`, `sequence`, `ring`, `tree`,
- * `structure`, or `usecase`) into a normalized
+ * `structure`, `usecase`, or `activity`) into a normalized
  * `UniversalDiagramSceneGraph`, gating output through both Draft 2020-12 JSON Schema
  * validation (`udsg.schema.json`) and exhaustive `EntityID` referential integrity.
  */
@@ -84,6 +90,10 @@ export function compileMacro(input: MacroInput): UniversalDiagramSceneGraph {
     }
     case "usecase": {
       graph = compileUseCaseMacro(input);
+      break;
+    }
+    case "activity": {
+      graph = compileActivityMacro(input);
       break;
     }
     default: {
