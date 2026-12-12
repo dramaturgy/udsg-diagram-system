@@ -118,22 +118,21 @@ describe("Activity Macro Compiler (Milestone-19 §2)", () => {
     });
     expect(graph.entities.regions.reg_final_inner_done).toBeUndefined();
 
-    // `finalFlow` — circle hosting a `cross` icon (`space.xs` padding).
-    expect(graph.entities.regions.reg_finalFlow_aborted?.definition).toEqual({
-      mode: "parametric",
-      shape: "circle",
+    // `finalFlow` — a compact ring hosting a centered `cross` icon.
+    expect(graph.entities.regions.reg_finalFlow_aborted).toMatchObject({
+      definition: { mode: "parametric", shape: "circle", width: 22, height: 22 },
     });
     expect(graph.entities.glyphs.glyph_aborted).toMatchObject({
       content: { contentType: "vector_icon", iconKey: "cross", aspectRatio: 1 },
-      tokenOverrides: { size: 14 },
+      tokenOverrides: { size: 18 },
     });
     expect(
-      graph.operators.constraints.find((c) => c.id === "cst_contain_aborted")
+      graph.operators.constraints.find((c) => c.id === "cst_anchor_aborted")
     ).toMatchObject({
-      type: "contain",
-      parentRegionId: "reg_finalFlow_aborted",
-      childIds: ["glyph_aborted"],
-      paddingToken: "space.xs",
+      type: "anchor",
+      entityId: "glyph_aborted",
+      targetId: "reg_finalFlow_aborted",
+      position: "center",
     });
 
     // `action` — rounded rectangle (`radius.lg`) with a centered label.

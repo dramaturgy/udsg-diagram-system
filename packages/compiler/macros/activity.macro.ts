@@ -128,8 +128,10 @@ const UNLABELED_DIAMOND_SIZE = 40;
 const FINAL_DIAMETER = 22;
 /** Size of the `final` centered ink dot icon (px). */
 const FINAL_DOT_SIZE = 12;
-/** Size of the `finalFlow` `cross` icon (px). */
-const FINAL_FLOW_ICON_SIZE = 14;
+/** Intrinsic diameter of the `finalFlow` (abort) ring (px). */
+const FINAL_FLOW_DIAMETER = 22;
+/** Size of the `finalFlow` centered `cross` icon (px). */
+const FINAL_FLOW_ICON_SIZE = 18;
 /** Cross-axis thickness token for a `fork` / `join` synchronization bar. */
 const BAR_THICKNESS_TOKEN = "space.sm";
 
@@ -630,11 +632,18 @@ export function compileActivityMacro(
           zIndex: 10,
           semanticRole: node.semanticRole ?? "entity.primary",
           fieldId: rootFieldId,
-          definition: { mode: "parametric", shape: "circle" },
+          definition: {
+            mode: "parametric",
+            shape: "circle",
+            width: FINAL_FLOW_DIAMETER,
+            height: FINAL_FLOW_DIAMETER,
+          },
           clipChildren: false,
           ...(node.tokenOverrides ? { tokenOverrides: { ...node.tokenOverrides } } : {}),
           meta: baseMeta,
         };
+        // Matches `final`'s compact ring: an explicit circle with a centered
+        // `cross` icon Glyph (a contain would inflate the ring by `×√2`).
         glyphs[iconGlyphId] = {
           id: iconGlyphId,
           kind: "glyph",
@@ -645,7 +654,13 @@ export function compileActivityMacro(
           tokenOverrides: { size: FINAL_FLOW_ICON_SIZE },
           meta: { sourceMacro: "activity", role: "final_flow_icon", nodeId },
         };
-        pushContain(`cst_contain_${nodeId}`, [iconGlyphId], "space.xs");
+        constraints.push({
+          id: `cst_anchor_${nodeId}`,
+          type: "anchor",
+          entityId: iconGlyphId,
+          targetId: regionId,
+          position: "center",
+        });
         break;
       }
 
