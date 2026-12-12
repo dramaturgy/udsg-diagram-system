@@ -513,9 +513,15 @@ function detectPathCrossings(
 
 /**
  * Whether a routed Path belongs to a UML sequence diagram: it is a dashed
- * `connector.lifeline` stem itself, or one of its resolved targets is a
- * `connector.lifeline` Path or a `derived` activation-bar Region. These routings
- * are intentionally exempt from connector-length hygiene (`SHORT_SEGMENT`).
+ * `connector.lifeline` stem itself, or one of its endpoint reference lists (the
+ * ordered target fallbacks) resolves to a `connector.lifeline` Path or Region.
+ * These routings are intentionally exempt from connector-length hygiene
+ * (`SHORT_SEGMENT`) and keep the legacy deterministic label placement.
+ *
+ * A `derived` Region target alone no longer implies a UML sequence path — a
+ * general `derived` bar (fork/join, Gantt span) is only treated as sequence
+ * routing when the Path or one of its endpoints is a lifeline, so such bars
+ * remain subject to `SHORT_SEGMENT` and collision-aware label placement.
  */
 export function isUmlSequenceRoutedPath(
   sceneGraph: UniversalDiagramSceneGraph,
@@ -524,18 +530,21 @@ export function isUmlSequenceRoutedPath(
   const pathEntity = sceneGraph.entities.paths[routed.id];
   if (pathEntity?.semanticRole === "connector.lifeline") return true;
 
-  for (const targetId of [
+  const isLifelineRef = (refId: EntityID): boolean => {
+    const refPath = sceneGraph.entities.paths[refId];
+    if (refPath?.semanticRole === "connector.lifeline") return true;
+    const refRegion = sceneGraph.entities.regions[refId];
+    if (refRegion?.semanticRole === "connector.lifeline") return true;
+    return false;
+  };
+
+  const endpointRefs = [
+    ...(pathEntity?.start.targetIds ?? []),
+    ...(pathEntity?.end.targetIds ?? []),
     routed.resolvedStartTargetId,
     routed.resolvedEndTargetId,
-  ]) {
-    const refPath = sceneGraph.entities.paths[targetId];
-    if (refPath?.semanticRole === "connector.lifeline") return true;
-    const refRegion = sceneGraph.entities.regions[targetId];
-    if (refRegion?.definition.mode === "derived") return true;
-    if (refRegion?.semanticRole === "connector.lifeline") return true;
-  }
-
-  return false;
+  ];
+  return endpointRefs.some(isLifelineRef);
 }
 
 /**

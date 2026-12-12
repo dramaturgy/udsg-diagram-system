@@ -943,6 +943,41 @@ function solveTopologicalField(
   );
   const intervalTargetIds = new Set(intervals.map((c) => c.targetRegionId));
 
+  // §0 (M19): a `derived` Region targeted by a single `IntervalConstraint` is a
+  // "bridge node" (UML fork/join bar, Gantt span). Keep it in the Dagre graph as a
+  // thin node — `thickness` along its non-interval (thickness) axis, `0` along the
+  // interval (span) axis — so `upstream -> bar -> branches` ranks cleanly. Its
+  // interval axis is overwritten by `evaluateFieldIntervals` after `dagreLayout`;
+  // its non-interval axis is initialized from Dagre's solved center.
+  const intervalByRegion = new Map<
+    EntityID,
+    Array<{ axis: "x" | "y"; thickness: number }>
+  >();
+  for (const iv of intervals) {
+    const list = intervalByRegion.get(iv.targetRegionId) ?? [];
+    list.push({
+      axis: iv.axis,
+      thickness: resolver.resolveNumericToken(iv.thickness, 8),
+    });
+    intervalByRegion.set(iv.targetRegionId, list);
+  }
+  const bridgeNodeInfo = new Map<
+    EntityID,
+    { intervalAxis: "x" | "y"; thickness: number; width: number; height: number }
+  >();
+  for (const region of fieldRegions) {
+    if (region.definition.mode !== "derived") continue;
+    const list = intervalByRegion.get(region.id);
+    if (!list || list.length !== 1) continue;
+    const { axis, thickness } = list[0]!;
+    bridgeNodeInfo.set(region.id, {
+      intervalAxis: axis,
+      thickness,
+      width: axis === "x" ? 0 : thickness,
+      height: axis === "y" ? 0 : thickness,
+    });
+  }
+
   const offsets = sceneGraph.operators.constraints.filter(
     (c): c is OffsetConstraint =>
       c.type === "offset" &&
@@ -1029,10 +1064,23 @@ function solveTopologicalField(
   const nonFreeContainedRegionIds = collectNonFreeContainedRegionIds(sceneGraph);
   for (const region of fieldRegions) {
     if (
-      intervalTargetIds.has(region.id) ||
       nonFreeContainedRegionIds.has(region.id) ||
       mountedEntityIds.has(region.id)
     ) {
+      continue;
+    }
+    // §0 (M19): interval bridge nodes stay in the Dagre graph with a thin size so
+    // their upstream/downstream rank relationship is respected.
+    const bridge = bridgeNodeInfo.get(region.id);
+    if (bridge) {
+      g.setNode(region.id, {
+        label: region.id,
+        width: bridge.width,
+        height: bridge.height,
+      });
+      continue;
+    }
+    if (intervalTargetIds.has(region.id)) {
       continue;
     }
     const measured = pass1.regions.get(region.id)!;
@@ -1141,16 +1189,46 @@ function solveTopologicalField(
     return [...leaves].sort((a, b) => a.localeCompare(b))[0];
   };
 
+  // §0 (M19): map a Region living in a nested `Field` to the nearest ancestor
+  // Region that lives in the current field, walking `Field.parentRegionId` upward
+  // (cycle-guarded). Used by `resolveDagreEndpoint` to rank cross-boundary edges.
+  const resolveFieldAncestorRegionId = (
+    startId: EntityID
+  ): EntityID | undefined => {
+    let cursor: EntityID | undefined = startId;
+    const seen = new Set<EntityID>();
+    while (cursor && !seen.has(cursor)) {
+      seen.add(cursor);
+      const region: Region | undefined = sceneGraph.entities.regions[cursor];
+      if (!region) return undefined;
+      if (region.fieldId === field.id) return cursor;
+      const parentField: Field | undefined =
+        sceneGraph.entities.fields[region.fieldId];
+      cursor = parentField?.parentRegionId ?? undefined;
+    }
+    return undefined;
+  };
+
   const resolveDagreEndpoint = (
     targetIds: readonly EntityID[]
   ): EntityID | undefined => {
     for (const targetId of targetIds) {
       const base = resolveDagreTarget(targetId);
-      if (freeGroupIds.has(base)) {
-        const leaf = resolveGroupLeaf(base);
+      // §0 (M19): a target Region living in a nested `Field` has no Dagre node in
+      // this field's graph; walk `field.parentRegionId` up (cycle-guarded) to the
+      // nearest ancestor Region present in the current field and rank against it.
+      // Pass 4 still routes to the exact nested target across the `permeable` border.
+      let anchor: EntityID | undefined = base;
+      const baseRegion = sceneGraph.entities.regions[base];
+      if (baseRegion && baseRegion.fieldId !== field.id) {
+        anchor = resolveFieldAncestorRegionId(base);
+        if (!anchor) continue;
+      }
+      if (freeGroupIds.has(anchor)) {
+        const leaf = resolveGroupLeaf(anchor);
         if (leaf) return leaf;
-      } else if (g.hasNode(base)) {
-        return base;
+      } else if (g.hasNode(anchor)) {
+        return anchor;
       }
     }
     return undefined;
@@ -1182,7 +1260,50 @@ function solveTopologicalField(
 
   for (const region of fieldRegions) {
     const measured = pass1.regions.get(region.id)!;
-    if (freeGroupIds.has(region.id) || intervalTargetIds.has(region.id)) {
+    if (freeGroupIds.has(region.id)) {
+      regionBounds.set(region.id, {
+        x: fieldPad,
+        y: fieldPad,
+        width: measured.width,
+        height: measured.height,
+      });
+      continue;
+    }
+
+    // §0 (M19): initialize an interval bridge node's non-interval axis from Dagre's
+    // solved center; `evaluateFieldIntervals` overwrites the interval-owned axis.
+    const bridge = bridgeNodeInfo.get(region.id);
+    if (bridge) {
+      const dagreNode = g.node(region.id);
+      if (
+        dagreNode &&
+        Number.isFinite(dagreNode.x) &&
+        Number.isFinite(dagreNode.y)
+      ) {
+        regionBounds.set(region.id, {
+          x:
+            bridge.intervalAxis === "x"
+              ? fieldPad
+              : dagreNode.x - bridge.thickness / 2,
+          y:
+            bridge.intervalAxis === "y"
+              ? fieldPad
+              : dagreNode.y - bridge.thickness / 2,
+          width: bridge.intervalAxis === "x" ? 0 : bridge.thickness,
+          height: bridge.intervalAxis === "y" ? 0 : bridge.thickness,
+        });
+      } else {
+        regionBounds.set(region.id, {
+          x: fieldPad,
+          y: fieldPad,
+          width: measured.width,
+          height: measured.height,
+        });
+      }
+      continue;
+    }
+
+    if (intervalTargetIds.has(region.id)) {
       regionBounds.set(region.id, {
         x: fieldPad,
         y: fieldPad,
@@ -1322,6 +1443,20 @@ function solveTrackField(
       intervalTargetAxes.set(iv.targetRegionId, set);
     }
     set.add(iv.axis);
+  }
+
+  // §0 (M19): interval bridge nodes measure `0px` in Pass 1 (a `derived` Region
+  // with no `ContainConstraint`), so a `DistributeConstraint` / track band
+  // referencing a bar would otherwise resolve to a `0` node size. Fall back to the
+  // interval `thickness` (its only non-zero intrinsic extent) instead.
+  const intervalThicknessByRegion = new Map<EntityID, number>();
+  for (const iv of intervals) {
+    const t = resolver.resolveNumericToken(iv.thickness, 8);
+    const prev = intervalThicknessByRegion.get(iv.targetRegionId);
+    intervalThicknessByRegion.set(
+      iv.targetRegionId,
+      prev === undefined ? t : Math.max(prev, t)
+    );
   }
 
   const offsets = sceneGraph.operators.constraints.filter(
@@ -1492,9 +1627,16 @@ function solveTrackField(
           nodeIds.add(eid);
           if (!nodeSizes.has(eid)) {
             const rBox = regionBounds.get(eid);
+            const measuredSize = rBox
+              ? axis === "x"
+                ? rBox.width
+                : rBox.height
+              : 0;
             nodeSizes.set(
               eid,
-              rBox ? (axis === "x" ? rBox.width : rBox.height) : 0
+              measuredSize > 0
+                ? measuredSize
+                : (intervalThicknessByRegion.get(eid) ?? 0)
             );
           }
         }
@@ -1811,9 +1953,16 @@ function solveTrackField(
         dagNodes.add(key);
         if (!dagSizes.has(key)) {
           const rBox = regionBounds.get(eid);
+          const measuredSize = rBox
+            ? axis === "x"
+              ? rBox.width
+              : rBox.height
+            : 0;
           dagSizes.set(
             key,
-            rBox ? (axis === "x" ? rBox.width : rBox.height) : 0
+            measuredSize > 0
+              ? measuredSize
+              : (intervalThicknessByRegion.get(eid) ?? 0)
           );
         }
       }
