@@ -111,6 +111,21 @@ function isDiamondRegion(
   return reg?.definition.mode === "parametric" && reg.definition.shape === "diamond";
 }
 
+/**
+ * Whether a `Region` presents a single "pointed" cardinal attach point (its
+ * axis-aligned extreme at `t = 0.5`) rather than a flat face: `diamond` (sharp
+ * rhombus tips) plus `circle` / `ellipse` (a single tangent point per cardinal
+ * side). Used by the §1c collinear-snap guardrail so a straight connector aims
+ * at the shape's center cross-axis coordinate instead of an off-center midpoint.
+ */
+function hasPointedCardinalFace(
+  sceneGraph: UniversalDiagramSceneGraph,
+  regionId: EntityID
+): boolean {
+  const shape = parametricShape(sceneGraph, regionId);
+  return shape === "diamond" || shape === "circle" || shape === "ellipse";
+}
+
 function parametricShape(
   sceneGraph: UniversalDiagramSceneGraph,
   regionId: EntityID
@@ -2212,24 +2227,25 @@ function routeOrthogonalPath(
     if (Math.abs(startPt.y - endPt.y) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
         let preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
-        // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
-        const startIsDiamond =
-          isDiamondRegion(sceneGraph, startTargetId) && path.start.t === undefined;
-        const endIsDiamond =
-          isDiamondRegion(sceneGraph, endTargetId) && path.end.t === undefined;
-        if (startIsDiamond !== endIsDiamond && axial?.y === undefined) {
-          const diamondY = startIsDiamond ? startPt.y : endPt.y;
-          const flatId = startIsDiamond ? endTargetId : startTargetId;
+        // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
+        // when the opposite face is flat and covers it
+        const startIsPointed =
+          hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
+        const endIsPointed =
+          hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
+        if (startIsPointed !== endIsPointed && axial?.y === undefined) {
+          const pointedY = startIsPointed ? startPt.y : endPt.y;
+          const flatId = startIsPointed ? endTargetId : startTargetId;
           const flatReg = pass3Regions.get(flatId);
           if (
             flatReg &&
             hasFlatFace(sceneGraph, flatId, "left") &&
-            diamondY >= flatReg.bounds.y - 1e-4 &&
-            diamondY <= flatReg.bounds.y + flatReg.bounds.height + 1e-4 &&
-            diamondY >= overlapLo - 1e-4 &&
-            diamondY <= overlapHi + 1e-4
+            pointedY >= flatReg.bounds.y - 1e-4 &&
+            pointedY <= flatReg.bounds.y + flatReg.bounds.height + 1e-4 &&
+            pointedY >= overlapLo - 1e-4 &&
+            pointedY <= overlapHi + 1e-4
           ) {
-            preferredY = diamondY;
+            preferredY = pointedY;
           }
         }
         const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
@@ -2332,24 +2348,25 @@ function routeOrthogonalPath(
     if (Math.abs(startPt.x - endPt.x) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
         let preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
-        // §1c guardrail: keep a sharp diamond tip when the opposite face is flat and covers it
-        const startIsDiamond =
-          isDiamondRegion(sceneGraph, startTargetId) && path.start.t === undefined;
-        const endIsDiamond =
-          isDiamondRegion(sceneGraph, endTargetId) && path.end.t === undefined;
-        if (startIsDiamond !== endIsDiamond && axial?.x === undefined) {
-          const diamondX = startIsDiamond ? startPt.x : endPt.x;
-          const flatId = startIsDiamond ? endTargetId : startTargetId;
+        // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
+        // when the opposite face is flat and covers it
+        const startIsPointed =
+          hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
+        const endIsPointed =
+          hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
+        if (startIsPointed !== endIsPointed && axial?.x === undefined) {
+          const pointedX = startIsPointed ? startPt.x : endPt.x;
+          const flatId = startIsPointed ? endTargetId : startTargetId;
           const flatReg = pass3Regions.get(flatId);
           if (
             flatReg &&
             hasFlatFace(sceneGraph, flatId, "top") &&
-            diamondX >= flatReg.bounds.x - 1e-4 &&
-            diamondX <= flatReg.bounds.x + flatReg.bounds.width + 1e-4 &&
-            diamondX >= overlapLo - 1e-4 &&
-            diamondX <= overlapHi + 1e-4
+            pointedX >= flatReg.bounds.x - 1e-4 &&
+            pointedX <= flatReg.bounds.x + flatReg.bounds.width + 1e-4 &&
+            pointedX >= overlapLo - 1e-4 &&
+            pointedX <= overlapHi + 1e-4
           ) {
-            preferredX = diamondX;
+            preferredX = pointedX;
           }
         }
         const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
