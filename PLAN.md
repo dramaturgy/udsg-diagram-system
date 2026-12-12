@@ -1729,7 +1729,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-20 — `v1.3.4` `communication` / `timing` Macros & Interaction Overview Polish | status: PLAN
 
-**Commit:** `5070a08` (Plan refinement)
+**Commit:** `5070a08` (Plan refinement) · `36af6a2` (Session 1 `communication` macro)
 
 > **Hardened (plan review).** Read-only probes against the built `v1.3.3` packages disproved two naive assumptions in the original stub: (1) emitting one `orthogonal` `Path` per message in `communication` fails on bidirectional/multi-message pairs (`PATH_CROSSING` + `LABEL_OVERLAP` + inverted Dagre ranking + self-loop `PATH_COLLINEAR_OVERLAP`), whereas UML 2.5's **one link per unordered pair + stacked directional message labels** solves `warnings: []` with zero solver changes; (2) `timing`'s `x`/`y` track-and-interval grid trips `REGION_OVERLAP` if `x` tick spacers use `zone.lane`, collapses tick hairlines at `thickness: 0` or triggers `SEGMENT_ON_BORDER` at `thickness: 1`, triggers `SHORT_SEGMENT` on same-level consecutive states or `< 48px` level tracks, and clips pulse labels unless tick track widths cover spanned label widths. In addition, M19 already added `ref` to `examples/uml-activity.*` and `SKILL.md`, so §3 scopes a dedicated multi-`ref` **Interaction Overview** recipe + routing/catalog polish (2 new goldens total → 12). Split into **3 self-contained sessions** below.
 
@@ -1769,7 +1769,9 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ### Implementation Plan
 
-#### 1. `communication` Macro (`packages/compiler/macros/communication.macro.ts`) [Session 1] | status: TODO
+#### 1. `communication` Macro (`packages/compiler/macros/communication.macro.ts`) [Session 1] | status: DONE
+
+> **Session 1 complete — commit `36af6a2`.** Re-confirmed Finding #1 via read-only probes against built `v1.3.3` `dist/` (`Comm-1` inverted Dagre ranking + self-loop `PATH_COLLINEAR_OVERLAP` vs. `Comm-2`/`Comm-3` grouped unordered-pair links solving cleanly with `warnings: []`). Implemented `packages/compiler/macros/communication.macro.ts` and wired `"communication"` into `packages/compiler/macro-compiler.ts`, `packages/compiler/index.ts`, MCP unions/descriptions (`packages/mcp-server/tools/create-diagram.ts`, `shared.ts`), and both `Supported macros:` error strings (`packages/cli/udsg.ts`, `packages/mcp-server/tools/shared.ts`); added `packages/compiler/__tests__/communication.macro.test.ts` (6 tests) and visually inspected `/tmp/opencode/` PNGs (`blueprint-light` `LR` + `blueprint-dark` `TB`, actors, underlined objects, `‹stereotype›` + icon header rows, bidirectional `→`/`←` and `↓`/`↑` stacked labels, 3-message stack, and multi-message self-calls). Full gate: `npm run build` + `npm run typecheck` clean; `npm test` **33 files / 304 tests** (baseline 32/298); `npm run test:schema` **21 tests**; `npm run test:golden` **10 fixtures** (all 10 byte-identical). All versions stay `v1.3.3`; `timing` (`§2`), `examples/`, docs (`§3`/`§4`), and version bump (`§5`) deferred to Sessions 2–3.
 
 - **Input (`CommunicationMacroInput`):**
   ```ts
