@@ -1,0 +1,40 @@
+{
+  "macro": "state",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    {
+      "id": "idle",
+      "kind": "state",
+      "label": "Idle",
+      "entry": "initialize",
+      "exit": "teardown",
+      "do": ["poll", "ping"]
+    },
+    { "id": "check", "kind": "choice" },
+    { "id": "resume", "kind": "history" },
+    { "id": "resume_deep", "kind": "history", "deep": true },
+    {
+      "id": "processing",
+      "kind": "composite",
+      "label": "Processing",
+      "entry": "acquire lock",
+      "children": [
+        { "id": "validate", "kind": "state", "label": "Validate" },
+        { "id": "commit", "kind": "state", "label": "Commit", "do": "write" }
+      ]
+    },
+    { "id": "done", "kind": "final" }
+  ],
+  "transitions": [
+    { "from": "start", "to": "idle" },
+    { "from": "idle", "to": "check", "label": "ready" },
+    { "from": "check", "to": "processing", "label": "[valid]", "fromPort": "bottom" },
+    { "from": "check", "to": "resume", "label": "[resume]", "fromPort": "right" },
+    { "from": "processing", "to": "done" },
+    { "from": "validate", "to": "commit" },
+    { "from": "commit", "to": "validate", "label": "retry" },
+    { "from": "idle", "to": "idle", "label": "timeout" }
+  ]
+}

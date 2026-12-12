@@ -1,0 +1,38 @@
+{
+  "macro": "activity",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "receive", "kind": "action", "label": "Receive Order" },
+    { "id": "check", "kind": "decision", "label": "In Stock?" },
+    { "id": "ship", "kind": "action", "label": "Ship Order" },
+    { "id": "backorder", "kind": "action", "label": "Create Backorder" },
+    { "id": "merge_stock", "kind": "merge" },
+    { "id": "fork1", "kind": "fork" },
+    { "id": "invoice", "kind": "action", "label": "Send Invoice" },
+    { "id": "notify", "kind": "action", "label": "Notify Customer" },
+    { "id": "join1", "kind": "join" },
+    { "id": "confirm", "kind": "ref", "ref": "Confirm Payment" },
+    { "id": "delivered", "kind": "decision", "label": "Delivered?" },
+    { "id": "done", "kind": "final" },
+    { "id": "aborted", "kind": "finalFlow" }
+  ],
+  "flows": [
+    { "from": "start", "to": "receive" },
+    { "from": "receive", "to": "check" },
+    { "from": "check", "to": "ship", "label": "[yes]", "fromPort": "bottom" },
+    { "from": "check", "to": "backorder", "label": "[no]", "fromPort": "right" },
+    { "from": "ship", "to": "merge_stock" },
+    { "from": "backorder", "to": "merge_stock" },
+    { "from": "merge_stock", "to": "fork1" },
+    { "from": "fork1", "to": "invoice" },
+    { "from": "fork1", "to": "notify" },
+    { "from": "invoice", "to": "join1" },
+    { "from": "notify", "to": "join1" },
+    { "from": "join1", "to": "confirm" },
+    { "from": "confirm", "to": "delivered" },
+    { "from": "delivered", "to": "done", "label": "[yes]", "fromPort": "bottom" },
+    { "from": "delivered", "to": "aborted", "label": "[no]", "fromPort": "right" }
+  ]
+}

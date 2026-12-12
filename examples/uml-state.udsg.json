@@ -1,0 +1,750 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "state"
+        }
+      },
+      "field_state_processing": {
+        "id": "field_state_processing",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": "reg_state_processing",
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "state",
+          "role": "composite_field",
+          "nodeId": "processing"
+        }
+      }
+    },
+    "regions": {
+      "reg_init_start": {
+        "id": "reg_init_start",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 20,
+          "height": 20
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "{primitives.color.neutral.900}",
+          "stroke": "{primitives.color.neutral.900}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "start",
+          "kind": "initial"
+        }
+      },
+      "reg_state_idle": {
+        "id": "reg_state_idle",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.lg}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "idle",
+          "kind": "state"
+        }
+      },
+      "reg_choice_check": {
+        "id": "reg_choice_check",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "diamond",
+          "width": 40,
+          "height": 40
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "check",
+          "kind": "choice"
+        }
+      },
+      "reg_hist_resume": {
+        "id": "reg_hist_resume",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "resume",
+          "kind": "history",
+          "deep": false
+        }
+      },
+      "reg_hist_resume_deep": {
+        "id": "reg_hist_resume_deep",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "resume_deep",
+          "kind": "history",
+          "deep": true
+        }
+      },
+      "reg_state_processing": {
+        "id": "reg_state_processing",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "processing",
+          "kind": "composite",
+          "role": "composite_state"
+        }
+      },
+      "reg_state_validate": {
+        "id": "reg_state_validate",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_state_processing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.lg}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "validate",
+          "kind": "state"
+        }
+      },
+      "reg_state_commit": {
+        "id": "reg_state_commit",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_state_processing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.lg}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "commit",
+          "kind": "state"
+        }
+      },
+      "reg_final_done": {
+        "id": "reg_final_done",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 22,
+          "height": 22
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "done",
+          "kind": "final"
+        }
+      }
+    },
+    "paths": {
+      "path_start_to_idle": {
+        "id": "path_start_to_idle",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_init_start"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_idle"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "start_to_idle",
+          "from": "start",
+          "to": "idle",
+          "selfTransition": false
+        }
+      },
+      "path_idle_to_check": {
+        "id": "path_idle_to_check",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_idle"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_choice_check"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "idle_to_check",
+          "from": "idle",
+          "to": "check",
+          "selfTransition": false
+        }
+      },
+      "path_check_to_processing": {
+        "id": "path_check_to_processing",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_choice_check"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_processing"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "check_to_processing",
+          "from": "check",
+          "to": "processing",
+          "selfTransition": false
+        }
+      },
+      "path_check_to_resume": {
+        "id": "path_check_to_resume",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_choice_check"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_hist_resume"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "check_to_resume",
+          "from": "check",
+          "to": "resume",
+          "selfTransition": false
+        }
+      },
+      "path_processing_to_done": {
+        "id": "path_processing_to_done",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_processing"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_final_done"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "processing_to_done",
+          "from": "processing",
+          "to": "done",
+          "selfTransition": false
+        }
+      },
+      "path_validate_to_commit": {
+        "id": "path_validate_to_commit",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_state_processing",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_validate"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_commit"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "validate_to_commit",
+          "from": "validate",
+          "to": "commit",
+          "selfTransition": false
+        }
+      },
+      "path_commit_to_validate": {
+        "id": "path_commit_to_validate",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_state_processing",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_commit"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_validate"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "commit_to_validate",
+          "from": "commit",
+          "to": "validate",
+          "selfTransition": false
+        }
+      },
+      "path_idle_to_idle": {
+        "id": "path_idle_to_idle",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_idle"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_idle"
+          ],
+          "port": "right"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "idle_to_idle",
+          "from": "idle",
+          "to": "idle",
+          "selfTransition": true
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_state_idle": {
+        "id": "glyph_state_idle",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Idle",
+          "align": "center"
+        }
+      },
+      "glyph_actions_idle": {
+        "id": "glyph_actions_idle",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "entry / initialize\nexit / teardown\ndo / poll\ndo / ping",
+          "align": "left"
+        }
+      },
+      "glyph_hist_resume": {
+        "id": "glyph_hist_resume",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "H",
+          "align": "center"
+        }
+      },
+      "glyph_hist_resume_deep": {
+        "id": "glyph_hist_resume_deep",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "H*",
+          "align": "center"
+        }
+      },
+      "glyph_state_processing": {
+        "id": "glyph_state_processing",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Processing",
+          "align": "center"
+        }
+      },
+      "glyph_actions_processing": {
+        "id": "glyph_actions_processing",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "entry / acquire lock",
+          "align": "left"
+        }
+      },
+      "glyph_state_validate": {
+        "id": "glyph_state_validate",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_state_processing",
+        "content": {
+          "contentType": "text",
+          "text": "Validate",
+          "align": "center"
+        }
+      },
+      "glyph_state_commit": {
+        "id": "glyph_state_commit",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_state_processing",
+        "content": {
+          "contentType": "text",
+          "text": "Commit",
+          "align": "center"
+        }
+      },
+      "glyph_actions_commit": {
+        "id": "glyph_actions_commit",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_state_processing",
+        "content": {
+          "contentType": "text",
+          "text": "do / write",
+          "align": "left"
+        }
+      },
+      "glyph_final_dot_done": {
+        "id": "glyph_final_dot_done",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "dot",
+          "aspectRatio": 1
+        },
+        "tokenOverrides": {
+          "size": 12,
+          "fill": "{primitives.color.neutral.900}",
+          "stroke": "{primitives.color.neutral.900}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "role": "final_dot",
+          "nodeId": "done"
+        }
+      },
+      "glyph_edge_idle_to_check": {
+        "id": "glyph_edge_idle_to_check",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "ready",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_processing": {
+        "id": "glyph_edge_check_to_processing",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "[valid]",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_resume": {
+        "id": "glyph_edge_check_to_resume",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "[resume]",
+          "align": "center"
+        }
+      },
+      "glyph_edge_commit_to_validate": {
+        "id": "glyph_edge_commit_to_validate",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_state_processing",
+        "content": {
+          "contentType": "text",
+          "text": "retry",
+          "align": "center"
+        }
+      },
+      "glyph_edge_idle_to_idle": {
+        "id": "glyph_edge_idle_to_idle",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "timeout",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_idle",
+        "type": "contain",
+        "parentRegionId": "reg_state_idle",
+        "childIds": [
+          "glyph_state_idle",
+          "glyph_actions_idle"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_resume",
+        "type": "contain",
+        "parentRegionId": "reg_hist_resume",
+        "childIds": [
+          "glyph_hist_resume"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_resume_deep",
+        "type": "contain",
+        "parentRegionId": "reg_hist_resume_deep",
+        "childIds": [
+          "glyph_hist_resume_deep"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_processing",
+        "type": "contain",
+        "parentRegionId": "reg_state_processing",
+        "childIds": [
+          "glyph_state_processing",
+          "glyph_actions_processing"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_validate",
+        "type": "contain",
+        "parentRegionId": "reg_state_validate",
+        "childIds": [
+          "glyph_state_validate"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_commit",
+        "type": "contain",
+        "parentRegionId": "reg_state_commit",
+        "childIds": [
+          "glyph_state_commit",
+          "glyph_actions_commit"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_anchor_done",
+        "type": "anchor",
+        "entityId": "glyph_final_dot_done",
+        "targetId": "reg_final_done",
+        "position": "center"
+      },
+      {
+        "id": "cst_anchor_edge_idle_to_check",
+        "type": "anchor",
+        "entityId": "glyph_edge_idle_to_check",
+        "targetId": "path_idle_to_check",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_check_to_processing",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_processing",
+        "targetId": "path_check_to_processing",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_check_to_resume",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_resume",
+        "targetId": "path_check_to_resume",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_commit_to_validate",
+        "type": "anchor",
+        "entityId": "glyph_edge_commit_to_validate",
+        "targetId": "path_commit_to_validate",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_idle_to_idle",
+        "type": "anchor",
+        "entityId": "glyph_edge_idle_to_idle",
+        "targetId": "path_idle_to_idle",
+        "position": 0.5
+      }
+    ]
+  }
+}

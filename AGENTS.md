@@ -8,7 +8,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ## 1. Core Engine Invariants
 
-1. **Declarative Layout & Pure Determinism:** Never hardcode raw `(x, y)` coordinates, pixel sizes, or manual SVG paths in macros or fixtures—express layouts via Macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`) or `SpatialConstraint`s (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`). The 4-pass solver (`packages/solver/`) must stay pure, synchronous, and byte-deterministic (`1e-2` coordinate rounding, `-0` normalized to `0`, zero input mutation).
+1. **Declarative Layout & Pure Determinism:** Never hardcode raw `(x, y)` coordinates, pixel sizes, or manual SVG paths in macros or fixtures—express layouts via Macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`, `usecase`, `activity`, `state`) or `SpatialConstraint`s (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`). The 4-pass solver (`packages/solver/`) must stay pure, synchronous, and byte-deterministic (`1e-2` coordinate rounding, `-0` normalized to `0`, zero input mutation).
 2. **Token-Driven Styling Only:** Resolve visual styles through `DesignTokenResolver` + `semanticRole` (`entity.primary` = neutral surface card; `entity.accent` = theme highlight color). Reserve `tokenOverrides` for explicit entity-level overrides.
 3. **No Domain Leakage in Core:** Domain-specific abstractions belong exclusively in `packages/compiler/macros/`. Never add diagram-type or ID-matching hacks inside `packages/solver/` or `packages/renderer/`.
 4. **Sidecar & Additive Schema Contract:** Every example/test render (`<name>.svg` / `<name>.png`) keeps its companion `<name>.udsg.json` (`UniversalDiagramSceneGraph.version` stays `"1.0.0"` for additive schema changes) and patches losslessly via RFC 6902 (`packages/compiler/patch-engine.ts`).
@@ -21,14 +21,14 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, and 4-pass solver.
 - `packages/schema/` (`@udsg/schema`) — `udsg.types.ts`, `udsg.schema.json`, and `Ajv2020` `validator.ts`.
 - `packages/tokens/` (`@udsg/tokens`) — `token-resolver.ts`, `theme-catalog.ts`, `token.schema.json`, and 4 built-in themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
-- `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`).
+- `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`, `usecase`, `activity`, `state`).
 - `packages/solver/` (`@udsg/solver`) — Pure 4-pass layout engine (`pass1-measure.ts`, `pass2-fields.ts`, `pass3-booleans.ts`, `pass4-routing.ts`, `geometry.ts`, `solver.ts`) and post-layout health diagnostics (`diagnostics.ts`).
 - `packages/renderer/` (`@udsg/renderer`) — Deterministic `svg-renderer.ts`, `@resvg/resvg-js` `png-renderer.ts`, `icons.ts`, bundled OFL static fonts (`fonts/`), and `__tests__/skill-recipes.test.ts`.
 - `packages/cli/` (`@udsg/cli`) — Standalone `udsg` CLI (`compile`, `patch`, `render`, `validate`).
 - `packages/mcp-server/` (`@udsg/mcp-server`) — Local stdio MCP server (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/opencode-plugin/` (`opencode-plugin-udsg`) — Self-contained distributable OpenCode V2/V1 plugin (`src/index.ts`, `build.mjs`) bundling `dist/mcp-server.js`, `dist/cli.js`, `fonts/`, and `skills/universal-diagram/`.
 - `skills/universal-diagram/` — Canonical agent skill (`SKILL.md`, `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`, `scripts/validate-and-render.sh`).
-- `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`) and `__tests__/golden.test.ts`.
+- `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `class-model`, `uml-usecase`, `uml-activity`, `uml-state`) and `__tests__/golden.test.ts`.
 - Root configs — `package.json`, `tsconfig.json`, `tsconfig.base.json`, `tsconfig.test.json`, `vitest.config.mts`, `opencode.json`, `.claude-plugin/plugin.json`.
 
 ---
@@ -44,7 +44,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 ## 4. Mandatory Engineering Guardrails & Sync Checklists
 
 ### Golden Fixture & Test Integrity
-- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`, `sequence-fragments.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate goldens when explicitly scoped by a milestone **or** an intentional user-requested renderer/asset change (e.g., SVG `@font-face` embedding, font upgrades, or theme changes) where the output diff is expected, verified, and visually inspected in `.png` (keeping `examples/__tests__/golden.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` aligned).
+- **Golden Fixture Immutability (`examples/`):** Never regenerate existing golden fixtures (`auth-sequence.*`, `live-test.*`, `self-improving-loop.*`, `mlops-delivery-loop.*`, `org-chart.*`, `sequence-fragments.*`, `class-model.*`, `uml-usecase.*`, `uml-activity.*`, `uml-state.*`) to make failing tests pass—fix the compiler/solver regression instead. Only add or regenerate goldens when explicitly scoped by a milestone **or** an intentional user-requested renderer/asset change (e.g., SVG `@font-face` embedding, font upgrades, or theme changes) where the output diff is expected, verified, and visually inspected in `.png` (keeping `examples/__tests__/golden.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` aligned).
 - **Never Weaken Tests:** Do not relax thresholds, assertions, or warning checks to hide regressions.
 
 ### Diagnostic Discipline

@@ -1,6 +1,6 @@
-# UDSG Atomic Layout Recipes (`v1.3.2` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.3.3` — Non-Macro Snippets)
 
-Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"`, `"structure"`, `"sequence"`, `"ring"`, and `"tree"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
+Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"`, `"structure"`, `"sequence"`, `"ring"`, `"tree"`, `"usecase"`, `"activity"`, and `"state"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
 ---
 
@@ -837,3 +837,121 @@ Lead with the `structure` macro for UML **structure** diagrams — the *class / 
 ```
 
 > **Notes:** `compartments[]` entries are flush `stack_v` bands under a transparent `reg_node_<id>` frame that paints the crisp outer border on top; omit `compartments` for a single name compartment. `stereotype` overrides the auto `‹kind›` line (`""` suppresses it), and an `icon` + stereotype compose an icon+name header row. A node may not declare both `compartments` and `parent` children. Use `fromPort` / `toPort` to steer relationship faces (e.g. exit a right face when the target ranks laterally). See `references/macros-catalog.md` for the full `structure` schema, all 11 kinds, all 10 relationship presets, `ports[]`, `tabs`, `notes[]`, and deterministic IDs.
+
+---
+
+## 12. UML Use Case Diagrams (`usecase` macro)
+
+Lead with the `usecase` macro for UML **use case** diagrams. Actors render as transparent icon stacks (a `person` icon over a name), use cases as labelled `shape: "ellipse"` regions inside a dashed `zone.boundary` system frame, and relationships as orthogonal paths. Default direction is `"LR"` (actor-left / system-center / actor-right). A `side: "right"` actor is ranked to the right via an `usecase -> actor` edge.
+
+```json
+{
+  "macro": "usecase",
+  "themeId": "blueprint-light",
+  "system": { "id": "shop", "label": "Online Shopping System" },
+  "direction": "LR",
+  "actors": [
+    { "id": "customer", "label": "Customer", "icon": "person" },
+    { "id": "payment_gateway", "label": "Payment Gateway", "side": "right", "icon": "globe" }
+  ],
+  "usecases": [
+    { "id": "browse", "label": "Browse Catalog" },
+    { "id": "checkout", "label": "Checkout" },
+    { "id": "pay", "label": "Pay" }
+  ],
+  "relationships": [
+    { "from": "customer", "to": "browse", "kind": "association" },
+    { "from": "customer", "to": "checkout", "kind": "association" },
+    { "from": "checkout", "to": "pay", "kind": "include" },
+    { "from": "pay", "to": "payment_gateway", "kind": "association" },
+    { "from": "checkout", "to": "browse", "kind": "extend" },
+    { "from": "browse", "to": "pay", "kind": "generalization" }
+  ]
+}
+```
+
+> **Notes:** `include` / `extend` are dashed `arrow_open` with default `‹include›` / `‹extend›` labels; `generalization` is a solid `triangle_hollow`. A system boundary with no use cases is rejected — omit `system` to place use cases at the root field. See `references/macros-catalog.md` for the full `usecase` schema and deterministic IDs.
+
+---
+
+## 13. UML Activity Diagrams & Interaction Overviews (`activity` macro)
+
+Lead with the `activity` macro for UML **activity** diagrams. It emits rounded `action`s, `decision` / `merge` diamonds, thin `fork` / `join` bars, an ink `initial` circle, a bullseye `final` and a crossed `finalFlow`, and opaque `ref` frames — a `ref` frame is the **Interaction Overview** node. Omit `start.port` / `end.port` on bar connectors so Pass 4 spreads them across the bar.
+
+```json
+{
+  "macro": "activity",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "receive", "kind": "action", "label": "Receive Order" },
+    { "id": "check", "kind": "decision", "label": "In Stock?" },
+    { "id": "ship", "kind": "action", "label": "Ship Order" },
+    { "id": "fork1", "kind": "fork" },
+    { "id": "invoice", "kind": "action", "label": "Send Invoice" },
+    { "id": "notify", "kind": "action", "label": "Notify Customer" },
+    { "id": "join1", "kind": "join" },
+    { "id": "confirm", "kind": "ref", "ref": "Confirm Payment" },
+    { "id": "done", "kind": "final" },
+    { "id": "aborted", "kind": "finalFlow" }
+  ],
+  "flows": [
+    { "from": "start", "to": "receive" },
+    { "from": "receive", "to": "check" },
+    { "from": "check", "to": "ship", "label": "[yes]", "fromPort": "bottom" },
+    { "from": "ship", "to": "fork1" },
+    { "from": "fork1", "to": "invoice" },
+    { "from": "fork1", "to": "notify" },
+    { "from": "invoice", "to": "join1" },
+    { "from": "notify", "to": "join1" },
+    { "from": "join1", "to": "confirm" },
+    { "from": "confirm", "to": "done" }
+  ]
+}
+```
+
+> **Notes:** `label` is optional for pseudostates, bars, and unlabeled diamonds. A bar requires `>= 1` incoming **and** outgoing flow. Add `partitions[]` (with a `partitionId` on every node) to switch to `track` swimlanes. See `references/macros-catalog.md` for the full `activity` schema, all 9 kinds, and deterministic IDs.
+
+---
+
+## 14. UML State Machine Diagrams (`state` macro)
+
+Lead with the `state` macro for UML **statecharts**. `state` nodes render rounded rects with `entry` / `exit` / `do` action lines; `initial` / `final` / `choice` / `history` (`H` / `H*`) are pseudostates; `composite` states nest a `permeable` `topological` child field behind a reserved header band. A self-transition defaults a right-face loop.
+
+```json
+{
+  "macro": "state",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "idle", "kind": "state", "label": "Idle", "entry": "initialize", "exit": "teardown", "do": ["poll", "ping"] },
+    { "id": "check", "kind": "choice" },
+    { "id": "resume", "kind": "history" },
+    {
+      "id": "processing",
+      "kind": "composite",
+      "label": "Processing",
+      "entry": "acquire lock",
+      "children": [
+        { "id": "validate", "kind": "state", "label": "Validate" },
+        { "id": "commit", "kind": "state", "label": "Commit", "do": "write" }
+      ]
+    },
+    { "id": "done", "kind": "final" }
+  ],
+  "transitions": [
+    { "from": "start", "to": "idle" },
+    { "from": "idle", "to": "check", "label": "ready" },
+    { "from": "check", "to": "processing", "label": "[valid]", "fromPort": "bottom" },
+    { "from": "check", "to": "resume", "label": "[resume]", "fromPort": "right" },
+    { "from": "processing", "to": "done" },
+    { "from": "validate", "to": "commit" },
+    { "from": "commit", "to": "validate", "label": "retry" },
+    { "from": "idle", "to": "idle", "label": "timeout" }
+  ]
+}
+```
+
+> **Notes:** `entry` / `exit` / `do` accept `string | string[]` and are valid on `state` / `composite` only. Cross-hierarchy transitions (root ↔ nested child) resolve their `Path.fieldId` to the lowest common ancestor field. **Deferred:** orthogonal composite-state regions (a nested `track` field) are not supported — a composite hosts a single nested `topological` field. See `references/macros-catalog.md` for the full `state` schema and deterministic IDs.

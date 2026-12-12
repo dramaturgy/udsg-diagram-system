@@ -1,4 +1,4 @@
-# UDSG Scene Graph Specification (`v1.3.2`)
+# UDSG Scene Graph Specification (`v1.3.3`)
 
 This reference mirrors `packages/schema/udsg.schema.json` (JSON Schema Draft 2020-12) and `packages/compiler/patch-engine.ts` referential integrity invariants. All schemas enforce `"additionalProperties": false` / `"unevaluatedProperties": false`—unknown or misspelled keys are rejected.
 

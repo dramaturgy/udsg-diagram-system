@@ -1,0 +1,23 @@
+{
+  "macro": "usecase",
+  "themeId": "blueprint-light",
+  "system": { "id": "shop", "label": "Online Shopping System" },
+  "direction": "LR",
+  "actors": [
+    { "id": "customer", "label": "Customer", "icon": "person" },
+    { "id": "payment_gateway", "label": "Payment Gateway", "side": "right", "icon": "globe" }
+  ],
+  "usecases": [
+    { "id": "browse", "label": "Browse Catalog" },
+    { "id": "checkout", "label": "Checkout" },
+    { "id": "pay", "label": "Pay" }
+  ],
+  "relationships": [
+    { "from": "customer", "to": "browse", "kind": "association" },
+    { "from": "customer", "to": "checkout", "kind": "association" },
+    { "from": "checkout", "to": "pay", "kind": "include" },
+    { "from": "pay", "to": "payment_gateway", "kind": "association" },
+    { "from": "checkout", "to": "browse", "kind": "extend" },
+    { "from": "browse", "to": "pay", "kind": "generalization" }
+  ]
+}

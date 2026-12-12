@@ -1,0 +1,536 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "LR",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "usecase"
+        }
+      }
+    },
+    "regions": {
+      "reg_actor_customer": {
+        "id": "reg_actor_customer",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "actor",
+          "actorId": "customer",
+          "side": "left"
+        }
+      },
+      "reg_actor_payment_gateway": {
+        "id": "reg_actor_payment_gateway",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "actor",
+          "actorId": "payment_gateway",
+          "side": "right"
+        }
+      },
+      "reg_uc_browse": {
+        "id": "reg_uc_browse",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "ellipse"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "usecase",
+          "usecaseId": "browse"
+        }
+      },
+      "reg_uc_checkout": {
+        "id": "reg_uc_checkout",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "ellipse"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "usecase",
+          "usecaseId": "checkout"
+        }
+      },
+      "reg_uc_pay": {
+        "id": "reg_uc_pay",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "ellipse"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "usecase",
+          "usecaseId": "pay"
+        }
+      },
+      "reg_system": {
+        "id": "reg_system",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "system_boundary",
+          "systemId": "shop"
+        }
+      }
+    },
+    "paths": {
+      "path_customer_to_browse": {
+        "id": "path_customer_to_browse",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_actor_customer"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_browse"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "customer_to_browse",
+          "from": "customer",
+          "to": "browse",
+          "kind": "association"
+        }
+      },
+      "path_customer_to_checkout": {
+        "id": "path_customer_to_checkout",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_actor_customer"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_checkout"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "customer_to_checkout",
+          "from": "customer",
+          "to": "checkout",
+          "kind": "association"
+        }
+      },
+      "path_checkout_to_pay": {
+        "id": "path_checkout_to_pay",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_uc_checkout"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_pay"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}"
+        },
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "checkout_to_pay",
+          "from": "checkout",
+          "to": "pay",
+          "kind": "include"
+        }
+      },
+      "path_pay_to_payment_gateway": {
+        "id": "path_pay_to_payment_gateway",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_uc_pay"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_actor_payment_gateway"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "pay_to_payment_gateway",
+          "from": "pay",
+          "to": "payment_gateway",
+          "kind": "association"
+        }
+      },
+      "path_checkout_to_browse": {
+        "id": "path_checkout_to_browse",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_uc_checkout"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_browse"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}"
+        },
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "checkout_to_browse",
+          "from": "checkout",
+          "to": "browse",
+          "kind": "extend"
+        }
+      },
+      "path_browse_to_pay": {
+        "id": "path_browse_to_pay",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_uc_browse"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_pay"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "triangle_hollow",
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "browse_to_pay",
+          "from": "browse",
+          "to": "pay",
+          "kind": "generalization"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_icon_customer": {
+        "id": "glyph_icon_customer",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "person",
+          "aspectRatio": 1
+        },
+        "tokenOverrides": {
+          "size": 28
+        }
+      },
+      "glyph_actor_customer": {
+        "id": "glyph_actor_customer",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Customer",
+          "align": "center"
+        }
+      },
+      "glyph_icon_payment_gateway": {
+        "id": "glyph_icon_payment_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "globe",
+          "aspectRatio": 1
+        },
+        "tokenOverrides": {
+          "size": 28
+        }
+      },
+      "glyph_actor_payment_gateway": {
+        "id": "glyph_actor_payment_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Payment Gateway",
+          "align": "center"
+        }
+      },
+      "glyph_uc_browse": {
+        "id": "glyph_uc_browse",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Browse Catalog",
+          "align": "center"
+        }
+      },
+      "glyph_uc_checkout": {
+        "id": "glyph_uc_checkout",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Checkout",
+          "align": "center"
+        }
+      },
+      "glyph_uc_pay": {
+        "id": "glyph_uc_pay",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Pay",
+          "align": "center"
+        }
+      },
+      "glyph_system": {
+        "id": "glyph_system",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Online Shopping System",
+          "align": "center"
+        }
+      },
+      "glyph_rel_checkout_to_pay": {
+        "id": "glyph_rel_checkout_to_pay",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹include›",
+          "align": "center"
+        }
+      },
+      "glyph_rel_checkout_to_browse": {
+        "id": "glyph_rel_checkout_to_browse",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹extend›",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_actor_customer",
+        "type": "contain",
+        "parentRegionId": "reg_actor_customer",
+        "childIds": [
+          "glyph_icon_customer",
+          "glyph_actor_customer"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.none",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_actor_payment_gateway",
+        "type": "contain",
+        "parentRegionId": "reg_actor_payment_gateway",
+        "childIds": [
+          "glyph_icon_payment_gateway",
+          "glyph_actor_payment_gateway"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.none",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_uc_browse",
+        "type": "contain",
+        "parentRegionId": "reg_uc_browse",
+        "childIds": [
+          "glyph_uc_browse"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_uc_checkout",
+        "type": "contain",
+        "parentRegionId": "reg_uc_checkout",
+        "childIds": [
+          "glyph_uc_checkout"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_uc_pay",
+        "type": "contain",
+        "parentRegionId": "reg_uc_pay",
+        "childIds": [
+          "glyph_uc_pay"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_system",
+        "type": "contain",
+        "parentRegionId": "reg_system",
+        "childIds": [
+          "reg_uc_browse",
+          "reg_uc_checkout",
+          "reg_uc_pay"
+        ],
+        "layout": "free",
+        "align": "start",
+        "paddingToken": "space.lg",
+        "gapToken": "space.md"
+      },
+      {
+        "id": "cst_anchor_system",
+        "type": "anchor",
+        "entityId": "glyph_system",
+        "targetId": "reg_system",
+        "position": "top"
+      },
+      {
+        "id": "cst_anchor_rel_checkout_to_pay",
+        "type": "anchor",
+        "entityId": "glyph_rel_checkout_to_pay",
+        "targetId": "path_checkout_to_pay",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_rel_checkout_to_browse",
+        "type": "anchor",
+        "entityId": "glyph_rel_checkout_to_browse",
+        "targetId": "path_checkout_to_browse",
+        "position": 0.5
+      }
+    ]
+  }
+}

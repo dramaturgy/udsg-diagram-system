@@ -1,4 +1,4 @@
-# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.3.2`)
+# UDSG Design Tokens, Semantic Roles & Icon Registry (`v1.3.3`)
 
 Every entity in a UDSG diagram binds to a `semanticRole` resolved by `DesignTokenResolver` (`@udsg/tokens`). Never hardcode raw hex colors or pixel sizes unless the user explicitly asks to restyle a specific item via `tokenOverrides`.
 
@@ -83,9 +83,9 @@ Example `tokenOverrides` on an entity:
 
 ## 4. Built-In Vector Icon Registry (`icon` / `iconKey`)
 
-`@udsg/renderer` ships 31 stroke-based vector icons plus common domain aliases:
+`@udsg/renderer` ships 33 stroke-based vector icons plus common domain aliases:
 
 - **Canonical `iconKey`s:**
-  `activity`, `alert`, `bell`, `box`, `check`, `clock`, `cloud`, `code`, `cpu`, `database`, `file`, `folder`, `globe`, `hard-drive`, `info`, `key`, `layers`, `lock`, `mail`, `monitor`, `person`, `search`, `server`, `settings`, `shield`, `smartphone`, `terminal`, `user`, `users`, `wifi`, `zap`
+  `activity`, `alert`, `bell`, `box`, `check`, `clock`, `cloud`, `code`, `cpu`, `cross`, `database`, `dot`, `file`, `folder`, `globe`, `hard-drive`, `info`, `key`, `layers`, `lock`, `mail`, `monitor`, `person`, `search`, `server`, `settings`, `shield`, `smartphone`, `terminal`, `user`, `users`, `wifi`, `zap`
 - **Supported Aliases:**
   `api` $\rightarrow$ `server`, `service` $\rightarrow$ `server`, `db` $\rightarrow$ `database`, `postgres` $\rightarrow$ `database`, `storage` $\rightarrow$ `hard-drive`, `disk` $\rightarrow$ `hard-drive`, `gateway` $\rightarrow$ `globe`, `web` $\rightarrow$ `globe`, `browser` $\rightarrow$ `globe`, `auth` $\rightarrow$ `shield`, `security` $\rightarrow$ `shield`, `cache` $\rightarrow$ `zap`, `redis` $\rightarrow$ `zap`, `queue` $\rightarrow$ `layers`, `client` $\rightarrow$ `monitor`, `mobile` $\rightarrow$ `smartphone`, `actor` $\rightarrow$ `person`, `warning` $\rightarrow$ `alert`, `error` $\rightarrow$ `alert`

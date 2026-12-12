@@ -1,6 +1,6 @@
-# UDSG Macros & Domain Composition Catalog (`v1.3.2`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.3`)
 
-This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `statechart`, `sankey`).
+This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `sankey`).
 
 ---
 
@@ -387,9 +387,183 @@ Composes UML **structure** diagrams — the *class / interface / enum / object /
 
 ---
 
-## 6. Atomic Scene Graph Compositions (Non-Macro Domains)
+## 6. Built-In Macro: `"usecase"` (UML Use Case Diagrams)
 
-Diagrams outside `"flowchart"`, `"structure"`, `"ring"`, `"tree"`, and `"sequence"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
+Composes UML **use case** diagrams: actors render as transparent icon stacks (a `person` icon over a name label), use cases as labelled `shape: "ellipse"` regions inside a dashed `zone.boundary` system frame, and `association` / `include` / `extend` / `generalization` relationships as orthogonal paths. Reuses the Tier-2 primitives (hollow markers, `zone.boundary` header band, transparent regions, `person` icon). Default direction is `"LR"` (canonical actor-left / system-center / actor-right reading).
+
+### Schema (`UseCaseMacroInput`)
+
+```json
+{
+  "macro": "usecase",
+  "themeId": "blueprint-light",
+  "system": { "id": "shop", "label": "Online Shopping System" },
+  "direction": "LR",
+  "actors": [
+    { "id": "customer", "label": "Customer", "icon": "person" },
+    { "id": "payment_gateway", "label": "Payment Gateway", "side": "right", "icon": "globe" }
+  ],
+  "usecases": [
+    { "id": "browse", "label": "Browse Catalog" },
+    { "id": "checkout", "label": "Checkout" },
+    { "id": "pay", "label": "Pay" }
+  ],
+  "relationships": [
+    { "from": "customer", "to": "browse", "kind": "association" },
+    { "from": "customer", "to": "checkout", "kind": "association" },
+    { "from": "checkout", "to": "pay", "kind": "include" },
+    { "from": "pay", "to": "payment_gateway", "kind": "association" },
+    { "from": "checkout", "to": "browse", "kind": "extend" },
+    { "from": "browse", "to": "pay", "kind": "generalization" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`system`** *(optional)*: `string | { "id?", "label", "semanticRole?", "tokenOverrides?" }` — a dashed `zone.boundary` `reg_system` wrapping every use case via a `free` `ContainConstraint` with a `top`-anchored title. A system boundary with **no** use cases is rejected (`[UDSG UseCaseMacro]`); omit `system` to place use cases directly at the root field.
+- **`direction`** *(optional)*: `"LR"` (default) | `"TB"` | `"BT"` | `"RL"` — the root `topological` field rank direction.
+- **`actors[]`:** `{ "id", "label", "icon?" (default `person`), "side?": "left" | "right" (default `"left"`), "semanticRole?", "maxLabelWidth?", "tokenOverrides?", "meta?" }`. Each actor is a transparent `reg_actor_<id>` (`tokenOverrides: { fill: "none", stroke: "none" }`) holding a `stack_v` of a 28px `glyph_icon_<id>` + a `glyph_actor_<id>` name. `icon` is validated against the renderer's registry (a local allowlist; the compiler does not depend on the renderer).
+- **`usecases[]`:** `{ "id", "label", "semanticRole?", "maxLabelWidth?", "tokenOverrides?", "meta?" }`. Each is a `shape: "ellipse"` `reg_uc_<id>` with a centered `glyph_uc_<id>`.
+- **`relationships[]`:** `{ "id?", "from", "to", "kind", "label?", "fromPort?", "toPort?", "curveType?", "semanticRole?", "tokenOverrides?", "meta?" }`. `from` / `to` may reference an actor **or** a use case.
+  - `association` — solid `none` / `none`.
+  - `include` — dashed `none` / `arrow_open`, default label `‹include›` (`from` = base use case).
+  - `extend` — dashed `none` / `arrow_open`, default label `‹extend›` (`from` = extension use case).
+  - `generalization` — solid `none` / `triangle_hollow`.
+  - Directed kinds never reorient; an undirected `association` with a `side: "right"` actor is emitted `usecase -> actor` so Dagre ranks the actor to the right (an explicit directed `from`/`to` form is also supported).
+- **Validation:** all errors are prefixed `[UDSG UseCaseMacro]` (invalid/duplicate/cross-collection IDs, unknown `from`/`to`, unknown `kind`, invalid `direction` / `side`, unknown `icon`, empty diagram, and a childless system boundary).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Root field / system boundary / title: `field_root`, `reg_system`, `glyph_system`
+  - Actor region / icon / label: `reg_actor_<id>`, `glyph_icon_<id>`, `glyph_actor_<id>`
+  - Use case region / label: `reg_uc_<id>`, `glyph_uc_<id>`
+  - Relationship path / label: `path_<relId>`, `glyph_rel_<relId>`
+
+---
+
+## 7. Built-In Macro: `"activity"` (UML Activity Diagrams & Interaction Overviews)
+
+Composes UML **activity** diagrams in a `topological` field: rounded `action`s, `decision` / `merge` diamonds, thin `fork` / `join` bars, an ink `initial` circle, a bullseye `final` and a crossed `finalFlow`, and opaque `ref` frames — a `ref` frame doubles as an **Interaction Overview** node. Optional `partitions[]` swimlanes switch to `track` mode.
+
+### Schema (`ActivityMacroInput`)
+
+```json
+{
+  "macro": "activity",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "receive", "kind": "action", "label": "Receive Order" },
+    { "id": "check", "kind": "decision", "label": "In Stock?" },
+    { "id": "ship", "kind": "action", "label": "Ship Order" },
+    { "id": "fork1", "kind": "fork" },
+    { "id": "invoice", "kind": "action", "label": "Send Invoice" },
+    { "id": "notify", "kind": "action", "label": "Notify Customer" },
+    { "id": "join1", "kind": "join" },
+    { "id": "confirm", "kind": "ref", "ref": "Confirm Payment" },
+    { "id": "done", "kind": "final" },
+    { "id": "aborted", "kind": "finalFlow" }
+  ],
+  "flows": [
+    { "from": "start", "to": "receive" },
+    { "from": "receive", "to": "check" },
+    { "from": "check", "to": "ship", "label": "[yes]", "fromPort": "bottom" },
+    { "from": "ship", "to": "fork1" },
+    { "from": "fork1", "to": "invoice" },
+    { "from": "fork1", "to": "notify" },
+    { "from": "invoice", "to": "join1" },
+    { "from": "notify", "to": "join1" },
+    { "from": "join1", "to": "confirm" },
+    { "from": "confirm", "to": "done" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`direction`** *(optional)*: `"LR"` when `partitions` is non-empty, else `"TB"` (mirrors `flowchart`); `"TB"` | `"LR"` | `"BT"` | `"RL"`. In `LR` / `RL` a `fork` / `join` bar is **vertical** (a thin `x`-thickness interval spanning the branch `y` centers).
+- **`partitions[]`** *(optional swimlanes)*: `{ "id", "label", "size?": number | "auto", "semanticRole?", "tokenOverrides?" }` → flush `zone.lane` bands (`mode: "track"`). When `partitions` is non-empty, **every** node must declare a `partitionId` (mirroring `flowchart`'s `laneId` requirement). `column` is all-or-none.
+- **`nodes[]` — `kind`:** `initial` | `action` | `decision` | `merge` | `fork` | `join` | `final` | `finalFlow` | `ref`. `label` is optional for pseudostates, bars, and unlabeled diamonds.
+  - `initial` — an explicit `20×20` ink-filled `circle` (an intrinsic size is required for a compact pseudostate).
+  - `action` — a rounded rect (`cornerRadius: {primitives.radius.lg}`); a label-less action emits no `ContainConstraint`.
+  - `decision` / `merge` — `shape: "diamond"` (`{ width: 40, height: 40 }` when unlabeled so it stays 1:1, else intrinsic).
+  - `fork` / `join` — a thin `derived` bar (a `span` `IntervalConstraint` across the branch refs + a `thickness` token); a `join` spans **incoming** refs, a `fork` **outgoing**. A bar requires `>= 1` incoming **and** outgoing flow. Bar connectors **omit** `start.port` / `end.port` so Pass 4 spreads them across the bar.
+  - `final` — a compact `22px` ring hosting a centered ink `dot` icon `Glyph`; `finalFlow` — a compact `22px` ring hosting a centered `cross` icon.
+  - `ref` — an opaque `zone.frame` `reg_ref_<id>` + a top-left `cut_corner` tab labelled `ref` with a centered body label (the **Interaction Overview** node). `ref` is required on `ref` and forbidden on other kinds.
+- **`flows[]`:** `{ "id?", "from", "to", "label?", "kind?": "sync" | "async", "fromPort?", "toPort?", "curveType?", "semanticRole?", "tokenOverrides?", "meta?" }` — orthogonal `arrow_filled` by default.
+- **Validation:** all errors are prefixed `[UDSG ActivityMacro]` (invalid/duplicate IDs, unknown `from`/`to`, `ref` required/forbidden, `column` all-or-none with `partitions`, missing `partitionId`, invalid `kind` / `direction`, and a bar with no incoming or outgoing flow).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Root field / lane / bar / ref frame: `field_root`, `reg_lane_<partitionId>`, `glyph_lane_<partitionId>`, `reg_<kind>_<id>`, `reg_ref_<id>`, `reg_ref_tab_<id>`
+  - Node label / glyph: `glyph_<id>`, `glyph_ref_tab_<id>`
+  - Flow path / label: `path_<flowId>`, `glyph_edge_<flowId>`
+
+---
+
+## 8. Built-In Macro: `"state"` (UML State Machine Diagrams)
+
+Composes UML **statecharts** in a `topological` field: rounded `state`s carrying `entry` / `exit` / `do` action lines, `initial` / `final` / `choice` / `history` (`H` / `H*`) pseudostates, and `composite` states that nest a `permeable` `topological` child field behind a reserved header band. Cross-hierarchy transitions resolve their `Path.fieldId` to the lowest common ancestor field.
+
+### Schema (`StateMacroInput`)
+
+```json
+{
+  "macro": "state",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "idle", "kind": "state", "label": "Idle", "entry": "initialize", "exit": "teardown", "do": ["poll", "ping"] },
+    { "id": "check", "kind": "choice" },
+    { "id": "resume", "kind": "history" },
+    { "id": "resume_deep", "kind": "history", "deep": true },
+    {
+      "id": "processing",
+      "kind": "composite",
+      "label": "Processing",
+      "entry": "acquire lock",
+      "children": [
+        { "id": "validate", "kind": "state", "label": "Validate" },
+        { "id": "commit", "kind": "state", "label": "Commit", "do": "write" }
+      ]
+    },
+    { "id": "done", "kind": "final" }
+  ],
+  "transitions": [
+    { "from": "start", "to": "idle" },
+    { "from": "idle", "to": "check", "label": "ready" },
+    { "from": "check", "to": "processing", "label": "[valid]", "fromPort": "bottom" },
+    { "from": "check", "to": "resume", "label": "[resume]", "fromPort": "right" },
+    { "from": "processing", "to": "done" },
+    { "from": "validate", "to": "commit" },
+    { "from": "commit", "to": "validate", "label": "retry" },
+    { "from": "idle", "to": "idle", "label": "timeout" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`direction`** *(optional)*: `"TB"` (default) | `"LR"` | `"BT"` | `"RL"`.
+- **`nodes[]` — `kind`:** `state` | `initial` | `final` | `choice` | `history` | `composite`. `label` is optional for pseudostates.
+  - `state` — a rounded rect (`cornerRadius: {primitives.radius.lg}`) with a **single** `stack_v` `ContainConstraint` holding a centered name + left-aligned `entry / …` / `exit / …` / `do / …` action lines (`entity.secondary` typography). `entry` / `exit` / `do` accept `string | string[]`.
+  - `initial` / `final` — as the `activity` macro (a `20×20` ink circle; a `22px` ring hosting a centered ink `dot` icon).
+  - `choice` — `shape: "diamond"` (`{ width: 40, height: 40 }` when unlabeled, else intrinsic).
+  - `history` — a compact `circle` holding an `H` glyph (`H*` when `deep: true`).
+  - `composite` — a dashed `zone.boundary` `reg_state_<id>` with a `stack_v` header (`glyph_state_<id>`, so the solver shifts the nested field below it and protects the label) + a nested `permeable` `topological` child `Field` (`parentRegionId: reg_state_<id>`). A `composite` with no children emits a header-only boundary. `children` is only valid on `composite`; child ids must be globally unique.
+- **`transitions[]`:** `{ "id?", "from", "to", "label?", "fromPort?", "toPort?", "curveType?", "semanticRole?", "tokenOverrides?", "meta?" }` — orthogonal `arrow_filled`. A self-transition (`from === to`) defaults `fromPort: "right"` / `toPort: "right"`.
+- **Deferred:** orthogonal composite-state regions (a nested `track` field) are **not** supported — `solveTrackField` sizes a track holding a stretch region from a fixed `64px`, ignoring the nested child field's measured height. Composite states host a single nested `topological` field only.
+- **Validation:** all errors are prefixed `[UDSG StateMacro]` (invalid/globally-duplicate IDs, unknown `from`/`to`, invalid `kind` / `direction`, `deep` only on `history`, `children` only on `composite`, and actions on pseudostates).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Root field / composite boundary + nested field: `field_root`, `reg_state_<id>`, `glyph_state_<id>`, `field_state_<id>`
+  - State region / name / actions: `reg_state_<id>`, `glyph_state_<id>`, `glyph_actions_<id>`
+  - Pseudostate regions: `reg_init_<id>`, `reg_final_<id>`, `reg_choice_<id>`, `reg_hist_<id>`
+  - Transition path / label: `path_<transId>`, `glyph_edge_<transId>`
+
+---
+
+## 9. Atomic Scene Graph Compositions (Non-Macro Domains)
+
+Diagrams outside `"flowchart"`, `"structure"`, `"ring"`, `"tree"`, `"sequence"`, `"usecase"`, `"activity"`, and `"state"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

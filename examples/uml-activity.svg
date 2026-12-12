@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 409.5 1020" width="409.5" height="1020">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="409.5" height="1020" fill="#F8FAFC"/>
+  <rect id="reg_ref_confirm" x="107.39" y="714.4" width="191.96" height="80.8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <polygon id="reg_ref_tab_confirm" points="107.39,714.4 144,714.4 144,727.12 135.52,735.6 107.39,735.6" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5" stroke-linejoin="round"/>
+  <text id="glyph_ref_tab_confirm" font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="121.46" y="728.85">ref</tspan></text>
+  <path id="path_backorder_to_merge_stock" d="M 295.92 369.6 L 295.92 437.6 L 223.37 437.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_check_to_backorder" d="M 277.59 222.8 L 295.92 222.8 L 295.92 320.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_check_to_ship" d="M 203.37 247.6 L 203.37 284.2 L 110.82 284.2 L 110.82 320.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_confirm_to_delivered" d="M 203.37 795.2 L 203.37 843.2" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_delivered_to_aborted" d="M 286.5 868 L 238.37 868 L 238.37 966" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_delivered_to_done" d="M 203.37 892.8 L 203.37 929.4 L 168.37 929.4 L 168.37 966" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_fork1_to_invoice" d="M 259.42 513.6 L 259.42 537.6 L 296.79 537.6 L 296.79 561.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_fork1_to_notify" d="M 147.31 513.6 L 147.31 537.6 L 109.94 537.6 L 109.94 561.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_invoice_to_join1" d="M 296.79 610.4 L 296.79 634.4 L 259.42 634.4 L 259.42 658.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_join1_to_confirm" d="M 203.37 666.4 L 203.37 714.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_merge_stock_to_fork1" d="M 203.37 457.6 L 203.37 505.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_notify_to_join1" d="M 109.94 610.4 L 109.94 634.4 L 147.31 634.4 L 147.31 658.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_receive_to_check" d="M 203.37 150 L 203.37 198" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_ship_to_merge_stock" d="M 110.82 369.6 L 110.82 437.6 L 183.37 437.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_start_to_receive" d="M 203.37 52.6 L 203.37 101.2" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <rect id="reg_action_backorder" x="214.33" y="320.8" width="163.16" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_action_invoice" x="235.88" y="561.6" width="121.81" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_action_notify" x="32" y="561.6" width="155.88" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_action_receive" x="135.62" y="101.2" width="135.5" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_action_ship" x="55.3" y="320.8" width="111.04" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <path id="reg_decision_check" d="M 203.37 198 L 277.59 222.8 L 203.37 247.6 L 129.14 222.8 Z" fill-rule="evenodd" fill="#FFFFFF" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <path id="reg_decision_delivered" d="M 203.37 843.2 L 286.5 868 L 203.37 892.8 L 120.24 868 Z" fill-rule="evenodd" fill="#FFFFFF" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <circle id="reg_final_done" cx="168.37" cy="977" r="11" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <circle id="reg_finalFlow_aborted" cx="238.37" cy="977" r="11" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_fork_fork1" x="109.94" y="505.6" width="186.85" height="8" rx="2" ry="2" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
+  <circle id="reg_initial_start" cx="203.37" cy="42.6" r="10" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
+  <rect id="reg_join_join1" x="109.94" y="658.4" width="186.85" height="8" rx="2" ry="2" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"/>
+  <path id="reg_merge_merge_stock" d="M 203.37 417.6 L 223.37 437.6 L 203.37 457.6 L 183.37 437.6 Z" fill-rule="evenodd" fill="#FFFFFF" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <g id="glyph_aborted" data-icon-key="cross" transform="translate(229.37 968) scale(0.75 0.75)" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></g>
+  <text id="glyph_backorder" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="295.91" y="350.1">Create Backorder</tspan></text>
+  <text id="glyph_check" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="203.37" y="227.7">In Stock?</tspan></text>
+  <text id="glyph_confirm" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="203.37" y="759.7">Confirm Payment</tspan></text>
+  <text id="glyph_delivered" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="203.37" y="872.9">Delivered?</tspan></text>
+  <g id="glyph_done" data-icon-key="dot" transform="translate(162.37 971) scale(0.5 0.5)" fill="#0F172A" stroke="#0F172A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></g>
+  <g id="glyph_edge_check_to_backorder" data-glyph="edge-label"><rect x="299.92" y="254.04" width="34.84" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="317.34" y="266.49">[no]</tspan></text></g>
+  <g id="glyph_edge_check_to_ship" data-glyph="edge-label"><rect x="136.32" y="262" width="41.55" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="157.1" y="274.45">[yes]</tspan></text></g>
+  <g id="glyph_edge_delivered_to_aborted" data-glyph="edge-label"><rect x="242.37" y="884.34" width="34.84" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="259.79" y="896.79">[no]</tspan></text></g>
+  <g id="glyph_edge_delivered_to_done" data-glyph="edge-label"><rect x="159.68" y="907.2" width="41.55" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="180.46" y="919.65">[yes]</tspan></text></g>
+  <text id="glyph_invoice" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="296.78" y="590.9">Send Invoice</tspan></text>
+  <text id="glyph_notify" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="109.94" y="590.9">Notify Customer</tspan></text>
+  <text id="glyph_receive" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="203.37" y="130.5">Receive Order</tspan></text>
+  <text id="glyph_ship" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="110.82" y="350.1">Ship Order</tspan></text>
+</svg>
