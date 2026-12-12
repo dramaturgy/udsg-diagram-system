@@ -1957,6 +1957,8 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
+**Commit:** `e1e6a0d` (Plan refinement)
+
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
 **Why:** the solver systematically emits avoidable elbows where straight or lower-bend orthogonal routes exist (e.g., `stress-package` **13 → 5** bends, `class-model` **7 → 1** bends across `path_note_note_pkce_to_oauth_client` and `path_rel_owns`), attaches external mounted-port connectors onto the occluded inward face, and lets `48px` exit stubs land flush on unrelated `Region` borders (`SEGMENT_ON_BORDER`). Because these defaults span the universal orthogonal router (`pass4-routing.ts`) and can affect committed goldens, they are scoped as a dedicated routing milestone.
