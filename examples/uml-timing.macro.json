@@ -1,0 +1,109 @@
+{
+  "macro": "timing",
+  "themeId": "blueprint-light",
+  "timeSteps": [
+    { "id": "t0", "label": "0ms" },
+    { "id": "t1", "label": "10ms" },
+    { "id": "t2", "label": "25ms" },
+    { "id": "t3", "label": "40ms" },
+    { "id": "t4", "label": "60ms" },
+    { "id": "t5", "label": "80ms" }
+  ],
+  "lifelines": [
+    {
+      "id": "client",
+      "label": "HTTP Client",
+      "levels": ["Connected", "Authenticating", "Idle"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Idle", "label": "Standby" },
+        {
+          "from": "t1",
+          "to": "t2",
+          "level": "Authenticating",
+          "label": "TLS Handshake",
+          "semanticRole": "entity.accent"
+        },
+        {
+          "from": "t2",
+          "to": "t3",
+          "level": "Connected",
+          "label": "Active",
+          "semanticRole": "entity.status.success"
+        },
+        {
+          "from": "t3",
+          "to": "t4",
+          "level": "Connected",
+          "label": "Streaming",
+          "semanticRole": "entity.status.success"
+        },
+        { "from": "t4", "to": "t5", "level": "Idle", "label": "Closed" }
+      ]
+    },
+    {
+      "id": "gateway",
+      "label": "API Gateway",
+      "levels": ["Processing", "Waiting", "Ready"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Ready", "label": "Listen" },
+        {
+          "from": "t1",
+          "to": "t3",
+          "level": "Processing",
+          "label": "Verify Token",
+          "semanticRole": "entity.accent"
+        },
+        {
+          "from": "t3",
+          "to": "t4",
+          "level": "Waiting",
+          "label": "Await Upstream",
+          "semanticRole": "entity.status.warning"
+        },
+        { "from": "t4", "to": "t5", "level": "Ready", "label": "Idle" }
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker Pool",
+      "levels": ["Busy", "Standby"],
+      "states": [
+        { "from": "t0", "to": "t2", "level": "Standby", "label": "Warm" },
+        {
+          "from": "t2",
+          "to": "t4",
+          "level": "Busy",
+          "label": "Execute Job",
+          "semanticRole": "entity.status.success"
+        },
+        { "from": "t4", "to": "t5", "level": "Standby", "label": "Warm" }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "req",
+      "fromLifeline": "client",
+      "toLifeline": "gateway",
+      "atTime": "t1",
+      "label": "CONNECT"
+    },
+    {
+      "id": "dispatch",
+      "fromLifeline": "gateway",
+      "toLifeline": "worker",
+      "atTime": "t2",
+      "toTime": "t2",
+      "label": "enqueue()",
+      "kind": "async"
+    },
+    {
+      "id": "ack",
+      "fromLifeline": "worker",
+      "toLifeline": "client",
+      "atTime": "t3",
+      "toTime": "t4",
+      "label": "200 Stream"
+    }
+  ]
+}

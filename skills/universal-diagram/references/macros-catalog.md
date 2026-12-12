@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.3.3`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.4`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `sankey`).
 
@@ -497,6 +497,10 @@ Composes UML **activity** diagrams in a `topological` field: rounded `action`s, 
   - Node label / glyph: `glyph_<id>`, `glyph_ref_tab_<id>`
   - Flow path / label: `path_<flowId>`, `glyph_edge_<flowId>`
 
+### Interaction Overview
+
+An **Interaction Overview** diagram is an `activity` graph whose action nodes are **`ref` frames** (each referencing an interaction / sequence diagram) orchestrated by `initial` / `final` pseudostates, `decision` / `merge` diamonds, and `fork` / `join` bars. Compile it with this same `activity` macro — declare each referenced interaction as `{ "id", "kind": "ref", "ref": "<Interaction Name>" }` and connect them with `flows[]` (label branch guards on `decision` outflows, e.g. `[local]` / `[federated]`). No separate macro or golden is needed; see Recipe 17 in `references/udsg-recipes.md`.
+
 ---
 
 ## 8. Built-In Macro: `"state"` (UML State Machine Diagrams)
@@ -561,9 +565,111 @@ Composes UML **statecharts** in a `topological` field: rounded `state`s carrying
 
 ---
 
-## 9. Atomic Scene Graph Compositions (Non-Macro Domains)
+## 9. Built-In Macro: `"communication"` (UML Communication Diagrams)
 
-Diagrams outside `"flowchart"`, `"structure"`, `"ring"`, `"tree"`, `"sequence"`, `"usecase"`, `"activity"`, and `"state"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
+Composes UML **communication** diagrams in a `topological` field (default `direction: "LR"`). Participants render as transparent `actor` stick-figures (`person` icon + name) or sharp-cornered object rectangles (`underline: true` by default, optional `‹stereotype›` line, and an `[icon, name]` header row when both are present). Messages are grouped by **unordered participant pair** into a single `Path` per link, with every message on that link stacked into one anchored multi-line label pill — so bidirectional request/reply pairs collapse to one undirected link with `→` / `←` directional prefixes (or `↓` / `↑` for `TB` / `BT`) and replies never create Dagre 2-cycles. Self-messages stack onto one right-face self-link.
+
+### Schema (`CommunicationMacroInput`)
+
+```json
+{
+  "macro": "communication",
+  "themeId": "blueprint-light",
+  "direction": "LR",
+  "participants": [
+    { "id": "client", "label": ":Client", "kind": "actor" },
+    { "id": "gateway", "label": "gw: ApiGateway", "kind": "object", "stereotype": "boundary", "icon": "globe" },
+    { "id": "auth", "label": "auth: AuthService", "kind": "rect", "semanticRole": "entity.accent" }
+  ],
+  "messages": [
+    { "from": "client", "to": "gateway", "label": "login(creds)", "seq": "1" },
+    { "from": "gateway", "to": "auth", "label": "verifyToken()", "seq": "2" },
+    { "from": "auth", "to": "auth", "label": "decodeJwt()", "seq": "2.1" },
+    { "from": "auth", "to": "gateway", "label": "claims", "seq": "3", "kind": "reply" },
+    { "from": "gateway", "to": "client", "label": "200 OK", "seq": "4", "kind": "reply" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`direction`** *(optional)*: `"LR"` (default) | `"TB"` | `"BT"` | `"RL"` — the root `topological` field rank direction; selects the stacked directional prefixes (`→`/`←`, `↓`/`↑`, etc.).
+- **`participants[]`:** `{ "id", "label", "kind?": "object" | "rect" | "actor" (default `"object"`; `"rect"` aliases `"object"`), "stereotype?", "icon?", "underline?", "semanticRole?", "maxLabelWidth?", "tokenOverrides?", "meta?" }`.
+  - `object` / `rect` — a sharp object rectangle (`cornerRadius: {primitives.radius.none}`) whose name is underlined (`underline` defaults `true`); an optional `‹stereotype›` line and, when both `stereotype` and `icon` exist, an `[icon, name]` `stack_h` header row.
+  - `actor` — a transparent stick-figure (`fill` / `stroke: none`) stacking a `person` (or `icon`) glyph over the name (`underline` defaults `false`). `icon` is validated against the renderer's registry.
+- **`messages[]`:** `{ "id?", "from", "to", "label", "seq?", "guard?", "kind?": "sync" | "async" | "reply" (default `"sync"`), "fromPort?", "toPort?", "curveType?", "semanticRole?", "tokenOverrides?", "meta?" }`. `seq` defaults to the 1-based array index; `guard` is auto-bracketed. Each line renders `"<seq>[ <guard>]: <label>"`.
+- **Link markers:** a unidirectional all-`sync` link is solid `arrow_filled`; an all-`async` / `reply` link is dashed `arrow_open`; a bidirectional link is an undirected solid line whose stacked lines carry directional prefixes.
+- **Validation:** all errors are prefixed `[UDSG CommunicationMacro]` (invalid / duplicate IDs, empty participant list, unknown `from` / `to`, empty message `label` / `seq`, invalid `kind` / `direction`, and unknown `icon`).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Root field: `field_root`
+  - Participant region / stereotype / icon / name: `reg_obj_<id>`, `glyph_stereo_<id>`, `glyph_icon_<id>`, `glyph_obj_<id>`, `reg_header_row_<id>`
+  - Link path / stacked label: `path_link_<from>_to_<to>`, `glyph_link_<from>_to_<to>`
+
+---
+
+## 10. Built-In Macro: `"timing"` (UML Timing Diagrams)
+
+Composes UML **timing** diagrams as a `track` field: `x` tracks lay out the lifeline-header and level-label columns followed by one track per `timeSteps[]` tick, while `y` tracks stack each lifeline's state **levels** as flush `zone.lane` bands. State intervals render as rounded pulse bars at their `(tick span, level)` intersection, vertical `linear` transitions connect consecutive states on the same lifeline, dotted `1.5px` tick gridlines span the level lanes, and optional inter-lifeline messages arrow between active pulses. Waveform fidelity is **bar-based** (rounded level bars + vertical transitions), not a continuous step polyline.
+
+### Schema (`TimingMacroInput`)
+
+```json
+{
+  "macro": "timing",
+  "themeId": "blueprint-light",
+  "timeSteps": [
+    { "id": "t0", "label": "0ms" },
+    { "id": "t1", "label": "10ms" },
+    { "id": "t2", "label": "25ms" },
+    { "id": "t3", "label": "40ms" }
+  ],
+  "lifelines": [
+    {
+      "id": "client",
+      "label": "HTTP Client",
+      "levels": ["Connected", "Idle"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Idle", "label": "Standby" },
+        { "from": "t1", "to": "t3", "level": "Connected", "label": "Active", "semanticRole": "entity.status.success" }
+      ]
+    },
+    {
+      "id": "gateway",
+      "label": "API Gateway",
+      "levels": ["Processing", "Ready"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Ready", "label": "Listen" },
+        { "from": "t1", "to": "t3", "level": "Processing", "label": "Verify Token", "semanticRole": "entity.accent" }
+      ]
+    }
+  ],
+  "messages": [
+    { "id": "req", "fromLifeline": "client", "toLifeline": "gateway", "atTime": "t1", "label": "CONNECT" }
+  ]
+}
+```
+
+### Options & Semantics
+
+- **`timeSteps[]`:** `{ "id", "label" }`, `length >= 2` (unique ids) — the ordered tick grid. Each tick gets a `track_t_<id>` (`size >= 64`) plus a `glyph_tick_<id>` top label.
+- **`lifelines[]`:** `{ "id", "label", "levels": string[] (>= 1, unique), "states": TimingState[], "semanticRole?", "tokenOverrides?", "meta?" }`. `levels` are ordered top-to-bottom; each level becomes a flush `zone.lane` `y` track (`size >= 48`).
+  - `states[]`: `{ "from", "to", "level", "label?", "semanticRole?", "tokenOverrides?", "meta?" }` — `from` must precede `to` in `timeSteps[]`, `level` must exist on the owning lifeline, and states must be ordered and non-overlapping (`prev.toIdx <= next.fromIdx`). Each state renders a pulse bar at the `(from..to, level)` intersection with an optional centered `label`.
+  - A vertical transition path is emitted only between consecutive states where `prev.to === next.from && prev.level !== next.level` (same-level adjacency emits no zero-length path).
+- **`messages[]`:** `{ "id?", "fromLifeline", "toLifeline", "atTime", "toTime?", "label?", "kind?": "sync" | "async", "semanticRole?", "tokenOverrides?", "meta?" }` — `fromLifeline !== toLifeline`, `toTime` must not precede `atTime`, and an active state must cover each endpoint tick. The message arrows between the covering pulses (dashed for `async`).
+- **`pulseThickness`** *(optional)*: pulse bar thickness token or px (default `"space.lg"` = `24px`).
+- **Validation:** all errors are prefixed `[UDSG TimingMacro]` (invalid / duplicate IDs, `< 2` ticks, no lifelines, no levels, duplicate levels, non-monotonic / overlapping states, unknown level, same-lifeline messages, and `toTime` before `atTime`).
+- **Deterministic Sidecar IDs (for later JSON Patches):**
+  - Field / tracks: `field_timing`, `track_x_ll`, `track_x_levels`, `track_t_<tickId>`, `track_ll_<lifelineId>_<lvlIdx>`
+  - Lifeline lanes / header / label: `reg_ll_<lifelineId>_<lvlIdx>`, `reg_ll_hdr_<lifelineId>`, `glyph_ll_<lifelineId>`, `reg_lvl_<lifelineId>_<lvlIdx>`, `glyph_lvl_<lifelineId>_<lvlIdx>`
+  - Ticks / hairlines: `reg_tick_<tickId>`, `glyph_tick_<tickId>`, `reg_tickline_<tickId>`
+  - State pulses / transitions: `reg_pulse_<lifelineId>_<n>`, `glyph_pulse_<lifelineId>_<n>`, `path_trans_<lifelineId>_<n>`
+  - Messages: `path_msg_<msgId>`, `glyph_msg_<msgId>`
+
+---
+
+## 11. Atomic Scene Graph Compositions (Non-Macro Domains)
+
+Diagrams outside `"flowchart"`, `"structure"`, `"ring"`, `"tree"`, `"sequence"`, `"usecase"`, `"activity"`, `"state"`, `"communication"`, and `"timing"` are emitted directly as raw `UniversalDiagramSceneGraph` JSON (`version: "1.0.0"`, see `references/udsg-recipes.md` for copy-ready JSON snippets and `references/udsg-spec.md` for full field rules) with zero spatial math:
 
 1. **Venn / Set Overlaps:**
    - Root `Field` (`mode: "cartesian"`).

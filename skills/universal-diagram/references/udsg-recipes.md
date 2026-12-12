@@ -1,6 +1,6 @@
-# UDSG Atomic Layout Recipes (`v1.3.3` — Non-Macro Snippets)
+# UDSG Atomic Layout Recipes (`v1.3.4` — Non-Macro Snippets)
 
-Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"`, `"structure"`, `"sequence"`, `"ring"`, `"tree"`, `"usecase"`, `"activity"`, and `"state"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
+Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`) templates whenever a diagram falls outside the built-in `"flowchart"`, `"structure"`, `"sequence"`, `"ring"`, `"tree"`, `"usecase"`, `"activity"`, `"state"`, `"communication"`, and `"timing"` macros. Every snippet uses **zero manual `(x, y)` math**, **zero title/footer chrome**, and passes `Ajv2020` + referential integrity validation directly in `create_diagram`.
 
 ---
 
@@ -955,3 +955,113 @@ Lead with the `state` macro for UML **statecharts**. `state` nodes render rounde
 ```
 
 > **Notes:** `entry` / `exit` / `do` accept `string | string[]` and are valid on `state` / `composite` only. Cross-hierarchy transitions (root ↔ nested child) resolve their `Path.fieldId` to the lowest common ancestor field. **Deferred:** orthogonal composite-state regions (a nested `track` field) are not supported — a composite hosts a single nested `topological` field. See `references/macros-catalog.md` for the full `state` schema and deterministic IDs.
+
+---
+
+## 15. UML Communication Diagrams (`communication` macro)
+
+Lead with the `communication` macro for UML **communication** diagrams. Participants render as transparent `actor` stick-figures or sharp underlined object rectangles (`‹stereotype›` + icon header rows), and every message on an unordered participant pair stacks into one link's multi-line label. Bidirectional request/reply pairs collapse to a single undirected link with `→` / `←` directional prefixes; a self-message stacks onto one right-face self-link.
+
+```json
+{
+  "macro": "communication",
+  "themeId": "blueprint-light",
+  "direction": "LR",
+  "participants": [
+    { "id": "client", "label": ":Client", "kind": "actor" },
+    { "id": "gateway", "label": "gw: ApiGateway", "kind": "object", "stereotype": "boundary", "icon": "globe" },
+    { "id": "auth", "label": "auth: AuthService", "kind": "rect", "semanticRole": "entity.accent" }
+  ],
+  "messages": [
+    { "from": "client", "to": "gateway", "label": "login(creds)", "seq": "1" },
+    { "from": "gateway", "to": "auth", "label": "verifyToken()", "seq": "2" },
+    { "from": "auth", "to": "auth", "label": "decodeJwt()", "seq": "2.1" },
+    { "from": "auth", "to": "gateway", "label": "claims", "seq": "3", "kind": "reply" },
+    { "from": "gateway", "to": "client", "label": "200 OK", "seq": "4", "kind": "reply" }
+  ]
+}
+```
+
+> **Notes:** `seq` defaults to the message index and `guard` auto-brackets; an all-`async` / `reply` link renders dashed `arrow_open`, while a mixed-direction pair renders one undirected link. See `references/macros-catalog.md` for the full `communication` schema and deterministic IDs.
+
+---
+
+## 16. UML Timing Diagrams (`timing` macro)
+
+Lead with the `timing` macro for UML **timing** diagrams. Each lifeline's `levels` stack as flush `zone.lane` bands; `states` render as rounded pulse bars spanning their `timeSteps[]` interval at the chosen level, vertical transitions join consecutive states, dotted tick gridlines span the lanes, and inter-lifeline `messages[]` arrow between the active pulses.
+
+```json
+{
+  "macro": "timing",
+  "themeId": "blueprint-light",
+  "timeSteps": [
+    { "id": "t0", "label": "0ms" },
+    { "id": "t1", "label": "10ms" },
+    { "id": "t2", "label": "25ms" },
+    { "id": "t3", "label": "40ms" },
+    { "id": "t4", "label": "60ms" },
+    { "id": "t5", "label": "80ms" }
+  ],
+  "lifelines": [
+    {
+      "id": "client",
+      "label": "HTTP Client",
+      "levels": ["Connected", "Idle"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Idle", "label": "Standby" },
+        { "from": "t1", "to": "t3", "level": "Connected", "label": "Active", "semanticRole": "entity.status.success" },
+        { "from": "t3", "to": "t5", "level": "Idle", "label": "Closed" }
+      ]
+    },
+    {
+      "id": "gateway",
+      "label": "API Gateway",
+      "levels": ["Processing", "Ready"],
+      "states": [
+        { "from": "t0", "to": "t1", "level": "Ready", "label": "Listen" },
+        { "from": "t1", "to": "t3", "level": "Processing", "label": "Verify Token", "semanticRole": "entity.accent" },
+        { "from": "t3", "to": "t5", "level": "Ready", "label": "Idle" }
+      ]
+    }
+  ],
+  "messages": [
+    { "id": "req", "fromLifeline": "client", "toLifeline": "gateway", "atTime": "t1", "label": "CONNECT" }
+  ]
+}
+```
+
+> **Notes:** `from` must precede `to`, `level` must exist on the owning lifeline, and states must be ordered and non-overlapping. A vertical transition is emitted only between consecutive states where `prev.to === next.from && prev.level !== next.level` (same-level adjacency emits no zero-length path). Waveform fidelity is **bar-based** (rounded level bars + vertical transitions). See `references/macros-catalog.md` for the full `timing` schema and deterministic IDs.
+
+---
+
+## 17. Interaction Overviews (`activity` macro with multiple `ref` frames)
+
+An **Interaction Overview** is an `activity` graph whose action nodes are `ref` frames. Orchestrate the referenced interactions with `initial` / `final` pseudostates, `decision` / `merge` diamonds, and `fork` / `join` bars — label the `decision` outflows with branch guards. This reuses the `activity` macro (there is no separate macro).
+
+```json
+{
+  "macro": "activity",
+  "themeId": "blueprint-light",
+  "direction": "TB",
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "route", "kind": "decision", "label": "Auth Method?" },
+    { "id": "ref_password", "kind": "ref", "ref": "Password Login" },
+    { "id": "ref_sso", "kind": "ref", "ref": "SSO Handshake" },
+    { "id": "merge_auth", "kind": "merge" },
+    { "id": "ref_mfa", "kind": "ref", "ref": "Verify MFA" },
+    { "id": "done", "kind": "final" }
+  ],
+  "flows": [
+    { "from": "start", "to": "route" },
+    { "from": "route", "to": "ref_password", "label": "[local]", "fromPort": "bottom" },
+    { "from": "route", "to": "ref_sso", "label": "[federated]", "fromPort": "right" },
+    { "from": "ref_password", "to": "merge_auth" },
+    { "from": "ref_sso", "to": "merge_auth" },
+    { "from": "merge_auth", "to": "ref_mfa" },
+    { "from": "ref_mfa", "to": "done" }
+  ]
+}
+```
+
+> **Notes:** each `{ "kind": "ref", "ref": "<Interaction Name>" }` node is an opaque Interaction Overview reference (its `ref` string is the body label). Use `fromPort` to steer `decision` branches and let `merge` recombine them. See `references/macros-catalog.md` §7 for the full `activity` schema and the Interaction Overview callout.

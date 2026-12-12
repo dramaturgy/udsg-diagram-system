@@ -1,0 +1,40 @@
+{
+  "macro": "communication",
+  "themeId": "blueprint-light",
+  "direction": "LR",
+  "participants": [
+    { "id": "client", "label": ":Client", "kind": "actor" },
+    {
+      "id": "gateway",
+      "label": "gw: ApiGateway",
+      "kind": "object",
+      "stereotype": "boundary",
+      "icon": "globe"
+    },
+    {
+      "id": "auth",
+      "label": "auth: AuthService",
+      "kind": "object",
+      "semanticRole": "entity.accent"
+    }
+  ],
+  "messages": [
+    { "from": "client", "to": "gateway", "label": "login(creds)", "seq": "1" },
+    { "from": "gateway", "to": "auth", "label": "verifyToken()", "seq": "2" },
+    { "from": "auth", "to": "auth", "label": "decodeJwt()", "seq": "2.1" },
+    {
+      "from": "auth",
+      "to": "gateway",
+      "label": "claims",
+      "seq": "3",
+      "kind": "reply"
+    },
+    {
+      "from": "gateway",
+      "to": "client",
+      "label": "200 OK",
+      "seq": "4",
+      "kind": "reply"
+    }
+  ]
+}

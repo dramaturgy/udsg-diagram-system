@@ -119,6 +119,8 @@ UDSG is designed to support arbitrary diagram types. The table below is **not** 
 | **UML Use Case Diagrams** (e.g., `usecase` macro) | `topological` (dashed `zone.boundary` system frame with a `top`-anchored title) | Transparent actor `Region`s (icon + name `stack_v`); `shape: "ellipse"` use cases; `association` / dashed `include` / `extend` / `generalization` relationship `Path`s. |
 | **UML Activity Diagrams & Interaction Overviews** (e.g., `activity` macro) | `topological` (or `track` with `partitions[]` swimlanes) | Ink `initial` / bullseye `final` / crossed `finalFlow` `circle` `Region`s; rounded `action`s; `decision` / `merge` diamonds; thin `derived` `fork` / `join` bars (single-axis `interval` span); opaque `zone.frame` `ref` frames. |
 | **UML State Machines** (e.g., `state` macro) | `topological` (recursive `permeable` `Field`s) | Rounded `state` `Region`s with an `entry` / `exit` / `do` action `stack_v`; `initial` / `final` / `choice` / `history` pseudostates; nested `Field`s (`parentRegionId`) with reserved header bands; self-transition loops. |
+| **UML Communication Diagrams** (e.g., `communication` macro) | `topological` (default `LR`) | Transparent `actor` `Region`s and sharp underlined object rectangles; one `Path` per unordered participant pair carrying a stacked multi-line `anchor` label (`→` / `←` directional prefixes); right-face self-link loops. |
+| **UML Timing Diagrams** (e.g., `timing` macro) | `track` (lifeline-header + level-label `x` tracks + one `x` track per tick; flush `zone.lane` level bands on `y`) | `derived` pulse bars at `(interval, level)` intersections; `linear` vertical transitions; `1.5px` dotted tick-hairline `derived` `Region`s; inter-lifeline `sync` / `async` `Path`s. |
 
 ---
 

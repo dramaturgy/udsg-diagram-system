@@ -124,7 +124,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
     };
 
     expect(pluginPkg.name).toBe("opencode-plugin-udsg");
-    expect(pluginPkg.version).toBe("1.3.3");
+    expect(pluginPkg.version).toBe("1.3.4");
     expect(pluginPkg.type).toBe("module");
     expect(pluginPkg.exports).toEqual({ ".": "./dist/index.js" });
     expect(pluginPkg.bin).toEqual({ udsg: "./dist/cli.js" });
@@ -492,7 +492,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
       cwd: projectWorkdir,
       encoding: "utf8",
     }).trim();
-    expect(cliVersion).toBe("1.3.3");
+    expect(cliVersion).toBe("1.3.4");
 
     const scriptPath = resolve(
       installedPluginDir,

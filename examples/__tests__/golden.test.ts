@@ -323,4 +323,70 @@ describe("Golden Visual Fixtures (examples/)", () => {
     const actualPng = renderPng(solved);
     expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
   });
+
+  it("compiles, solves, and renders examples/uml-communication.macro.json byte-identically to golden artifacts", () => {
+    const macroRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "uml-communication.macro.json"), "utf8")
+    ) as MacroInput;
+    const expectedUdsgRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "uml-communication.udsg.json"), "utf8")
+    );
+    const expectedSvg = readFileSync(
+      resolve(EXAMPLES_DIR, "uml-communication.svg"),
+      "utf8"
+    );
+    const expectedPng = readFileSync(
+      resolve(EXAMPLES_DIR, "uml-communication.png")
+    );
+
+    const compiled = compileDiagramInput(macroRaw);
+    expect(compiled).toEqual(expectedUdsgRaw);
+
+    const resolver = new DesignTokenResolver(
+      loadThemeDictionary(compiled.themeId)
+    );
+    const solved = solveSceneGraph(compiled, resolver);
+
+    // The communication macro stacks bidirectional links into one path per pair.
+    expect(solved.warnings).toEqual([]);
+
+    const actualSvg = renderSvg(solved);
+    expect(actualSvg).toBe(expectedSvg);
+
+    const actualPng = renderPng(solved);
+    expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
+  });
+
+  it("compiles, solves, and renders examples/uml-timing.macro.json byte-identically to golden artifacts", () => {
+    const macroRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "uml-timing.macro.json"), "utf8")
+    ) as MacroInput;
+    const expectedUdsgRaw = JSON.parse(
+      readFileSync(resolve(EXAMPLES_DIR, "uml-timing.udsg.json"), "utf8")
+    );
+    const expectedSvg = readFileSync(
+      resolve(EXAMPLES_DIR, "uml-timing.svg"),
+      "utf8"
+    );
+    const expectedPng = readFileSync(
+      resolve(EXAMPLES_DIR, "uml-timing.png")
+    );
+
+    const compiled = compileDiagramInput(macroRaw);
+    expect(compiled).toEqual(expectedUdsgRaw);
+
+    const resolver = new DesignTokenResolver(
+      loadThemeDictionary(compiled.themeId)
+    );
+    const solved = solveSceneGraph(compiled, resolver);
+
+    // The timing macro composes a warning-free track grid with tick hairlines.
+    expect(solved.warnings).toEqual([]);
+
+    const actualSvg = renderSvg(solved);
+    expect(actualSvg).toBe(expectedSvg);
+
+    const actualPng = renderPng(solved);
+    expect(Buffer.compare(Buffer.from(actualPng), expectedPng)).toBe(0);
+  });
 });

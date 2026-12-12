@@ -48,6 +48,12 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(recipesMd).toContain('"macro": "activity"');
     // Recipe 14 leads with the `state` macro for UML state machine diagrams
     expect(recipesMd).toContain('"macro": "state"');
+    // Recipe 15 leads with the `communication` macro for UML communication diagrams
+    expect(recipesMd).toContain('"macro": "communication"');
+    // Recipe 16 leads with the `timing` macro for UML timing diagrams
+    expect(recipesMd).toContain('"macro": "timing"');
+    // Recipe 17 orchestrates multiple `ref` frames as an Interaction Overview
+    expect(recipesMd).toMatch(/Interaction Overview/);
     // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
     expect(recipesMd).toContain("trapezoid");
     expect(recipesMd).toContain("topWidthRatio");
@@ -302,7 +308,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.3", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.4", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -311,7 +317,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.3`");
+      expect(doc).toContain("`v1.3.4`");
     }
   });
 
