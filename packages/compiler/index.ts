@@ -6,4 +6,5 @@ export * from "./macros/tree.macro.js";
 export * from "./macros/structure.macro.js";
 export * from "./macros/usecase.macro.js";
 export * from "./macros/activity.macro.js";
+export * from "./macros/state.macro.js";
 export * from "./patch-engine.js";
