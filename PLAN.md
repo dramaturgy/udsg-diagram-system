@@ -2053,11 +2053,12 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
   - In `routeOrthogonalPath`, widen the opposing-cardinal straight-lane fast-path beyond `COLLINEAR_SNAP_THRESHOLD_PX` (`16px`) for **all non-`polar` fields** without `pathAxialCoords` locks whenever the two attachment faces' cross-axis intervals overlap (`overlapLo <= overlapHi`).
   - Support re-projecting one or **both** endpoints (`alignedStart`, `alignedEnd`) into `[overlapLo, overlapHi]` (overriding auto `slotT`, while strictly honoring explicit `endpoint.t` and the pointed-face `diamond`/`circle`/`ellipse` vertex guardrails when the flat opposite face covers the vertex).
 - **Obstacle-aware `shiftStraightLane` (`Work Item 1`):**
-  - Generalize `shiftStraightLane` to scan `[overlapLo, overlapHi]` clear of **both** blocking label boxes **and** blocking `inflatedObstacles` regions (e.g., `reg_pkg_tab_auth` in `class-model`), choosing the nearest clear coordinate (preferring overlap midpoint / clamped endpoint average) and falling back to A* only when no clear straight lane exists.
+  - Trigger `shiftStraightLane` directly whenever `!clear` on `inflatedObstacles` (replacing the `if (laneBlockedByLabel(...))` gate in `pass4-routing.ts:2298, 2419` — `inflatedObstacles` already includes `labelBoxes`).
+  - Generalize `shiftStraightLane` to scan `[overlapLo, overlapHi]` clear of **both** blocking label boxes **and** blocking `inflatedObstacles` regions (e.g., `reg_pkg_tab_auth` in `class-model`), and reject any candidate within `BORDER_EPS` of raw/`nonInflatedObstacleBounds` edges (preventing `SEGMENT_ON_BORDER`), choosing the nearest clear coordinate (preferring overlap midpoint / clamped endpoint average) and falling back to A* only when no clear straight lane exists.
 - **Session 3 tests (`packages/solver/__tests__/face-overlap-lanes.test.ts`):**
   - Non-`polar` face-overlap `> 16px` chain/package scene (reproducing `stress-package` multi-Z elimination) + `polar` `ring` `connector.async` regression check (unaffected).
   - Target-outside face-overlap scene (reproducing `stress-oauth-object` `4 → 0`) and dual-outside both-endpoints-reprojected scene (reproducing `stress-k8s-deployment` `6 → 0`).
-  - Region-obstacle-shifted straight lane past a border-mounted tab (reproducing `class-model`'s note + composition `0`-bend lanes).
+  - Region-obstacle-shifted straight lane past a border-mounted tab (reproducing `class-model`'s note + composition `0`-bend lanes), plus a `nonInflatedObstacleBounds` `BORDER_EPS` regression check ensuring shifted straight lanes never trigger `SEGMENT_ON_BORDER`.
 
 #### 4. Crossing-Aware Shared-Face Slot Ordering (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 4] | status: TODO
 
@@ -2070,10 +2071,11 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 - **Analytic bend-aware auto-port (`Work Items 2 & 4`):**
   - Replace the pure `|dx|/w` vs. `|dy|/h` tie-breaker in `resolveEndpointPointAndPort` with a deterministic $O(1)$ **analytic face-pair bend estimator** (`0` when opposing cardinal faces share a clear cross-axis overlap, `1` when orthogonal faces aim into each other's half-planes, `2+` otherwise), preferring the host-facing port when boxes overlap perpendicularly (fixing wide/short `folded_corner` notes) and selecting lower-bend lateral/vertical entries on anisotropic targets (e.g., wide/short `PaymentGateway`).
+  - Ensure the estimator evaluates candidate target faces against an already-locked opposite port (e.g., explicit `fromPort: "right"` on `class-model`'s `path_rel_implements` targeting a below-right disjoint-`y` `Authenticator` must score `right → top` (`1` bend) strictly better than `right → left` (`2` bends), preventing 1→2 bend regressions).
   - Preserve explicit `endpoint.port`, `overridePort`, Pass-2 `axial` locks, polar `arc` outward-tangent selection, and `resolveMountPortBias` precedence.
 - **Session 5 tests (`packages/solver/__tests__/bend-aware-autoport.test.ts`):**
   - Wide/short `folded_corner` note perpendicular host-facing exit (`0` bends) and wide/short diagonal anisotropic target (`PaymentGateway`-style `1`-bend entry).
-  - Precedence regression checks for explicit `endpoint.port`, Pass-2 `axial`, `polar` `arc`, and `MountConstraint` bias.
+  - Explicit-opposite-port regression check (`fromPort: "right"` into a wide/short below-right disjoint-`y` target stays `right → top` at `1` bend, matching `class-model` `path_rel_implements`), plus precedence checks for explicit `endpoint.port`, Pass-2 `axial`, `polar` `arc`, and `MountConstraint` bias.
 
 #### 6. Atomic Shared-Face Group Re-Homing (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 6] | status: TODO
 
