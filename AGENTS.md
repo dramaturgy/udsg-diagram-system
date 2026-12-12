@@ -48,7 +48,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - **Never Weaken Tests:** Do not relax thresholds, assertions, or warning checks to hide regressions.
 
 ### Diagnostic Discipline
-- **No Ad-Hoc Detector Exemptions (`packages/solver/diagnostics.ts`):** When a macro or layout change triggers a `LayoutWarningCode` (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `WAYPOINT_STALE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `PATH_CROSSING`, `SHORT_SEGMENT`, `REGION_OVERLAP`), fix the macro or routing rather than adding exemptions to detectors (unless geometrically fundamental and explicitly scoped).
+- **No Ad-Hoc Detector Exemptions (`packages/solver/diagnostics.ts`):** When a macro or layout change triggers a `LayoutWarningCode` (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`, `WAYPOINT_STALE`, `SEGMENT_ON_BORDER`, `PATH_COLLINEAR_OVERLAP`, `PATH_CROSSING`, `PATH_THROUGH_LABEL`, `PATH_THROUGH_PORT`, `SHORT_SEGMENT`, `REGION_OVERLAP`), fix the macro or routing rather than adding exemptions to detectors (unless geometrically fundamental and explicitly scoped).
 
 ### Cross-Cutting Sync Checklists
 - **Schema Changes (`packages/schema/`):**
@@ -56,7 +56,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
   - Update `assertReferentialIntegrity` in `packages/compiler/patch-engine.ts` for any new references.
   - Keep `UniversalDiagramSceneGraph.version` at `"1.0.0"` for additive changes and verify via `npm run test:schema`.
 - **New or Changed `LayoutWarningCode`:**
-  - Sync `packages/solver/diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 & Stage 2), `skills/universal-diagram/references/udsg-spec.md` (§5 warning table), and **both** hardcoded warning-code allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
+  - Sync `packages/solver/diagnostics.ts`, `skills/universal-diagram/SKILL.md` (Invariant 8 & Stage 2), `skills/universal-diagram/references/udsg-spec.md` (§5 warning table), `docs/architecture-note.md` (§7 active `LayoutWarningCode` list), `AGENTS.md` (§4 *Diagnostic Discipline*), and **both** hardcoded warning-code allowlists in `packages/renderer/__tests__/skill-recipes.test.ts`.
 - **New or Changed Macro (`packages/compiler/macros/`):**
   - Implement in `packages/compiler/macros/<name>.macro.ts` and wire into `MacroInput`, `isMacroInput`, `compileMacro` (`packages/compiler/macro-compiler.ts`), and `packages/compiler/index.ts`.
   - Update every macro enumeration that lists the built-in macros: the MCP server macro unions (`packages/mcp-server/tools/create-diagram.ts`, `packages/mcp-server/tools/shared.ts`), the CLI/MCP `Supported macros:` error strings (`packages/cli/udsg.ts`, `packages/mcp-server/tools/shared.ts`), and `AGENTS.md`.

@@ -870,7 +870,7 @@ All five share `A 179.78 179.78` (same circle), so this is **not** a routing/fal
 
 ---
 
-## UML Family Expansion — Roadmap Overview (Milestones 16–20) | status: PLAN
+## UML Family Expansion — Roadmap Overview (Milestones 16–20) | status: DONE
 
 **Commit:** `5c60dcf`
 
