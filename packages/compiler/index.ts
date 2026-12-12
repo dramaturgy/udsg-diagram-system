@@ -8,4 +8,5 @@ export * from "./macros/usecase.macro.js";
 export * from "./macros/activity.macro.js";
 export * from "./macros/state.macro.js";
 export * from "./macros/communication.macro.js";
+export * from "./macros/timing.macro.js";
 export * from "./patch-engine.js";

@@ -38,6 +38,10 @@ import {
   compileCommunicationMacro,
   type CommunicationMacroInput,
 } from "./macros/communication.macro.js";
+import {
+  compileTimingMacro,
+  type TimingMacroInput,
+} from "./macros/timing.macro.js";
 import { assertReferentialIntegrity } from "./patch-engine.js";
 
 export type MacroInput =
@@ -49,7 +53,8 @@ export type MacroInput =
   | UseCaseMacroInput
   | ActivityMacroInput
   | StateMacroInput
-  | CommunicationMacroInput;
+  | CommunicationMacroInput
+  | TimingMacroInput;
 
 /**
  * Type guard checking whether an input payload is a high-level UDSG Macro.
@@ -66,13 +71,14 @@ export function isMacroInput(value: unknown): value is MacroInput {
     macro === "usecase" ||
     macro === "activity" ||
     macro === "state" ||
-    macro === "communication"
+    macro === "communication" ||
+    macro === "timing"
   );
 }
 
 /**
  * Compiles a high-level domain Macro (`flowchart`, `sequence`, `ring`, `tree`,
- * `structure`, `usecase`, `activity`, `state`, or `communication`) into a normalized
+ * `structure`, `usecase`, `activity`, `state`, `communication`, or `timing`) into a normalized
  * `UniversalDiagramSceneGraph`, gating output through both Draft 2020-12 JSON Schema
  * validation (`udsg.schema.json`) and exhaustive `EntityID` referential integrity.
  */
@@ -114,6 +120,10 @@ export function compileMacro(input: MacroInput): UniversalDiagramSceneGraph {
     }
     case "communication": {
       graph = compileCommunicationMacro(input);
+      break;
+    }
+    case "timing": {
+      graph = compileTimingMacro(input);
       break;
     }
     default: {
