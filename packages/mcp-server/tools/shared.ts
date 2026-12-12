@@ -277,7 +277,7 @@ export function compileOrValidateDiagramInput(
   sourceLabel: string
 ): {
   inputKind: "macro" | "scene_graph";
-  macro?: "flowchart" | "sequence" | "ring" | "tree" | "structure" | "usecase" | "activity" | "state";
+  macro?: "flowchart" | "sequence" | "ring" | "tree" | "structure" | "usecase" | "activity" | "state" | "communication";
   sceneGraph: UniversalDiagramSceneGraph;
 } {
   let payload: unknown = rawInput;
@@ -297,7 +297,7 @@ export function compileOrValidateDiagramInput(
   if ("macro" in payload && payload.macro !== undefined && !("entities" in payload)) {
     if (!isMacroInput(payload)) {
       throw new Error(
-        `[UDSG MacroCompiler] Unsupported macro type "${String(payload.macro)}" in ${sourceLabel}. Supported macros: flowchart, sequence, ring, tree, structure, usecase, activity, state.`
+        `[UDSG MacroCompiler] Unsupported macro type "${String(payload.macro)}" in ${sourceLabel}. Supported macros: flowchart, sequence, ring, tree, structure, usecase, activity, state, communication.`
       );
     }
     const sceneGraph = compileMacro(payload);
