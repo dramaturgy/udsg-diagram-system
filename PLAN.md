@@ -2266,6 +2266,8 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
+**Commit:** `d4f943d` (Plan refinement)
+
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
 **Why:** `evaluateFieldMounts` (`packages/solver/pass2-fields.ts`) currently straddles every mounted `Region` (`cx = parentEdge`) **after** Pass-1 containment sizing, Dagre ranking, and `wrapFreeGroupContainers` have finalized host and peer boxes. That causes four layout-level failures on `MountConstraint` ports (especially wide labeled ports):
