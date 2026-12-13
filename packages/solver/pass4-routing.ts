@@ -190,14 +190,14 @@ function segmentRunsCollinearWithObstacleBorder(
   return false;
 }
 
-/** Whether a coordinate `v` lies within `eps` of any raw obstacle border on an axis. */
-function coordOnRawObstacleBorder(
+/** Whether a coordinate `v` lies within `eps` of any `Region`-border obstacle's edge on an axis. */
+function coordOnObstacleBorder(
   v: number,
-  rawObstacles: readonly BoundingBox[],
+  borderObstacles: readonly BoundingBox[],
   axis: "x" | "y",
   eps: number
 ): boolean {
-  for (const obs of rawObstacles) {
+  for (const obs of borderObstacles) {
     const lo = axis === "x" ? obs.x : obs.y;
     const size = axis === "x" ? obs.width : obs.height;
     if (Math.abs(v - lo) <= eps || Math.abs(v - (lo + size)) <= eps) return true;
@@ -1412,6 +1412,11 @@ function portApproachDir(port: CardinalPort): number {
 
 /**
  * Deterministic H/V channel A* search between `startStub` and `endStub`.
+ *
+ * `borderObstacles` (defaults to `rawObstacles`) is the set of `Region` borders the
+ * `SEGMENT_ON_BORDER` detector checks: grid candidates that land on one of its edges
+ * are nudged clear, and any intermediate segment running collinear with one is
+ * rejected, so A* never emits a border-coincident lane.
  */
 function runOrthogonalChannelAStar(
   startStub: Point2D,
@@ -1444,14 +1449,14 @@ function runOrthogonalChannelAStar(
   for (const obs of inflatedObstacles) {
     for (const v of [obs.x, obs.x + obs.width]) {
       xCandidates.push(
-        coordOnRawObstacleBorder(v, borderObstacles, "x", ROUTE_BORDER_EPS)
+        coordOnObstacleBorder(v, borderObstacles, "x", ROUTE_BORDER_EPS)
           ? v + (v <= obs.x + obs.width / 2 ? -1 : 1) * (ROUTE_BORDER_EPS + 1)
           : v
       );
     }
     for (const v of [obs.y, obs.y + obs.height]) {
       yCandidates.push(
-        coordOnRawObstacleBorder(v, borderObstacles, "y", ROUTE_BORDER_EPS)
+        coordOnObstacleBorder(v, borderObstacles, "y", ROUTE_BORDER_EPS)
           ? v + (v <= obs.y + obs.height / 2 ? -1 : 1) * (ROUTE_BORDER_EPS + 1)
           : v
       );
@@ -2200,6 +2205,13 @@ function shiftStraightLane(
   return undefined;
 }
 
+/**
+ * Routes one orthogonal `Path`: self-loop shortcuts, authored `waypoints`, the
+ * opposing-port collinear snap fast-path, shared-lane shifting, then H/V channel A*.
+ *
+ * `borderObstacles` is the region-only obstacle set whose borders must stay clear of
+ * stubs and A* lanes (`SEGMENT_ON_BORDER`); it defaults to `obstacles` when omitted.
+ */
 function routeOrthogonalPath(
   path: Path,
   startPt: Point2D,
