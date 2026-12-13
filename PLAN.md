@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit) · `21e5f57` (Session 3: `§3`) · `c4c7132` (Session 4: `§4`)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit) · `21e5f57` (Session 3: `§3`) · `c4c7132` (Session 4: `§4`) · `13a7fe7` (Session 4 doc-drift audit)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2163,6 +2163,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
   **Byte-identical (unaffected, 8):** `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `uml-communication`, `uml-timing`.
 - **`§3` → `§4` delta:** only `uml-usecase`'s `path_customer_to_browse` changes (2 → 0 under `§3` alone, back to 2 under `§4`'s crossing-aware decline); the other three goldens' routes are unchanged from `§3`. Both former-red tests are green; no new `LayoutWarningCode`, no `diagnostics.ts` exemptions, and no test weakened.
+- **Doc-drift audit (`13a7fe7`):** the §3 session deliberately left the solver-semantics docs unsynced pending the §4 crossing fallout, so §4 syncs both touchpoints: `docs/architecture-note.md` §6 item 4 — *Port & Axial Precedence* (shared-face `[0.2, 0.8]` slots now sorted by each path's **resolved straight-lane cross coordinate**, not the raw opposite cross-axis coordinate) and *Routing Order, Obstacles & Polyline Hygiene* (non-`polar` face-overlap straight-lane alignment beyond the `16px` collinear threshold, dual-endpoint re-projection, obstacle/border-aware `shiftStraightLane`, `polar`/axial-lock exclusions, diamond-tip preservation, and the crossing-aware rejection of a lane that would cross an already-routed sibling) — and `skills/universal-diagram/references/udsg-spec.md` (`t` slot spreading ordering; *Auto-port selection & route cost* widened from the `16px` collinear snap to the any-face-overlap straight-lane alignment + crossing-aware decline). No version bump (all headers stay `v1.3.4`); the comprehensive `§7` solver-semantics sync (analytic bend-aware auto-port, atomic shared-face re-homing, inward-only-for-descendants `mount` bias, border-clear stubs/A*) and the `v1.3.5` bump remain pending.
 
 
 #### 5. Analytic Bend-Aware Auto-Port & Perpendicular Host-Facing Preference (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 5] | status: TODO
