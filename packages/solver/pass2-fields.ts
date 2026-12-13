@@ -811,11 +811,46 @@ function solveLongestPathDAG(
   return positions;
 }
 
+/**
+ * Max outward mount overhang per face for a host `Region` (Milestone-22 §2). A
+ * mounted `Region` (`MountConstraint.entityId`) straddles its host edge and
+ * extends `mountSize/2 ± offset` outward — the mirror of Pass-1's reserved
+ * inward intrusion. The `free` wrapper expands each child's box by these
+ * overhangs so child ports are enclosed inside the container instead of
+ * spilling past its border or over a sibling.
+ */
+function outwardMountOverhang(
+  regionId: EntityID,
+  mountsByParent: ReadonlyMap<EntityID, readonly MountConstraint[]>,
+  pass1: Pass1MeasurementState
+): { left: number; right: number; top: number; bottom: number } {
+  const overhang = { left: 0, right: 0, top: 0, bottom: 0 };
+  const mounts = mountsByParent.get(regionId);
+  if (!mounts) return overhang;
+  for (const m of mounts) {
+    const dims = pass1.regions.get(m.entityId);
+    if (!dims) continue;
+    const dx = m.offset?.dx ?? 0;
+    const dy = m.offset?.dy ?? 0;
+    if (m.position === "left") {
+      overhang.left = Math.max(overhang.left, Math.max(0, dims.width / 2 - dx));
+    } else if (m.position === "right") {
+      overhang.right = Math.max(overhang.right, Math.max(0, dims.width / 2 + dx));
+    } else if (m.position === "top") {
+      overhang.top = Math.max(overhang.top, Math.max(0, dims.height / 2 - dy));
+    } else {
+      overhang.bottom = Math.max(overhang.bottom, Math.max(0, dims.height / 2 + dy));
+    }
+  }
+  return overhang;
+}
+
 function wrapFreeGroupContainers(
   freeContainers: readonly ContainConstraint[],
   pass1: Pass1MeasurementState,
   resolver: DesignTokenResolver,
-  regionBounds: Map<EntityID, BoundingBox>
+  regionBounds: Map<EntityID, BoundingBox>,
+  sceneGraph: UniversalDiagramSceneGraph
 ): void {
   // §0: wrap deepest nested `free` groups first so an outer container always measures
   // its inner container's *initialized* box regardless of declaration order.
@@ -844,6 +879,16 @@ function wrapFreeGroupContainers(
       groupDepth(b.parentRegionId) - groupDepth(a.parentRegionId) ||
       a.parentRegionId.localeCompare(b.parentRegionId)
   );
+
+  // §2: index `MountConstraint`s by host so each child's outward port overhang
+  // can be folded into the wrapper bounds below.
+  const mountsByParent = new Map<EntityID, MountConstraint[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount") continue;
+    const list = mountsByParent.get(cst.parentRegionId);
+    if (list) list.push(cst);
+    else mountsByParent.set(cst.parentRegionId, [cst]);
+  }
 
   for (const contain of orderedContainers) {
     const parentBox = regionBounds.get(contain.parentRegionId);
@@ -880,14 +925,18 @@ function wrapFreeGroupContainers(
       const childRegion = regionBounds.get(childId);
       if (childRegion) {
         hasMemberRegion = true;
-        if (childRegion.x < minX) minX = childRegion.x;
-        if (childRegion.y < minY) minY = childRegion.y;
-        if (childRegion.x + childRegion.width > maxX) {
-          maxX = childRegion.x + childRegion.width;
-        }
-        if (childRegion.y + childRegion.height > maxY) {
-          maxY = childRegion.y + childRegion.height;
-        }
+        // §2: expand the child by its own outward port overhangs so its mounted
+        // ports stay enclosed inside the wrapper (child boxes keep their true
+        // geometry — only the wrapper bounds grow).
+        const over = outwardMountOverhang(childId, mountsByParent, pass1);
+        const childMinX = childRegion.x - over.left;
+        const childMinY = childRegion.y - over.top;
+        const childMaxX = childRegion.x + childRegion.width + over.right;
+        const childMaxY = childRegion.y + childRegion.height + over.bottom;
+        if (childMinX < minX) minX = childMinX;
+        if (childMinY < minY) minY = childMinY;
+        if (childMaxX > maxX) maxX = childMaxX;
+        if (childMaxY > maxY) maxY = childMaxY;
       }
     }
 
@@ -900,10 +949,23 @@ function wrapFreeGroupContainers(
     const memberSpanW = maxX - minX;
     const contentW = Math.max(memberSpanW, headerWidth, anchoredHeaderMinW);
     const centerX = (minX + maxX) / 2;
-    parentBox.x = centerX - contentW / 2 - pad;
-    parentBox.y = minY - pad - topExtra;
-    parentBox.width = contentW + 2 * pad;
-    parentBox.height = maxY - minY + 2 * pad + topExtra;
+
+    // §2: expand the container's four edges individually by
+    // `max(pad, parentMountInwardOnFace + space.xs)` so a border port's inward
+    // intrusion clears the interior content (and its child ports). Pass-1 folds
+    // exactly `max(0, inward + space.xs - declaredPad)` into `mountInsets`, so
+    // `pad + mountInsets` is the per-face expansion. Faces with no host ports
+    // (or where `inward + space.xs <= pad`) keep the uniform `pad`.
+    const mountInsets = parentMeasured.mountInsets;
+    const padLeft = pad + (mountInsets?.left ?? 0);
+    const padRight = pad + (mountInsets?.right ?? 0);
+    const padTop = pad + (mountInsets?.top ?? 0);
+    const padBottom = pad + (mountInsets?.bottom ?? 0);
+
+    parentBox.x = centerX - contentW / 2 - padLeft;
+    parentBox.y = minY - padTop - topExtra;
+    parentBox.width = contentW + padLeft + padRight;
+    parentBox.height = maxY - minY + padTop + padBottom + topExtra;
   }
 }
 
@@ -1354,7 +1416,7 @@ function solveTopologicalField(
   // host's solved border, then grow host Regions to enclose their offset/mounted
   // annotations (e.g. package tabs) — matching `solveTrackField` /
   // `solveCartesianField` post-wrap annotation semantics.
-  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds, sceneGraph);
 
   evaluateFieldMounts(
     fieldMounts,
@@ -2131,7 +2193,7 @@ function solveTrackField(
   );
 
   // Wrap `ContainConstraint(layout: "free")` group zones before stretching background swimlane bands
-  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds, sceneGraph);
 
   // Stretch `"stretch"` track regions across the full orthogonal span of the Field
   let maxContentRight = fieldPad + xStartGutter + 120;
@@ -2444,7 +2506,7 @@ function solveCartesianField(
     }
   }
 
-  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds, sceneGraph);
 
   // §2: pin mounted sub-Regions to their host's solved border (after free groups).
   evaluateFieldMounts(
@@ -3095,7 +3157,7 @@ function solvePolarField(
   // Grow host Regions to enclose their offset annotations (e.g. fragment tabs).
   evaluateFieldEncloses(enclosesForField(sceneGraph, field.id), regionBounds);
 
-  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds);
+  wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds, sceneGraph);
 
   // §2: pin mounted sub-Regions to their host's solved border (after free groups).
   evaluateFieldMounts(

@@ -64,6 +64,42 @@ function containedGlyphIds(sg: UniversalDiagramSceneGraph, hostId: EntityID): En
   return out;
 }
 
+// Finding 9 — a `free` container (`flight_controller`) whose border carries a
+// wide right port (`motor_out`) wraps interior `part`s (`sensor_fusion` with its
+// own right port `pose_out`, and `pid_loop`) without reserving the parent inward
+// overhang (container port vs `part`) nor the child outward overhang (container
+// port vs `partPort`). Pass-1 folds `max(0, inward + space.xs - pad)` into
+// `MeasuredRegion.mountInsets`; `wrapFreeGroupContainers` (Pass 2) now expands
+// each child by its own outward mount overhang and the container's four edges by
+// `pad + mountInsets` so the border port clears the interior content.
+function finding9Scene(): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "LR",
+    nodes: [
+      {
+        id: "flight_controller",
+        kind: "component",
+        label: "FlightController",
+        ports: [{ id: "motor_out", label: "motor_out", position: "right", at: 0.5 }],
+      },
+      {
+        id: "sensor_fusion",
+        kind: "part",
+        parent: "flight_controller",
+        label: "SensorFusion",
+        ports: [{ id: "pose_out", label: "pose_out", position: "right", at: 0.5 }],
+      },
+      { id: "pid_loop", kind: "part", parent: "flight_controller", label: "PIDLoop" },
+      { id: "esc", kind: "node", label: "MotorESC" },
+    ],
+    relationships: [
+      { id: "r_int", from: "sensor_fusion.pose_out", to: "pid_loop", kind: "association" },
+      { id: "r_ext", from: "flight_controller.motor_out", to: "esc", kind: "dependency" },
+    ],
+  });
+}
+
 function finding6AScene(): UniversalDiagramSceneGraph {
   return compileDiagramInput({
     macro: "structure",
@@ -201,5 +237,61 @@ describe("Milestone-22 §1 — mounted-port footprint reservation (Pass 1/Pass 2
       withoutTabs.regions.reg_node_svc!.bounds.height,
       2
     );
+  });
+});
+
+// ============================================================================
+// Milestone-22 §2 — `free`-Container Mount Wrapping
+//
+// `wrapFreeGroupContainers` wraps a `free` container's member Regions with a
+// uniform `pad`, ignoring both the container's own border-port inward overhang
+// and each child's outward port overhang. For Finding 9 that let the container's
+// wide `motor_out` right port intrude over the interior `pid_loop` (`part`) and
+// left `sensor_fusion.pose_out` (`partPort`) un-enclosed. §2 folds each child's
+// outward overhang into the wrapper bounds and expands the container's four
+// edges individually by `max(pad, parentMountInwardOnFace + space.xs)`.
+// ============================================================================
+
+describe("Milestone-22 §2 — free-container mount wrapping (Pass 2)", () => {
+  it("Finding 9: container border port clears interior `part` and child `partPort`", () => {
+    const sg = finding9Scene();
+    const solved = solve(sg);
+
+    // No overlap warnings at all (pre-fix: `REGION_OVERLAP` for motor_out ↔ pid_loop).
+    expect(solved.warnings).toEqual([]);
+    expect(solved.warnings.filter((w) => w.code === "REGION_OVERLAP")).toHaveLength(0);
+
+    const motorOut = solved.regions.reg_port_flight_controller_motor_out!.bounds;
+    const pidLoop = solved.regions.reg_node_pid_loop!.bounds;
+    const poseOut = solved.regions.reg_port_sensor_fusion_pose_out!.bounds;
+
+    // containerPort ↔ part and containerPort ↔ partPort must not overlap.
+    expect(overlaps(motorOut, pidLoop)).toBe(false);
+    expect(overlaps(motorOut, poseOut)).toBe(false);
+  });
+
+  it("Finding 9: the container expands on the mounted face so the port is enclosed", () => {
+    const sg = finding9Scene();
+    const solved = solve(sg);
+
+    const container = solved.regions.reg_node_flight_controller!.bounds;
+    const motorOut = solved.regions.reg_port_flight_controller_motor_out!.bounds;
+    const poseOut = solved.regions.reg_port_sensor_fusion_pose_out!.bounds;
+    const pidLoop = solved.regions.reg_node_pid_loop!.bounds;
+
+    // The container port straddles the container's right edge...
+    expect(motorOut.x + motorOut.width / 2).toBeCloseTo(container.x + container.width, 2);
+    // ...and its inward half (mountW/2 = 42.73) stays clear of the interior part.
+    expect(motorOut.x).toBeGreaterThan(pidLoop.x + pidLoop.width);
+    // The child port (`pose_out`) outward overhang is enclosed by the container.
+    expect(poseOut.x + poseOut.width).toBeLessThanOrEqual(container.x + container.width + 1e-6);
+    expect(poseOut.x).toBeGreaterThanOrEqual(container.x - 1e-6);
+  });
+
+  it("Finding 9: deterministic across repeated solves", () => {
+    const sg = finding9Scene();
+    const first = solve(sg);
+    const second = solve(structuredClone(sg));
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });
