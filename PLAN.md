@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
-**Commit:** `d4f943d` (Plan refinement)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2314,7 +2314,7 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 #### 1. Per-Side Inward Port Clearance (`packages/solver/pass1-measure.ts`, `packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 1] | status: DONE
 
-**Commit:** `ef28d77` (implementation + tests)
+**Commit:** `ef28d77` (implementation + tests) · `f58b07c` (doc-drift audit)
 
 **Delivered:** `runPass1Measure` (`packages/solver/pass1-measure.ts`) now indexes `MountConstraint`s by `parentRegionId`, measures each mounted `Region` first (cycle-guarded via `visiting`/`getChildDimensions`), and reserves per-face inward intrusion on the host: `extra{Left,Right,Top,Bottom} = max(0, maxInwardOnFace + space.xs - declaredPad)` (with `"left" = mountW/2 + dx`, `"right" = mountW/2 - dx`, `"top" = mountH/2 + dy`, `"bottom" = mountH/2 - dy`, clamped `>= 0`), growing the host by `extraLeft + extraRight` / `extraTop + extraBottom` and storing `mountInsets?: { left, right, top, bottom }` on `MeasuredRegion` only when non-zero. `positionContainedChildren` (`packages/solver/pass2-fields.ts`) shifts the `stack_v`/`stack_h`/`grid` `rawInner` box per-side by `mountInsets` (`x += left`, `y += top`, `width -= left + right`, `height -= top + bottom`, floored at `0`) so host header/name content stays put while the host expands outward just enough to clear wide named ports. No changes to `wrapFreeGroupContainers`, same-edge multi-mount sizing, Dagre overhang, diagnostics, docs, or version (`v1.3.5` retained).
 
