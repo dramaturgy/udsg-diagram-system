@@ -81,6 +81,40 @@ function orthogonalPath(id: string, from: string, to: string): Path {
   };
 }
 
+function orthogonalPathPorts(
+  id: string,
+  from: string,
+  fromPort: "top" | "bottom" | "left" | "right",
+  to: string,
+  toPort: "top" | "bottom" | "left" | "right"
+): Path {
+  return {
+    ...orthogonalPath(id, from, to),
+    start: { targetIds: [from], port: fromPort },
+    end: { targetIds: [to], port: toPort },
+  };
+}
+
+/** A `parametric` `Region` of an explicit shape (e.g. a pointed `diamond` / `circle`). */
+function shapeRegion(
+  id: string,
+  shape: "rectangle" | "diamond" | "circle" | "ellipse",
+  width: number,
+  height: number,
+  semanticRole = "entity.primary",
+  zIndex = 5
+): Region {
+  return {
+    id,
+    kind: "region",
+    zIndex,
+    semanticRole,
+    fieldId: "field_root",
+    definition: { mode: "parametric", shape, width, height },
+    clipChildren: false,
+  };
+}
+
 function offset(
   id: string,
   entityId: string,
@@ -540,5 +574,157 @@ describe("Milestone-21 §3 — nonInflatedObstacleBounds BORDER_EPS safety", () 
     const first = solveSceneGraph(mountedPortLaneScene(), createResolver());
     const second = solveSceneGraph(mountedPortLaneScene(), createResolver());
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  });
+});
+
+// ----------------------------------------------------------------------------
+// 5. Two-pointed cardinal pairs (M22 carry-over) — aim the straight lane at a tip
+// ----------------------------------------------------------------------------
+//
+// When BOTH endpoints present a pointed cardinal face (a `diamond` tip meeting a
+// `circle` / `ellipse` tangent), the §3 straight lane previously fell back to the
+// clamped bbox midpoint, which lands off-center on the narrower shape (the
+// `uml-activity` `path_delivered_to_done` regression). The router now aims the
+// straight lane at a cardinal tip — the target (`end`) tip when it lies inside the
+// faces' overlap, else the source (`start`) tip — using the Region centre (the
+// pointed shape's true cardinal point), so a 0-bend connector still enters/exits a
+// shape centre. The single-pointed/flat-face guardrail is unchanged.
+
+/** A `diamond` above a smaller `circle`, their centres `dx` apart. */
+function diamondOverCircleScene(dx: number): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_diamond: shapeRegion("reg_diamond", "diamond", 100, 60),
+        reg_circle: shapeRegion("reg_circle", "circle", 40, 40),
+      },
+      paths: {
+        p_tip: orthogonalPathPorts("p_tip", "reg_diamond", "bottom", "reg_circle", "top"),
+      },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [offset("o_circle", "reg_circle", "reg_diamond", dx, 120)],
+    },
+  };
+}
+
+/** Two `diamond`s whose centres are far apart relative to the bbox overlap. */
+function twinDiamondScene(): UniversalDiagramSceneGraph {
+  return {
+    version: "1.0.0",
+    rootFieldId: "field_root",
+    themeId: "blueprint-light",
+    entities: {
+      fields: rootField(),
+      regions: {
+        reg_hi: shapeRegion("reg_hi", "diamond", 100, 60),
+        reg_lo: shapeRegion("reg_lo", "diamond", 100, 60),
+      },
+      paths: {
+        p_tip: orthogonalPathPorts("p_tip", "reg_hi", "bottom", "reg_lo", "top"),
+      },
+      glyphs: {},
+    },
+    operators: {
+      booleans: [],
+      constraints: [offset("o_lo", "reg_lo", "reg_hi", 60, 140)],
+    },
+  };
+}
+
+describe("Milestone-22 carry-over §5 — two-pointed straight lanes aim at a cardinal tip", () => {
+  it("enters the target circle at its top vertex when the target tip lies in the overlap", () => {
+    const scene = diamondOverCircleScene(10);
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+
+    const diamond = solved.regions.reg_diamond!.bounds;
+    const circle = solved.regions.reg_circle!.bounds;
+    const circleCenterX = circle.x + circle.width / 2;
+    const diamondCenterX = diamond.x + diamond.width / 2;
+
+    // Precondition: the circle tip is inside the faces' overlap, the diamond tip is not.
+    const overlapLo = Math.max(diamond.x + 2, circle.x + 2);
+    const overlapHi = Math.min(diamond.x + diamond.width - 2, circle.x + circle.width - 2);
+    expect(circleCenterX).toBeGreaterThanOrEqual(overlapLo - 1e-4);
+    expect(circleCenterX).toBeLessThanOrEqual(overlapHi + 1e-4);
+    expect(diamondCenterX).toBeGreaterThan(overlapHi);
+
+    const path = solved.paths.p_tip!;
+    expect(path.bendCount).toBe(0);
+    expect(path.points).toHaveLength(2);
+    // The straight lane aims at the circle's centre → the arrow enters its top vertex.
+    expect(path.points[0]!.x).toBeCloseTo(circleCenterX, 2);
+    expect(path.points[1]!.x).toBeCloseTo(circleCenterX, 2);
+    expect(path.points[1]!.y).toBeCloseTo(circle.y, 2);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("keeps the lane inside the overlap when neither tip lies in it (no out-of-overlap snap)", () => {
+    const scene = twinDiamondScene();
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+
+    const hi = solved.regions.reg_hi!.bounds;
+    const lo = solved.regions.reg_lo!.bounds;
+    const overlapLo = Math.max(hi.x + 2, lo.x + 2);
+    const overlapHi = Math.min(hi.x + hi.width - 2, lo.x + lo.width - 2);
+    // Precondition: both tips sit outside the overlap.
+    expect(hi.x + hi.width / 2).toBeLessThan(overlapLo);
+    expect(lo.x + lo.width / 2).toBeGreaterThan(overlapHi);
+
+    const path = solved.paths.p_tip!;
+    expect(path.bendCount).toBe(0);
+    expect(path.points).toHaveLength(2);
+    expect(path.points[0]!.x).toBeGreaterThanOrEqual(overlapLo - 1e-3);
+    expect(path.points[0]!.x).toBeLessThanOrEqual(overlapHi + 1e-3);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("keeps the single-pointed/flat-face guardrail (diamond tip wins over a flat face)", () => {
+    const scene: UniversalDiagramSceneGraph = {
+      version: "1.0.0",
+      rootFieldId: "field_root",
+      themeId: "blueprint-light",
+      entities: {
+        fields: rootField(),
+        regions: {
+          reg_diamond: shapeRegion("reg_diamond", "diamond", 100, 60),
+          reg_rect: shapeRegion("reg_rect", "rectangle", 200, 60),
+        },
+        paths: {
+          p_tip: orthogonalPathPorts("p_tip", "reg_diamond", "bottom", "reg_rect", "top"),
+        },
+        glyphs: {},
+      },
+      operators: {
+        booleans: [],
+        constraints: [offset("o_rect", "reg_rect", "reg_diamond", 10, 140)],
+      },
+    };
+    assertValidSceneGraph(scene);
+    const solved = solveSceneGraph(scene, createResolver());
+
+    const diamond = solved.regions.reg_diamond!.bounds;
+    const path = solved.paths.p_tip!;
+    expect(path.bendCount).toBe(0);
+    expect(path.points).toHaveLength(2);
+    // The diamond's bottom tip survives: the lane leaves the diamond dead-center.
+    expect(path.points[0]!.x).toBeCloseTo(diamond.x + diamond.width / 2, 2);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("is byte-identical across repeated solves", () => {
+    for (const build of [() => diamondOverCircleScene(10), twinDiamondScene]) {
+      const first = solveSceneGraph(build(), createResolver());
+      const second = solveSceneGraph(build(), createResolver());
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    }
   });
 });

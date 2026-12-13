@@ -439,7 +439,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     }
   });
 
-  it("documents Milestone-22 mounted-port footprint semantics (inward reserve, same-edge span, outward Dagre padding)", () => {
+  it("documents Milestone-22 mount-footprint & pointed-lane semantics (inward reserve, same-edge span, outward Dagre padding, tip aiming)", () => {
     const specMd = readFileSync(
       resolve(SKILL_DIR, "references/udsg-spec.md"),
       "utf8"
@@ -456,6 +456,9 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(specMd).toMatch(/non-descendant/);
     expect(skillMd).toMatch(/non-descendant/);
     expect(skillMd).toMatch(/free`-container wrapping/);
+    // Carried-over M21 defect fix: two-pointed straight lanes aim at a cardinal tip
+    expect(specMd).toMatch(/the lane aims at a cardinal tip/);
+    expect(skillMd).toMatch(/aims at a cardinal tip/);
   });
 
   it("compiles, solves, and renders shape: 'circle' badges with strict 1:1 circular aspect ratio", () => {

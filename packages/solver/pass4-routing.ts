@@ -3051,6 +3051,34 @@ function routeOrthogonalPath(
               preferredY = pointedY;
             }
           }
+          // M22 carry-over (§1c): two pointed shapes (a `diamond` tip meeting a
+          // `circle` / `ellipse` tangent) would otherwise fall back to the clamped
+          // bbox midpoint, which lands off-center on the narrower shape. Aim the
+          // straight lane at a cardinal tip instead — the target (`end`) tip when it
+          // lies inside the faces' overlap, else the source (`start`) tip — so the
+          // connector still enters/exits a shape center. The tip is the Region's
+          // center cross coordinate (a pointed shape's cardinal point), *not* the
+          // possibly pre-projected `startPt` / `endPt`.
+          if (
+            !startFixed &&
+            !endFixed &&
+            startIsPointed &&
+            endIsPointed &&
+            axial?.y === undefined &&
+            startReg &&
+            endReg
+          ) {
+            const startTipY = startReg.bounds.y + startReg.bounds.height / 2;
+            const endTipY = endReg.bounds.y + endReg.bounds.height / 2;
+            if (endTipY >= overlapLo - 1e-4 && endTipY <= overlapHi + 1e-4) {
+              preferredY = endTipY;
+            } else if (
+              startTipY >= overlapLo - 1e-4 &&
+              startTipY <= overlapHi + 1e-4
+            ) {
+              preferredY = startTipY;
+            }
+          }
           const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
           const startSide = startPort as "left" | "right";
           const endSide = endPort as "left" | "right";
@@ -3201,6 +3229,34 @@ function routeOrthogonalPath(
               pointedX <= overlapHi + 1e-4
             ) {
               preferredX = pointedX;
+            }
+          }
+          // M22 carry-over (§1c): two pointed shapes (a `diamond` tip meeting a
+          // `circle` / `ellipse` tangent) would otherwise fall back to the clamped
+          // bbox midpoint, which lands off-center on the narrower shape. Aim the
+          // straight lane at a cardinal tip instead — the target (`end`) tip when it
+          // lies inside the faces' overlap, else the source (`start`) tip — so the
+          // connector still enters/exits a shape center. The tip is the Region's
+          // center cross coordinate (a pointed shape's cardinal point), *not* the
+          // possibly pre-projected `startPt` / `endPt`.
+          if (
+            !startFixed &&
+            !endFixed &&
+            startIsPointed &&
+            endIsPointed &&
+            axial?.x === undefined &&
+            startReg &&
+            endReg
+          ) {
+            const startTipX = startReg.bounds.x + startReg.bounds.width / 2;
+            const endTipX = endReg.bounds.x + endReg.bounds.width / 2;
+            if (endTipX >= overlapLo - 1e-4 && endTipX <= overlapHi + 1e-4) {
+              preferredX = endTipX;
+            } else if (
+              startTipX >= overlapLo - 1e-4 &&
+              startTipX <= overlapHi + 1e-4
+            ) {
+              preferredX = startTipX;
             }
           }
           const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
