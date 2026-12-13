@@ -7,7 +7,7 @@ import type {
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
 import type { DesignTokenResolver, ResolvedVisualStyle } from "@udsg/tokens";
-import { foldedCornerFoldSize, cutCornerCutSize, type CutCorner, type BoundingBox } from "./geometry.js";
+import { clamp, foldedCornerFoldSize, cutCornerCutSize, type CutCorner, type BoundingBox } from "./geometry.js";
 
 // ============================================================================
 // PASS 1 STATE & CONTRACTS
@@ -45,6 +45,124 @@ export interface MeasuredRegion {
    * clearance.
    */
   mountInsets?: { left: number; right: number; top: number; bottom: number };
+  /**
+   * Minimum host edge length required along a face carrying `>= 2` same-edge
+   * `MountConstraint`s (Milestone-22 §3), already folded into `width`/`height`.
+   * `minMountHeight` floors the height for `left`/`right` faces (ports stack
+   * vertically); `minMountWidth` floors the width for `top`/`bottom` faces.
+   * Pass 2's `wrapFreeGroupContainers` re-applies the floor after recomputing a
+   * `free` container's box from its members. Absent when the host carries fewer
+   * than two mounts on every face.
+   */
+  minMountWidth?: number;
+  minMountHeight?: number;
+}
+
+/**
+ * Tolerance separating distinct `at` fractions from coincident/nearly-equal ones
+ * when reserving a same-edge multi-mount host span (Milestone-22 §3). Shared with
+ * Pass 2's coincident-cluster spreading so both passes agree on the grouping.
+ */
+export const MOUNT_AT_EPS = 1e-6;
+
+/**
+ * Minimum host edge length required so `>= 2` `MountConstraint`s sharing a host
+ * face (`parentRegionId`, `position`) stay `REGION_OVERLAP`-free (Milestone-22
+ * §3). Distinct `at` fractions must be far enough apart that the two adjacent
+ * port spans (plus `clearance`) fit inside the fraction gap `Δat · L`; each
+ * cluster of coincident/nearly-equal `at` values is instead spread in Pass 2 and
+ * only needs its combined span reserved. End margins keep the extreme ports from
+ * overhanging the host edge. `getDims` measures a mounted `Region` cycle-guarded.
+ */
+function computeMinMountFaceLength(
+  hostMounts: readonly MountConstraint[],
+  getDims: (id: EntityID) => { width: number; height: number },
+  clearance: number,
+  spaceXs: number
+): { minWidth: number; minHeight: number } {
+  const byPosition = new Map<string, MountConstraint[]>();
+  for (const m of hostMounts) {
+    const list = byPosition.get(m.position);
+    if (list) list.push(m);
+    else byPosition.set(m.position, [m]);
+  }
+
+  let minWidth = 0;
+  let minHeight = 0;
+
+  for (const [position, list] of byPosition) {
+    if (list.length < 2) continue;
+    const axisIsY = position === "left" || position === "right";
+    const entries = list
+      .map((m) => {
+        const d = getDims(m.entityId);
+        return {
+          m,
+          at: clamp(m.at ?? 0.5, 0, 1),
+          span: axisIsY ? d.height : d.width,
+          off: axisIsY ? (m.offset?.dy ?? 0) : (m.offset?.dx ?? 0),
+        };
+      })
+      .sort((a, b) => a.at - b.at || a.m.entityId.localeCompare(b.m.entityId));
+
+    let required = 0;
+
+    // Distinct adjacent `at` pairs: the two port spans + `clearance` must fit in
+    // the fraction gap `Δat · L` (offsets shift each port along the face).
+    for (let i = 0; i + 1 < entries.length; i++) {
+      const a = entries[i]!;
+      const b = entries[i + 1]!;
+      const dAt = b.at - a.at;
+      if (dAt > MOUNT_AT_EPS) {
+        const need = (a.span / 2 + b.span / 2 + clearance - (b.off - a.off)) / dAt;
+        if (need > required) required = need;
+      }
+    }
+
+    // Coincident/nearly-equal clusters are spread (Pass 2) so only their combined
+    // span plus end margins must fit within the face.
+    let i = 0;
+    while (i < entries.length) {
+      let j = i;
+      while (
+        j + 1 < entries.length &&
+        entries[j + 1]!.at - entries[j]!.at <= MOUNT_AT_EPS
+      ) {
+        j++;
+      }
+      if (j > i) {
+        let span = 0;
+        for (let k = i; k <= j; k++) {
+          span += entries[k]!.span;
+          if (k > i) span += clearance;
+        }
+        span += 2 * spaceXs;
+        if (span > required) required = span;
+      }
+      i = j + 1;
+    }
+
+    // End margins keep the extreme ports from overhanging the host edge.
+    const first = entries[0]!;
+    const last = entries[entries.length - 1]!;
+    if (first.at > MOUNT_AT_EPS) {
+      const need = (spaceXs + first.span / 2 - first.off) / first.at;
+      if (need > required) required = need;
+    }
+    if (1 - last.at > MOUNT_AT_EPS) {
+      const need = (spaceXs + last.span / 2 + last.off) / (1 - last.at);
+      if (need > required) required = need;
+    }
+
+    required = Math.max(0, required);
+    if (axisIsY) {
+      if (required > minHeight) minHeight = required;
+    } else if (required > minWidth) {
+      minWidth = required;
+    }
+  }
+
+  return { minWidth, minHeight };
 }
 
 export interface Pass1MeasurementState {
@@ -842,6 +960,8 @@ export function runPass1Measure(
     // Perpendicular faces are never bloated. Mounted dimensions are measured first
     // (cycle-guarded via `visiting`).
     let mountInsets: { left: number; right: number; top: number; bottom: number } | undefined;
+    let minMountWidth = 0;
+    let minMountHeight = 0;
     const hostMounts = mountsByParent.get(region.id);
     if (hostMounts && hostMounts.length > 0) {
       const spaceXs = resolver.resolveNumericToken("space.xs", 4);
@@ -883,6 +1003,21 @@ export function runPass1Measure(
           bottom: extraBottom,
         };
       }
+
+      // §3: reserve the minimum host edge length when `>= 2` mounts share a face
+      // with distinct `at` fractions (coincident clusters are spread in Pass 2),
+      // so sibling ports on the same border never overlap. `minMountHeight` floors
+      // the `left`/`right` faces; `minMountWidth` floors the `top`/`bottom` faces.
+      const faceFloor = computeMinMountFaceLength(
+        hostMounts,
+        getChildDimensions,
+        spaceXs,
+        spaceXs
+      );
+      minMountWidth = faceFloor.minWidth;
+      minMountHeight = faceFloor.minHeight;
+      if (minMountHeight > height) height = minMountHeight;
+      if (minMountWidth > width) width = minMountWidth;
     }
 
     visiting.delete(region.id);
@@ -896,6 +1031,8 @@ export function runPass1Measure(
       ...(headerBandHeight > 0 ? { headerBandHeight } : {}),
       ...(headerMinWidth > 0 ? { headerMinWidth } : {}),
       ...(mountInsets ? { mountInsets } : {}),
+      ...(minMountWidth > 0 ? { minMountWidth } : {}),
+      ...(minMountHeight > 0 ? { minMountHeight } : {}),
     };
     regions.set(region.id, measured);
     return measured;

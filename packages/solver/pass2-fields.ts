@@ -21,6 +21,7 @@ import type { DesignTokenResolver } from "@udsg/tokens";
 import { clamp, roundCoord, type BoundingBox, type Point2D } from "./geometry.js";
 import {
   computeInscribedInnerBox,
+  MOUNT_AT_EPS,
   type Pass1MeasurementState,
 } from "./pass1-measure.js";
 
@@ -161,19 +162,100 @@ function sortMountConstraintsTopologically(
 }
 
 /**
+ * Deterministically resolves coincident/nearly-equal `at` fractions for `>= 2`
+ * `MountConstraint`s sharing a host face (`parentRegionId`, `position`)
+ * (Milestone-22 §3). Distinct `at` fractions keep their declared value (Pass 1
+ * reserved enough edge length for them); each cluster of coincident `at`s is
+ * spread symmetrically about its mean so sibling ports on the same border stay
+ * `REGION_OVERLAP`-free. Returns only the overrides (entity id -> resolved `at`).
+ */
+function resolveSameEdgeMountAts(
+  mounts: readonly MountConstraint[],
+  regionBounds: ReadonlyMap<EntityID, BoundingBox>,
+  clearance: number,
+  spaceXs: number
+): Map<EntityID, number> {
+  const resolved = new Map<EntityID, number>();
+  const groups = new Map<string, MountConstraint[]>();
+  for (const m of mounts) {
+    if (!regionBounds.has(m.parentRegionId) || !regionBounds.has(m.entityId)) continue;
+    const key = `${m.parentRegionId}\u0000${m.position}`;
+    const list = groups.get(key);
+    if (list) list.push(m);
+    else groups.set(key, [m]);
+  }
+
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const hostBox = regionBounds.get(list[0]!.parentRegionId);
+    if (!hostBox) continue;
+    const axisIsY = list[0]!.position === "left" || list[0]!.position === "right";
+    const faceLen = axisIsY ? hostBox.height : hostBox.width;
+    if (faceLen <= 0) continue;
+
+    const entries = list
+      .map((m) => {
+        const b = regionBounds.get(m.entityId)!;
+        return {
+          m,
+          at: clamp(m.at ?? 0.5, 0, 1),
+          off: axisIsY ? (m.offset?.dy ?? 0) : (m.offset?.dx ?? 0),
+          span: axisIsY ? b.height : b.width,
+        };
+      })
+      .sort((a, b) => a.at - b.at || a.m.entityId.localeCompare(b.m.entityId));
+
+    let i = 0;
+    while (i < entries.length) {
+      let j = i;
+      while (
+        j + 1 < entries.length &&
+        entries[j + 1]!.at - entries[j]!.at <= MOUNT_AT_EPS
+      ) {
+        j++;
+      }
+      if (j > i) {
+        const cluster = entries.slice(i, j + 1);
+        const meanAt = cluster.reduce((s, e) => s + e.at, 0) / cluster.length;
+        const meanOff = cluster.reduce((s, e) => s + e.off, 0) / cluster.length;
+        const totalSpan =
+          cluster.reduce((s, e) => s + e.span, 0) + (cluster.length - 1) * clearance;
+        let cursor = meanAt * faceLen + meanOff - totalSpan / 2;
+        if (cursor < spaceXs) cursor = spaceXs;
+        if (cursor + totalSpan > faceLen - spaceXs) {
+          cursor = Math.max(spaceXs, faceLen - spaceXs - totalSpan);
+        }
+        for (const e of cluster) {
+          const center = cursor + e.span / 2;
+          resolved.set(e.m.entityId, clamp((center - e.off) / faceLen, 0, 1));
+          cursor += e.span + clearance;
+        }
+      }
+      i = j + 1;
+    }
+  }
+
+  return resolved;
+}
+
+/**
  * Pins each mounted `Region` (`MountConstraint.entityId`) to the named edge of
  * its host `Region` (`parentRegionId`), straddling the border. The mounted
  * Region's center is placed on the edge (`at`, default `0.5`) plus the additive
  * `offset`, honoring axes already bound by an `IntervalConstraint`
- * (Guardrail #2). No-op when either Region is missing or skipped.
+ * (Guardrail #2). Coincident/nearly-equal `at`s on one face are deterministically
+ * spread (§3). No-op when either Region is missing or skipped.
  */
 function evaluateFieldMounts(
   mounts: readonly MountConstraint[],
   regionBounds: Map<EntityID, BoundingBox>,
   intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>,
+  resolver: DesignTokenResolver,
   skipRegionIds: ReadonlySet<EntityID> = new Set()
 ): void {
   const sorted = sortMountConstraintsTopologically(mounts);
+  const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+  const resolvedAt = resolveSameEdgeMountAts(mounts, regionBounds, spaceXs, spaceXs);
 
   for (const cst of sorted) {
     const box = regionBounds.get(cst.entityId);
@@ -183,7 +265,7 @@ function evaluateFieldMounts(
       continue;
     }
 
-    const t = clamp(cst.at ?? 0.5, 0, 1);
+    const t = resolvedAt.get(cst.entityId) ?? clamp(cst.at ?? 0.5, 0, 1);
     const dx = cst.offset?.dx ?? 0;
     const dy = cst.offset?.dy ?? 0;
 
@@ -966,6 +1048,20 @@ function wrapFreeGroupContainers(
     parentBox.y = minY - padTop - topExtra;
     parentBox.width = contentW + padLeft + padRight;
     parentBox.height = maxY - minY + padTop + padBottom + topExtra;
+
+    // §3: honor the same-edge multi-mount face floor (Pass-1 `minMountWidth` /
+    // `minMountHeight`) after recomputing the wrapper from its members, growing
+    // symmetrically so a `free` container's border ports never overlap.
+    const minMountWidth = parentMeasured.minMountWidth ?? 0;
+    const minMountHeight = parentMeasured.minMountHeight ?? 0;
+    if (minMountWidth > parentBox.width) {
+      parentBox.x -= (minMountWidth - parentBox.width) / 2;
+      parentBox.width = minMountWidth;
+    }
+    if (minMountHeight > parentBox.height) {
+      parentBox.y -= (minMountHeight - parentBox.height) / 2;
+      parentBox.height = minMountHeight;
+    }
   }
 }
 
@@ -1422,6 +1518,7 @@ function solveTopologicalField(
     fieldMounts,
     regionBounds,
     intervalLockedAxes,
+    resolver,
     nonFreeContainedRegionIds
   );
 
@@ -2240,6 +2337,7 @@ function solveTrackField(
     fieldMounts,
     regionBounds,
     intervalLockedAxes,
+    resolver,
     nonFreeContainedRegionIds
   );
 
@@ -2513,6 +2611,7 @@ function solveCartesianField(
     fieldMounts,
     regionBounds,
     intervalLockedAxes,
+    resolver,
     nonFreeContainedRegionIds
   );
 
@@ -3164,6 +3263,7 @@ function solvePolarField(
     fieldMounts,
     regionBounds,
     intervalLockedAxes,
+    resolver,
     nonFreeContainedRegionIds
   );
 
@@ -3591,6 +3691,7 @@ function positionContainedChildren(
 function repositionContainedParentMounts(
   sceneGraph: UniversalDiagramSceneGraph,
   pass1: Pass1MeasurementState,
+  resolver: DesignTokenResolver,
   childFieldsByRegion: ReadonlyMap<EntityID, Field[]>,
   fields: Map<EntityID, Pass2FieldLayout>,
   regionBounds: Map<EntityID, BoundingBox>,
@@ -3604,6 +3705,9 @@ function repositionContainedParentMounts(
       c.type === "mount" && nonFreeContainedRegionIds.has(c.parentRegionId)
   );
   if (mounts.length === 0) return;
+
+  const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+  const resolvedAt = resolveSameEdgeMountAts(mounts, regionBounds, spaceXs, spaceXs);
 
   const translateContainedDescendants = (
     parentId: EntityID,
@@ -3648,7 +3752,7 @@ function repositionContainedParentMounts(
     const parentBox = regionBounds.get(cst.parentRegionId);
     if (!box || !parentBox) continue;
 
-    const t = clamp(cst.at ?? 0.5, 0, 1);
+    const t = resolvedAt.get(cst.entityId) ?? clamp(cst.at ?? 0.5, 0, 1);
     const offX = cst.offset?.dx ?? 0;
     const offY = cst.offset?.dy ?? 0;
 
@@ -3914,6 +4018,7 @@ export function runPass2Fields(
   repositionContainedParentMounts(
     sceneGraph,
     pass1,
+    resolver,
     childFieldsByRegion,
     fields,
     regionBounds,

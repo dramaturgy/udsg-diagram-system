@@ -295,3 +295,219 @@ describe("Milestone-22 §2 — free-container mount wrapping (Pass 2)", () => {
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 });
+
+// ============================================================================
+// Milestone-22 §3 — Same-Edge Multi-Mount Span & Spacing
+//
+// `evaluateFieldMounts` places every mounted `Region` at `at · faceLength`, so
+// two labeled ports sharing one host face with close `at` fractions overlap
+// (`REGION_OVERLAP`) unless the host edge is long enough to hold their combined
+// span. §3 reserves that minimum edge length in Pass 1 (`minMountWidth` /
+// `minMountHeight` on `MeasuredRegion`, honored again by `wrapFreeGroupContainers`
+// for `free` containers) when `>= 2` mounts share `(parentRegionId, position)`
+// with distinct `at` values, and deterministically spreads coincident/
+// nearly-equal `at` clusters in Pass 2.
+//
+// Guard: the committed `component` decorative `12×6` tabs (`at: 0.22, 0.40`)
+// already clear their 4px spacing floor at the intrinsic host height, so both
+// the tabs and their host must stay byte-identical.
+// ============================================================================
+
+/** A host `component` carrying `ats.length` labeled ports on its right edge. */
+function sameEdgeHostScene(ats: number[]): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "LR",
+    nodes: [
+      {
+        id: "bus_node",
+        kind: "component",
+        label: "Bus",
+        tabs: false,
+        ports: ats.map((at, i) => ({
+          id: `p_${i}`,
+          label: `p_${i}`,
+          position: "right" as const,
+          at,
+        })),
+      },
+      { id: "sink", kind: "node", label: "Sink" },
+    ],
+    relationships: [],
+  });
+}
+
+/** A `free` container `component` carrying labeled ports on its right border. */
+function freeContainerPortScene(ats: number[]): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "LR",
+    nodes: [
+      {
+        id: "fc",
+        kind: "component",
+        label: "FC",
+        tabs: false,
+        ports: ats.map((at, i) => ({
+          id: `o_${i}`,
+          label: `o_${i}`,
+          position: "right" as const,
+          at,
+        })),
+      },
+      { id: "inner", kind: "part", parent: "fc", label: "Inner" },
+      { id: "esc", kind: "node", label: "ESC" },
+    ],
+    relationships: ats.map((_, i) => ({
+      id: `r_${i}`,
+      from: `fc.o_${i}`,
+      to: "esc",
+      kind: "dependency" as const,
+    })),
+  });
+}
+
+describe("Milestone-22 §3 — same-edge multi-mount span & spacing", () => {
+  it("dual distinct-`at` ports (`0.4`/`0.6`) on one edge are `REGION_OVERLAP`-free", () => {
+    const sg = sameEdgeHostScene([0.4, 0.6]);
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    expect(solved.warnings.filter((w) => w.code === "REGION_OVERLAP")).toHaveLength(0);
+
+    const portA = solved.regions.reg_port_bus_node_p_0!.bounds;
+    const portB = solved.regions.reg_port_bus_node_p_1!.bounds;
+    expect(overlaps(portA, portB)).toBe(false);
+
+    // The host grew from its intrinsic `69.6px` height to the reserved face floor
+    // `(12.4 + 12.4 + 4) / 0.2 = 144px` so the two `at` fractions separate cleanly.
+    const host = solved.regions.reg_node_bus_node!.bounds;
+    expect(host.height).toBeCloseTo(144, 2);
+    expect(portA.y + portA.height).toBeLessThanOrEqual(portB.y + 1e-6);
+    // Both ports stay fully inside the host face.
+    expect(portA.y).toBeGreaterThanOrEqual(host.y - 1e-6);
+    expect(portB.y + portB.height).toBeLessThanOrEqual(host.y + host.height + 1e-6);
+  });
+
+  it("coincident-`at` ports (`0.5`/`0.5`) on one edge are deterministically spaced", () => {
+    const sg = sameEdgeHostScene([0.5, 0.5]);
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    expect(solved.warnings.filter((w) => w.code === "REGION_OVERLAP")).toHaveLength(0);
+
+    const portA = solved.regions.reg_port_bus_node_p_0!.bounds;
+    const portB = solved.regions.reg_port_bus_node_p_1!.bounds;
+    // Coincident fractions are spread symmetrically about `0.5` (never left stacked).
+    expect(portA.y).not.toBeCloseTo(portB.y, 2);
+    expect(overlaps(portA, portB)).toBe(false);
+
+    // The intrinsic host height (`69.6px`) already fits the `61.6px` combined span,
+    // so the host is unchanged while the ports are spread apart.
+    const host = solved.regions.reg_node_bus_node!.bounds;
+    expect(host.height).toBeCloseTo(69.6, 2);
+    expect(portA.y + portA.height).toBeLessThanOrEqual(portB.y + 1e-6);
+    expect(portA.y).toBeGreaterThanOrEqual(host.y - 1e-6);
+    expect(portB.y + portB.height).toBeLessThanOrEqual(host.y + host.height + 1e-6);
+  });
+
+  it("same-edge multi-ports are deterministic across repeated solves", () => {
+    for (const ats of [
+      [0.4, 0.6],
+      [0.5, 0.5],
+    ]) {
+      const sg = sameEdgeHostScene(ats);
+      const first = solve(sg);
+      const second = solve(structuredClone(sg));
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    }
+  });
+
+  it("`free` container multi-port face honors the reserved span floor", () => {
+    const sg = freeContainerPortScene([0.45, 0.55]);
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    expect(solved.warnings.filter((w) => w.code === "REGION_OVERLAP")).toHaveLength(0);
+
+    const container = solved.regions.reg_node_fc!.bounds;
+    const portA = solved.regions.reg_port_fc_o_0!.bounds;
+    const portB = solved.regions.reg_port_fc_o_1!.bounds;
+    expect(overlaps(portA, portB)).toBe(false);
+
+    // `wrapFreeGroupContainers` re-applies the Pass-1 floor after wrapping the
+    // member (`(12.4 + 12.4 + 4) / 0.1 = 288px`) so the border ports separate.
+    expect(container.height).toBeCloseTo(288, 2);
+    expect(portA.y + portA.height).toBeLessThanOrEqual(portB.y + 1e-6);
+    // The border ports straddle the container's right edge and stay within its
+    // vertical span; the interior member stays fully enclosed.
+    for (const port of [portA, portB]) {
+      expect(port.x + port.width / 2).toBeCloseTo(container.x + container.width, 2);
+      expect(port.y).toBeGreaterThanOrEqual(container.y - 1e-6);
+      expect(port.y + port.height).toBeLessThanOrEqual(container.y + container.height + 1e-6);
+    }
+    const inner = solved.regions.reg_node_inner!.bounds;
+    expect(inner.x).toBeGreaterThanOrEqual(container.x - 1e-6);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(container.x + container.width + 1e-6);
+    expect(inner.y).toBeGreaterThanOrEqual(container.y - 1e-6);
+    expect(inner.y + inner.height).toBeLessThanOrEqual(container.y + container.height + 1e-6);
+  });
+
+  it("`component` decorative `12×6` tabs stay byte-identical (host unchanged)", () => {
+    const base = {
+      macro: "structure" as const,
+      direction: "LR" as const,
+      nodes: [
+        { id: "svc", kind: "component" as const, label: "Service", ports: [] },
+        { id: "other", kind: "node" as const, label: "Other" },
+      ],
+      relationships: [{ id: "r", from: "svc", to: "other", kind: "dependency" as const }],
+    };
+    const withTabs = solve(compileDiagramInput(base));
+    const withoutTabs = solve(
+      compileDiagramInput({
+        ...base,
+        nodes: [{ ...base.nodes[0], tabs: false }, base.nodes[1]],
+      })
+    );
+
+    expect(withTabs.warnings).toEqual([]);
+
+    // The `at: 0.22` / `0.40` tabs already clear the 4px spacing floor at the
+    // intrinsic host height, so §3 reserves nothing: the host stays byte-identical
+    // and the two decorative tabs keep their exact committed geometry.
+    expect(withTabs.regions.reg_node_svc!.bounds).toEqual({
+      x: 38,
+      y: 32,
+      width: 125.77,
+      height: 69.6,
+    });
+    // The left-edge tabs protrude 6px so the field normalizes the host 6px right;
+    // only the intrinsic size (not the absolute origin) must match the tab-less host.
+    expect(withTabs.regions.reg_node_svc!.bounds.width).toBeCloseTo(
+      withoutTabs.regions.reg_node_svc!.bounds.width,
+      2
+    );
+    expect(withTabs.regions.reg_node_svc!.bounds.height).toBeCloseTo(
+      withoutTabs.regions.reg_node_svc!.bounds.height,
+      2
+    );
+    expect(withTabs.regions.reg_comp_tab_svc_0!.bounds).toEqual({
+      x: 32,
+      y: 44.31,
+      width: 12,
+      height: 6,
+    });
+    expect(withTabs.regions.reg_comp_tab_svc_1!.bounds).toEqual({
+      x: 32,
+      y: 56.84,
+      width: 12,
+      height: 6,
+    });
+    expect(overlaps(withTabs.regions.reg_comp_tab_svc_0!.bounds, withTabs.regions.reg_comp_tab_svc_1!.bounds)).toBe(false);
+
+    // Byte-parity across repeated solves.
+    const again = solve(compileDiagramInput(base));
+    expect(JSON.stringify(again)).toBe(JSON.stringify(withTabs));
+  });
+});
