@@ -2397,6 +2397,25 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 **Acceptance:** (a) a labeled mounted port's footprint never overlaps an interior `part`, a sibling port on the same edge (`REGION_OVERLAP`-free), or its host's header glyphs (`class`/`component`/`node`/`part` hosts); (b) outward port straddling in Dagre preserves `>= 48px` clearance (`SHORT_SEGMENT`-free on Finding 6 `TB` labeled and `LR` bare ports); (c) determinism preserved (`JSON.stringify` / `Buffer.compare`) and all **12 committed goldens** remain strictly byte-identical; full gate green; marked `DONE` with commit hash and exact counts.
 
+### Post-Completion Defect Capture — `uml-activity` `path_delivered_to_done` Off-Center Entry (M21 regression; ships in `v1.3.6`) | status: PLAN
+
+> **Captured after M22 `DONE`.** `v1.3.6` also absorbs uncaptured visual defects introduced by earlier versions; this one originates in **Milestone-21**, so no M22 session owned it and clause (c) above (byte-identical goldens) is scoped to the `§1`–`§5` work only — this carried-over fix is an explicit, user-approved golden-regeneration exception. The version stays `v1.3.6` (no bump).
+
+**Finding (read-only audit, against built `v1.3.6`):**
+- **Last commit touching `examples/uml-activity.*`:** `daa6257` (M21 §7 golden reconciliation, `v1.3.5`) — it regenerated only the derived `.svg` / `.png`; the `.udsg.json` sidecar is unchanged since M19 (`3279e3f`).
+- **The circle never moved:** `reg_final_done` is `cx=168.37`, `cy=977`, `r=11` in M19, M21 and M22 (top vertex `(168.37, 966)`).
+- **The connector drifted:** M21's Pass-4 face-overlap straight-lane alignment (`§3`/`§4`) re-routed `path_delivered_to_done` from a 2-bend elbow ending at the circle's top vertex — `M 203.37 892.8 L 203.37 929.4 L 168.37 929.4 L 168.37 966` — to a 0-bend straight vertical at `x = 177.37` — `M 177.37 885.04 L 177.37 970.71` — which enters the circle's **upper-right, `9px` right of center**. (Its sibling `path_delivered_to_aborted` kept its 1-bend elbow and still lands on its circle's top vertex.)
+- **Root cause (`packages/solver/pass4-routing.ts`, vertical straight-lane branch ~L3159–3273):** both endpoints are pointed shapes (`diamond` bottom tip + `circle` top tangent), so `startIsPointed === endIsPointed` and the "keep the pointed vertex" guardrail (which requires exactly one pointed side) is skipped; the fallback `preferredX = midpoint(203.37, 168.37) = 185.87` is then clamped into the two shapes' `2px`-inset bbox overlap `[159.37, 177.37]` → `177.37` (the circle's right-edge inset). The `docs/architecture-note.md` §6 wording "the midpoint is kept when two pointed shapes meet" therefore does not hold once the midpoint is clamped.
+- **Known-but-unnoticed:** M21 §7's own record (this file, L2249) lists `path_delivered_to_done` as an intentional `2 → 0` bend change, so the route change was accepted — but the resulting off-center entry slipped past its visual inspection.
+
+**Planned fix (solver-level, per `AGENTS.md` — fix the solver, not the fixture):**
+- In the straight-lane alignment, when **both** endpoints present a pointed cardinal face, prefer a lane that lands on one of the tips (the **end** tip when it lies within the start face's cross-span; otherwise the **start** tip) instead of the clamped bbox midpoint, so a straight connector still aims at the shape center. Keep the existing single-pointed/flat-face guardrail and all explicit-`port` / `axial`-lock precedence unchanged.
+- Add canonical `packages/solver/__tests__/` coverage (two pointed shapes `35px` apart → the straight lane hits a tip; single-pointed/flat cases unchanged).
+- Regenerate + visually inspect `examples/uml-activity.*` (and `examples/uml-state.*` **only if** the probe shows a diff), keeping the `.udsg.json` sidecars byte-identical; the remaining goldens stay byte-identical unless explicitly re-approved.
+- Sync any affected pointed-shape wording in `docs/architecture-note.md` §6 / `skills/universal-diagram/references/udsg-spec.md` / `SKILL.md`; version stays `v1.3.6`.
+
+**Acceptance:** (a) `path_delivered_to_done` enters `reg_final_done` on-center (its top vertex `(168.37, 966)`) while remaining `0`-bend and `warnings: []`; (b) the single-pointed/flat guardrail cases (`class-model`, `uml-state`) keep their current routes unless explicitly re-approved; (c) byte-deterministic re-solves and full gate green with every regenerated golden visually inspected; (d) recorded with commit hash(es) and exact counts.
+
 ---
 
 ## Milestone-23 — `v1.3.7` Alignment-Aware Topological Positioning (Layout-Level Bend Minimization) | status: PLAN
