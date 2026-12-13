@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: DONE
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`) · `6963c89` (Session 4 doc-drift audit) · `fc5eef2` (Session 5: `§5` + `v1.3.6` release)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`) · `6963c89` (Session 4 doc-drift audit) · `fc5eef2` (Session 5: `§5` + `v1.3.6` release) · `1266572` (Session 5 doc-drift audit)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2392,6 +2392,8 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 **Tests:** `packages/solver/__tests__/mount-footprint-layout.test.ts` +3 tests (clean solves emit no mounted-port `LABEL_OVERLAP`; a forced host-glyph/port-glyph overlap fires it; determinism + no-mount short-circuit); `packages/renderer/__tests__/skill-recipes.test.ts` +1 doc-assertion test.
 
 **Gate (`v1.3.6`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **41 files / 368 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` clean — all **12** goldens byte-identical).
+
+**Doc-drift audit (`1266572`):** refreshed the comments/docs invalidated by §5 — `detectPostLayoutWarnings`' JSDoc now notes it also emits the mounted-port/host-glyph `LABEL_OVERLAP` (not only Pass-4 anchored-label collisions); the `mount-footprint-layout.test.ts` §1 header's "the detector only checks Path-anchored labels" is now past-tense (noting §5 added the scoped check); `docs/architecture-note.md` §7 drops the plan-internal "Finding 6A" label from the durable spec wording; and `references/udsg-recipes.md` §8's `mount` description now covers the same-edge span floor and the outward/Dagre spacing (it was §1 inward-only). Full gate re-ran green (`41/368`, `1/21`, `1/12`; all 12 goldens byte-identical; vendored `packages/opencode-plugin/skills/universal-diagram/` byte-identical to canonical).
 
 **Acceptance:** (a) a labeled mounted port's footprint never overlaps an interior `part`, a sibling port on the same edge (`REGION_OVERLAP`-free), or its host's header glyphs (`class`/`component`/`node`/`part` hosts); (b) outward port straddling in Dagre preserves `>= 48px` clearance (`SHORT_SEGMENT`-free on Finding 6 `TB` labeled and `LR` bare ports); (c) determinism preserved (`JSON.stringify` / `Buffer.compare`) and all **12 committed goldens** remain strictly byte-identical; full gate green; marked `DONE` with commit hash and exact counts.
 
