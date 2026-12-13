@@ -121,9 +121,6 @@ For **OpenCode** (`opencode.json`):
       "command": ["node", "./packages/mcp-server/dist/index.js"],
       "enabled": true
     }
-  },
-  "websearch": {
-    "provider": "tinyfish"
   }
 }
 ```

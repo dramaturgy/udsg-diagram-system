@@ -1106,83 +1106,115 @@ describe("UDSG MCP Server & Harness Integration (@udsg/mcp-server)", () => {
     expect(rawStderr).toContain("[UDSG TokenResolver]");
   });
 
-  it("validates opencode.json direct mcp.udsg schema contract and .claude-plugin/plugin.json parity with README.md", () => {
+  it("validates opencode.json udsg MCP contract, README.md snippet parity, and .claude-plugin/plugin.json", () => {
     expect(existsSync(OPENCODE_CONFIG_PATH)).toBe(true);
     const opencodeConfig = JSON.parse(
       readFileSync(OPENCODE_CONFIG_PATH, "utf8")
     ) as {
       $schema?: string;
-      mcp?: Record<string, unknown>;
+      mcp?: {
+        servers?: Record<string, unknown>;
+        [key: string]: unknown;
+      };
+      [key: string]: unknown;
     };
 
-    // Guardrail: direct mcp.udsg without nested "servers" wrapper
+    // Supports both OpenCode V2 (`mcp.servers.udsg`) and V1 (`mcp.udsg`),
+    // while allowing unrelated repo-level OpenCode settings (e.g. websearch, instructions, permissions).
     expect(opencodeConfig.$schema).toBe("https://opencode.ai/config.json");
     expect(opencodeConfig.mcp).toBeDefined();
-    expect(opencodeConfig.mcp?.["servers"]).toBeUndefined();
-    expect(opencodeConfig.mcp?.["udsg"]).toBeDefined();
 
-    // Validate against OpenCode's published McpLocalConfig JSON Schema Draft 2020-12 contract
+    const extractUdsgMcp = (
+      cfg: typeof opencodeConfig
+    ): Record<string, unknown> | undefined => {
+      const fromV2 = cfg.mcp?.servers?.["udsg"];
+      if (fromV2 && typeof fromV2 === "object") {
+        return fromV2 as Record<string, unknown>;
+      }
+      const fromV1 = cfg.mcp?.["udsg"];
+      if (fromV1 && typeof fromV1 === "object") {
+        return fromV1 as Record<string, unknown>;
+      }
+      return undefined;
+    };
+
+    const udsgMcpRaw = extractUdsgMcp(opencodeConfig);
+    expect(udsgMcpRaw).toBeDefined();
+
+    // Validate the udsg entry against OpenCode's McpLocalConfig contract (V1 + V2 fields)
     const ajv = new Ajv2020({ strict: true, allErrors: true });
-    const opencodeConfigSubsetSchema = {
+    const udsgMcpLocalSchema = {
       $schema: "https://json-schema.org/draft/2020-12/schema",
       type: "object",
       additionalProperties: false,
-      required: ["$schema", "mcp"],
+      required: ["type", "command"],
       properties: {
-        $schema: { type: "string", const: "https://opencode.ai/config.json" },
-        mcp: {
-          type: "object",
-          additionalProperties: {
-            $ref: "#/$defs/McpLocalConfig",
-          },
+        type: { type: "string", enum: ["local"] },
+        command: {
+          type: "array",
+          minItems: 1,
+          items: { type: "string" },
         },
-        websearch: { type: "object" },
-      },
-      $defs: {
-        McpLocalConfig: {
+        cwd: { type: "string" },
+        environment: {
           type: "object",
-          additionalProperties: false,
-          required: ["type", "command"],
-          properties: {
-            type: { type: "string", enum: ["local"] },
-            command: {
-              type: "array",
-              minItems: 1,
-              items: { type: "string" },
-            },
-            cwd: { type: "string" },
-            environment: {
+          additionalProperties: { type: "string" },
+        },
+        enabled: { type: "boolean" },
+        disabled: { type: "boolean" },
+        codemode: { type: "boolean" },
+        protocol: { type: "string", enum: ["auto", "legacy", "2026-07-28"] },
+        pool: { type: "boolean" },
+        timeout: {
+          oneOf: [
+            { type: "integer", exclusiveMinimum: 0 },
+            {
               type: "object",
-              additionalProperties: { type: "string" },
+              additionalProperties: false,
+              properties: {
+                startup: { type: "integer", exclusiveMinimum: 0 },
+                catalog: { type: "integer", exclusiveMinimum: 0 },
+                execution: { type: "integer", exclusiveMinimum: 0 },
+              },
             },
-            enabled: { type: "boolean" },
-            timeout: { type: "integer", exclusiveMinimum: 0 },
-          },
+          ],
         },
       },
     };
 
-    const validateOpencode = ajv.compile(opencodeConfigSubsetSchema);
-    expect(validateOpencode(opencodeConfig)).toBe(true);
+    const validateUdsgMcp = ajv.compile(udsgMcpLocalSchema);
+    expect(validateUdsgMcp(udsgMcpRaw)).toBe(true);
 
-    const udsgMcp = opencodeConfig.mcp?.["udsg"] as {
+    const udsgMcp = udsgMcpRaw as {
       type: string;
       command: string[];
       enabled?: boolean;
+      disabled?: boolean;
     };
+    expect(udsgMcp.enabled).not.toBe(false);
+    expect(udsgMcp.disabled).not.toBe(true);
     expect(udsgMcp.command).toEqual([
       "node",
       "./packages/mcp-server/dist/index.js",
     ]);
     expect(existsSync(resolve(REPO_ROOT, udsgMcp.command[1]!))).toBe(true);
 
-    // Parity with README.md OpenCode snippet
+    // Parity with README.md OpenCode snippet for the udsg MCP configuration
     const readmeText = readFileSync(README_PATH, "utf8");
     const opencodeBlockMatch = readmeText.match(
       /For \*\*OpenCode\*\* \(`opencode\.json`\):\s*```json\s*([\s\S]*?)```/
     );
     expect(opencodeBlockMatch).not.toBeNull();
-    expect(JSON.parse(opencodeBlockMatch![1]!)).toEqual(opencodeConfig);
+    const readmeOpencodeConfig = JSON.parse(
+      opencodeBlockMatch![1]!
+    ) as typeof opencodeConfig;
+    expect(readmeOpencodeConfig.$schema).toBe(
+      "https://opencode.ai/config.json"
+    );
+    const readmeUdsgMcp = extractUdsgMcp(readmeOpencodeConfig);
+    expect(readmeUdsgMcp).toBeDefined();
+    expect(validateUdsgMcp(readmeUdsgMcp)).toBe(true);
+    expect(readmeUdsgMcp).toEqual(udsgMcpRaw);
 
     // Validate .claude-plugin/plugin.json manifest & skill auto-discovery layout
     expect(existsSync(CLAUDE_PLUGIN_MANIFEST_PATH)).toBe(true);
