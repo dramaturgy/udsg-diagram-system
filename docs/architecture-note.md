@@ -97,7 +97,7 @@ Every visual artifact compiles to four atomic primitives and two relational oper
    - **`distribute`:** Enforces `gapToken` spacing and optional `monotonic` ordering along `"x"`, `"y"`, or `"angular"` (supporting `spacingMode`: `"equal-angle"` vs. `"equal-gap"`).
    - **`align`:** Aligns `entityIds[1..n]` (`"start" | "center" | "end"`) to `entityIds[0]` along `"x"` or `"y"`.
    - **`hierarchy`:** Bottom-up tree layout centering `parentId` over `childIds[]` and packing sibling subtrees along `"x"` or `"y"` with `gapToken`.
-   - **`mount`:** Straddles `entityId` (a port/pin/tab `Region`) on a named edge of `parentRegionId` (`position`, optional `at` edge fraction, optional additive `offset`); the mounted `Region` stays a connectable routing target (auto ports bias toward `mount.position`) and its declared straddle is ancestry-exempt from `REGION_OVERLAP`.
+   - **`mount`:** Straddles `entityId` (a port/pin/tab `Region`) on a named edge of `parentRegionId` (`position`, optional `at` edge fraction, optional additive `offset`); the mounted `Region` stays a connectable routing target (auto ports bias toward `mount.position` for external targets, and toward the inward opposite face for internal descendants) and its declared straddle is ancestry-exempt from `REGION_OVERLAP`.
    - **`enclose`:** Grows `targetId` along `"x"` or `"y"` to fully enclose `entityId` (evaluated after `offset` placement; never shrinks) — e.g. a host frame fitting its corner tab.
 
 ---
