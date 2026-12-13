@@ -425,3 +425,342 @@ describe("4-Pass Solver — topological AlignConstraint (Milestone-23 §2)", () 
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });
+
+/**
+ * Milestone-23 §3 — `free`-container wrapper `AlignConstraint` & recursive
+ * translation (Pass B).
+ *
+ * Pass A deliberately defers any `AlignConstraint` touching a `freeGroupId`, so
+ * before §3 an explicit wrapper align was a silent no-op (Pass B absent). These
+ * tests pin the Pass-B snap (after `wrapFreeGroupContainers`, before
+ * `evaluateFieldMounts` / `evaluateFieldEncloses`), the rigid translation of the
+ * moved wrapper's contained descendants (nested `free` wrappers + child ports),
+ * the mixed leaf↔wrapper aligns, and the Guardrail #2 / containment skips.
+ */
+
+/** A `free` wrapper `pkg_b` (moved) carrying a nested `free` container + child port. */
+function wrapperTranslationScene(
+  direction: "TB" | "LR",
+  axis: "x" | "y",
+  withAlign: boolean
+): UniversalDiagramSceneGraph {
+  const constraints: SpatialConstraint[] = [
+    {
+      id: "c_a",
+      type: "contain",
+      parentRegionId: "pkg_a",
+      childIds: ["a1"],
+      layout: "free",
+      align: "start",
+      paddingToken: "space.lg",
+      gapToken: "space.md",
+    },
+    {
+      id: "c_b",
+      type: "contain",
+      parentRegionId: "pkg_b",
+      childIds: ["b1", "inner_b"],
+      layout: "free",
+      align: "start",
+      paddingToken: "space.lg",
+      gapToken: "space.md",
+    },
+    {
+      id: "c_inner",
+      type: "contain",
+      parentRegionId: "inner_b",
+      childIds: ["ib1"],
+      layout: "free",
+      align: "start",
+      paddingToken: "space.md",
+      gapToken: "space.xs",
+    },
+    {
+      id: "m_b1",
+      type: "mount",
+      entityId: "port_b1",
+      parentRegionId: "b1",
+      position: "right",
+      at: 0.5,
+    },
+  ];
+  if (withAlign) {
+    constraints.push({
+      id: "cst_align",
+      type: "align",
+      entityIds: ["pkg_a", "pkg_b"],
+      axis,
+      mode: "center",
+    });
+  }
+  return scene(
+    rootField(direction),
+    {
+      pkg_a: zoneRegion("pkg_a"),
+      a1: paramRegion("a1", 80, 50),
+      pkg_b: zoneRegion("pkg_b"),
+      b1: paramRegion("b1", 80, 50),
+      port_b1: paramRegion("port_b1", 12, 12, {
+        semanticRole: "entity.accent",
+      }),
+      inner_b: zoneRegion("inner_b"),
+      ib1: paramRegion("ib1", 60, 40),
+    },
+    { p_ab: orthPath("p_ab", "a1", "b1") },
+    constraints
+  );
+}
+
+/** A `free` wrapper `pkg` (with two children) and a standalone `leaf`. */
+function mixedAlignScene(
+  order: ["leaf", "pkg"] | ["pkg", "leaf"],
+  withAlign: boolean
+): UniversalDiagramSceneGraph {
+  const constraints: SpatialConstraint[] = [
+    {
+      id: "c_pkg",
+      type: "contain",
+      parentRegionId: "pkg",
+      childIds: ["pa1", "pa2"],
+      layout: "free",
+      align: "start",
+      paddingToken: "space.lg",
+      gapToken: "space.md",
+    },
+  ];
+  if (withAlign) {
+    constraints.push({
+      id: "cst_align",
+      type: "align",
+      entityIds: [...order],
+      axis: "x",
+      mode: "center",
+    });
+  }
+  return scene(
+    rootField("TB"),
+    {
+      pkg: zoneRegion("pkg"),
+      pa1: paramRegion("pa1", 80, 50),
+      pa2: paramRegion("pa2", 80, 50),
+      leaf: paramRegion("leaf", 120, 50),
+    },
+    { p_l: orthPath("p_l", "pa1", "leaf") },
+    constraints
+  );
+}
+
+describe("4-Pass Solver — topological free-wrapper AlignConstraint (Milestone-23 §3)", () => {
+  for (const [direction, axis] of [
+    ["TB", "x"],
+    ["LR", "y"],
+  ] as const) {
+    it(`snaps a free wrapper to its anchor and translates nested descendants + ports rigidly (axis ${axis}, ${direction})`, () => {
+      const noAlign = solve(wrapperTranslationScene(direction, axis, false));
+      const solved = solve(wrapperTranslationScene(direction, axis, true));
+
+      const a = boxOf(solved, "pkg_a");
+      const b = boxOf(solved, "pkg_b");
+      // The wrapper snaps authoritatively to the anchor on the align axis.
+      expect(center(b, axis)).toBeCloseTo(center(a, axis), 2);
+
+      // Every contained descendant (nested `free` wrapper, its child, the direct
+      // child, and the child's mounted port) translates by the wrapper's delta.
+      const d = b[axis] - boxOf(noAlign, "pkg_b")[axis];
+      expect(Math.abs(d)).toBeGreaterThan(1);
+      for (const id of ["b1", "inner_b", "ib1", "port_b1"]) {
+        expect(boxOf(solved, id)[axis]).toBeCloseTo(
+          boxOf(noAlign, id)[axis] + d,
+          2
+        );
+      }
+
+      // The anchor wrapper is untouched.
+      expect(boxOf(solved, "pkg_a").x).toBeCloseTo(
+        boxOf(noAlign, "pkg_a").x,
+        2
+      );
+      expect(solved.warnings).toEqual([]);
+    });
+  }
+
+  it("mixed align `[leaf, pkg]` (leaf anchors) moves the wrapper and its descendants", () => {
+    const noAlign = solve(mixedAlignScene(["leaf", "pkg"], false));
+    const solved = solve(mixedAlignScene(["leaf", "pkg"], true));
+
+    expect(center(boxOf(solved, "pkg"), "x")).toBeCloseTo(
+      center(boxOf(solved, "leaf"), "x"),
+      2
+    );
+
+    const d = boxOf(solved, "pkg").x - boxOf(noAlign, "pkg").x;
+    expect(Math.abs(d)).toBeGreaterThan(1);
+    for (const id of ["pa1", "pa2"]) {
+      expect(boxOf(solved, id).x).toBeCloseTo(boxOf(noAlign, id).x + d, 2);
+    }
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("mixed align `[pkg, leaf]` (wrapper anchors) moves only the leaf", () => {
+    const noAlign = solve(mixedAlignScene(["pkg", "leaf"], false));
+    const solved = solve(mixedAlignScene(["pkg", "leaf"], true));
+
+    expect(center(boxOf(solved, "leaf"), "x")).toBeCloseTo(
+      center(boxOf(solved, "pkg"), "x"),
+      2
+    );
+
+    // The anchor wrapper and its descendants are untouched.
+    expect(boxOf(solved, "pkg").x).toBeCloseTo(boxOf(noAlign, "pkg").x, 2);
+    expect(boxOf(solved, "pa1").x).toBeCloseTo(boxOf(noAlign, "pa1").x, 2);
+    expect(boxOf(solved, "pa2").x).toBeCloseTo(boxOf(noAlign, "pa2").x, 2);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("honors `intervalLockedAxes` on a free wrapper — a locked axis is never overwritten (Guardrail #2)", () => {
+    const build = (withAlign: boolean): UniversalDiagramSceneGraph => {
+      const constraints: SpatialConstraint[] = [
+        {
+          id: "c_pkg",
+          type: "contain",
+          parentRegionId: "pkg",
+          childIds: ["pc"],
+          layout: "free",
+          align: "start",
+          paddingToken: "space.lg",
+          gapToken: "space.md",
+        },
+        {
+          id: "iv",
+          type: "interval",
+          targetRegionId: "pkg",
+          axis: "x",
+          startRefId: "r1",
+          endRefId: "r2",
+          thickness: 8,
+        },
+      ];
+      if (withAlign) {
+        constraints.push({
+          id: "cst_align",
+          type: "align",
+          entityIds: ["leaf", "pkg"],
+          axis: "x",
+          mode: "center",
+        });
+      }
+      return scene(
+        rootField("TB"),
+        {
+          pkg: zoneRegion("pkg"),
+          pc: paramRegion("pc", 80, 50),
+          leaf: paramRegion("leaf", 120, 50),
+          r1: paramRegion("r1", 40, 30),
+          r2: paramRegion("r2", 40, 30),
+        },
+        {
+          p_l: orthPath("p_l", "pc", "leaf"),
+          p_r1: orthPath("p_r1", "r1", "leaf"),
+          p_r2: orthPath("p_r2", "r2", "leaf"),
+        },
+        constraints
+      );
+    };
+
+    const noAlign = solve(build(false));
+    const solved = solve(build(true));
+
+    // The interval owns the wrapper's `x`; the align is skipped on that axis.
+    expect(boxOf(solved, "pkg").x).toBeCloseTo(boxOf(noAlign, "pkg").x, 2);
+    expect(boxOf(solved, "pc").x).toBeCloseTo(boxOf(noAlign, "pc").x, 2);
+    expect(center(boxOf(solved, "pkg"), "x")).not.toBeCloseTo(
+      center(boxOf(solved, "leaf"), "x"),
+      2
+    );
+  });
+
+  it("skips `nonFreeContainedRegionIds` and `mountedEntityIds` in a mixed Pass-B align", () => {
+    const solved = solve(
+      scene(
+        rootField("TB"),
+        {
+          leaf: paramRegion("leaf", 120, 50),
+          pkg: zoneRegion("pkg"),
+          pc: paramRegion("pc", 80, 50),
+          port_pc: paramRegion("port_pc", 12, 12, {
+            semanticRole: "entity.accent",
+          }),
+          zone: zoneRegion("zone"),
+          c1: paramRegion("c1", 100, 40),
+          c2: paramRegion("c2", 100, 40),
+        },
+        { p_l: orthPath("p_l", "pc", "leaf") },
+        [
+          {
+            id: "c_pkg",
+            type: "contain",
+            parentRegionId: "pkg",
+            childIds: ["pc"],
+            layout: "free",
+            align: "start",
+            paddingToken: "space.lg",
+            gapToken: "space.md",
+          },
+          {
+            id: "c_zone",
+            type: "contain",
+            parentRegionId: "zone",
+            childIds: ["c1", "c2"],
+            layout: "stack_v",
+            align: "center",
+            paddingToken: "space.lg",
+            gapToken: "space.md",
+          },
+          {
+            id: "m_pc",
+            type: "mount",
+            entityId: "port_pc",
+            parentRegionId: "pc",
+            position: "right",
+            at: 0.5,
+          },
+          {
+            id: "cst_align",
+            type: "align",
+            entityIds: ["leaf", "pkg", "c1", "port_pc"],
+            axis: "x",
+            mode: "center",
+          },
+        ]
+      )
+    );
+
+    // The wrapper snaps to the anchor …
+    expect(center(boxOf(solved, "pkg"), "x")).toBeCloseTo(
+      center(boxOf(solved, "leaf"), "x"),
+      2
+    );
+    // … but the non-free contained child stays centered in its `stack_v` host …
+    expect(center(boxOf(solved, "c1"), "x")).toBeCloseTo(
+      center(boxOf(solved, "c2"), "x"),
+      2
+    );
+    expect(center(boxOf(solved, "c1"), "x")).not.toBeCloseTo(
+      center(boxOf(solved, "leaf"), "x"),
+      2
+    );
+    // … and the mounted port is re-pinned on its (translated) host's edge.
+    const pc = boxOf(solved, "pc");
+    expect(center(boxOf(solved, "port_pc"), "x")).toBeCloseTo(
+      pc.x + pc.width,
+      2
+    );
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("is cycle-safe and byte-identical across repeated solves (nested wrappers)", () => {
+    const a = solve(wrapperTranslationScene("TB", "x", true));
+    const b = solve(wrapperTranslationScene("TB", "x", true));
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});

@@ -1564,21 +1564,21 @@ function solveTopologicalField(
     (c): c is AlignConstraint =>
       c.type === "align" && c.entityIds.some((id) => fieldRegionIdSet.has(id))
   );
-  if (fieldAligns.length > 0) {
-    // Regions referenced by a field align but living outside this field (e.g. a
-    // `derived` boolean output excluded from `fieldRegions`) are never movable or
-    // usable as an anchor here.
-    const outOfFieldIds = new Set<EntityID>();
-    for (const c of fieldAligns) {
-      for (const id of c.entityIds) {
-        if (!fieldRegionIdSet.has(id)) outOfFieldIds.add(id);
-      }
+  // Regions referenced by a field align but living outside this field (e.g. a
+  // `derived` boolean output excluded from `fieldRegions`) are never movable or
+  // usable as an anchor here.
+  const outOfFieldIds = new Set<EntityID>();
+  for (const c of fieldAligns) {
+    for (const id of c.entityIds) {
+      if (!fieldRegionIdSet.has(id)) outOfFieldIds.add(id);
     }
-    // Pass A handles only aligns whose entities contain no `freeGroupId` wrapper;
-    // wrapper translation is Pass B (§3) once `wrapFreeGroupContainers` runs.
-    const passAAligns = fieldAligns.filter(
-      (c) => !c.entityIds.some((id) => freeGroupIds.has(id))
-    );
+  }
+  // Pass A handles only aligns whose entities contain no `freeGroupId` wrapper;
+  // wrapper translation is Pass B (§3) once `wrapFreeGroupContainers` runs.
+  const passAAligns = fieldAligns.filter(
+    (c) => !c.entityIds.some((id) => freeGroupIds.has(id))
+  );
+  if (passAAligns.length > 0) {
     evaluateFieldAlignments(
       passAAligns,
       regionBounds,
@@ -1597,6 +1597,112 @@ function solveTopologicalField(
   // annotations (e.g. package tabs) — matching `solveTrackField` /
   // `solveCartesianField` post-wrap annotation semantics.
   wrapFreeGroupContainers(freeContainers, pass1, resolver, regionBounds, sceneGraph);
+
+  // §3 (M23): Pass B — evaluate the remaining field `AlignConstraint`s that touch a
+  // `freeGroupId` wrapper, now that `wrapFreeGroupContainers` has materialized true
+  // wrapper bounds. `evaluateFieldAlignments` snaps the wrapper (and any mixed leaf
+  // entities) to `entityIds[0]`; the wrapper's contained descendants do not move
+  // with it automatically, so we snapshot each wrapper's pre-align origin and
+  // rigidly translate its contained `Region` / `Glyph` subtree by the resulting
+  // `(dx, dy)` (cycle-guarded). `evaluateFieldMounts` / `evaluateFieldEncloses`
+  // below then re-pin ports and grow package tabs around the shifted geometry, and
+  // `positionContainedChildren` / `placeNestedFieldsTopDown` follow afterward.
+  const passBAligns = fieldAligns.filter((c) =>
+    c.entityIds.some((id) => freeGroupIds.has(id))
+  );
+  if (passBAligns.length > 0) {
+    const preAlignOrigin = new Map<EntityID, { x: number; y: number }>();
+    for (const groupId of freeGroupIds) {
+      const box = regionBounds.get(groupId);
+      if (box) preAlignOrigin.set(groupId, { x: box.x, y: box.y });
+    }
+
+    evaluateFieldAlignments(
+      passBAligns,
+      regionBounds,
+      intervalLockedAxes,
+      new Set<EntityID>([
+        ...nonFreeContainedRegionIds,
+        ...mountedEntityIds,
+        ...outOfFieldIds,
+      ])
+    );
+
+    const wrapperDelta = new Map<EntityID, { dx: number; dy: number }>();
+    for (const [groupId, before] of preAlignOrigin) {
+      const after = regionBounds.get(groupId);
+      if (!after) continue;
+      const dx = after.x - before.x;
+      const dy = after.y - before.y;
+      if (dx !== 0 || dy !== 0) wrapperDelta.set(groupId, { dx, dy });
+    }
+
+    if (wrapperDelta.size > 0) {
+      // Parent → contained children index (regions + glyphs) over every
+      // `ContainConstraint` whose parent lives in this field, so nested `free`
+      // wrappers and any other contained `Region`s are reached by the walk.
+      const containedChildIds = new Map<EntityID, EntityID[]>();
+      for (const cst of sceneGraph.operators.constraints) {
+        if (cst.type !== "contain") continue;
+        if (
+          sceneGraph.entities.regions[cst.parentRegionId]?.fieldId !== field.id
+        ) {
+          continue;
+        }
+        const list = containedChildIds.get(cst.parentRegionId);
+        if (list) {
+          for (const cid of cst.childIds) {
+            if (!list.includes(cid)) list.push(cid);
+          }
+        } else {
+          containedChildIds.set(cst.parentRegionId, [...cst.childIds]);
+        }
+      }
+
+      const translateDescendants = (
+        rootId: EntityID,
+        dx: number,
+        dy: number
+      ): void => {
+        const visited = new Set<EntityID>([rootId]);
+        const stack = [...(containedChildIds.get(rootId) ?? [])];
+        while (stack.length > 0) {
+          const cursor = stack.pop()!;
+          if (visited.has(cursor)) continue;
+          visited.add(cursor);
+          // A nested `free` wrapper that moved by its own align owns its subtree's
+          // translation; skip it here so its descendants are not shifted twice.
+          if (wrapperDelta.has(cursor)) continue;
+          const childRegion = sceneGraph.entities.regions[cursor];
+          if (childRegion) {
+            if (childRegion.fieldId === field.id) {
+              const regionBox = regionBounds.get(cursor);
+              if (regionBox) {
+                regionBox.x += dx;
+                regionBox.y += dy;
+              }
+            }
+          } else if (
+            sceneGraph.entities.glyphs[cursor]?.fieldId === field.id
+          ) {
+            const glyphBox = glyphBounds.get(cursor);
+            if (glyphBox) {
+              glyphBox.x += dx;
+              glyphBox.y += dy;
+            }
+          }
+          const children = containedChildIds.get(cursor);
+          if (children) stack.push(...children);
+        }
+      };
+
+      for (const [groupId, delta] of [...wrapperDelta.entries()].sort((a, b) =>
+        a[0].localeCompare(b[0])
+      )) {
+        translateDescendants(groupId, delta.dx, delta.dy);
+      }
+    }
+  }
 
   evaluateFieldMounts(
     fieldMounts,
