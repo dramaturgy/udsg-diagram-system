@@ -511,3 +511,205 @@ describe("Milestone-22 §3 — same-edge multi-mount span & spacing", () => {
     expect(JSON.stringify(again)).toBe(JSON.stringify(withTabs));
   });
 });
+
+// ============================================================================
+// Milestone-22 §4 — Dagre Outward-Overhang Extent Padding
+//
+// `solveTopologicalField` sizes Dagre nodes from Pass-1 alone, so a mounted
+// port's outward half (`mountSize/2`) is never reserved in the `ranksep` /
+// `nodesep` gap. Finding 6: a labeled `bottom` port (`TemplateEngine.store_out`,
+// `24.8px` tall) leaves `48 - 24.8/2 = 35.6px` and a bare `12×12` `LR` port
+// (`ApiGateway.out`) leaves `48 - 12/2 = 42px` — both below the `48px`
+// `SHORT_SEGMENT` minimum. §4 inflates each Dagre node's `setNode` footprint by
+// its per-side outward overhang (`width + outLeft + outRight`,
+// `height + outTop + outBottom`) and shifts the measured body back by
+// `(outLeft - outRight) / 2` / `(outTop - outBottom) / 2` so the host border —
+// and therefore each straddling port — stays put while Dagre keeps a full
+// `48px` clear lane. `free` containers carry the inflated footprint too.
+// ============================================================================
+
+/** Finding 6 (TB): a labeled `bottom` port feeding the next rank. */
+function finding6TbScene(): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "TB",
+    nodes: [
+      {
+        id: "template_engine",
+        kind: "component",
+        label: "TemplateEngine",
+        tabs: false,
+        ports: [{ id: "store_out", label: "store_out", position: "bottom", at: 0.5 }],
+      },
+      { id: "template_db", kind: "artifact", label: "TemplateDB" },
+    ],
+    relationships: [
+      {
+        id: "rel_store",
+        from: "template_engine.store_out",
+        to: "template_db",
+        kind: "dependency",
+      },
+    ],
+  });
+}
+
+/** Finding 6 (LR): a bare `12×12` `right` port feeding the next rank. */
+function finding6LrScene(): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "LR",
+    nodes: [
+      {
+        id: "api",
+        kind: "component",
+        label: "ApiGateway",
+        tabs: false,
+        ports: [{ id: "out", position: "right", at: 0.5 }],
+      },
+      { id: "auth", kind: "component", label: "AuthService", tabs: false },
+    ],
+    relationships: [
+      { id: "rel_call", from: "api.out", to: "auth", kind: "dependency" },
+    ],
+  });
+}
+
+/** A host with opposing `top` + `bottom` labeled ports feeding both ranks. */
+function opposingPortsScene(): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "TB",
+    nodes: [
+      {
+        id: "hub",
+        kind: "component",
+        label: "Hub",
+        tabs: false,
+        ports: [
+          { id: "in_top", label: "in_top", position: "top", at: 0.5 },
+          { id: "out_bottom", label: "out_bottom", position: "bottom", at: 0.5 },
+        ],
+      },
+      { id: "above", kind: "node", label: "Above" },
+      { id: "below", kind: "node", label: "Below" },
+    ],
+    relationships: [
+      { id: "rel_in", from: "above", to: "hub.in_top", kind: "dependency" },
+      { id: "rel_out", from: "hub.out_bottom", to: "below", kind: "dependency" },
+    ],
+  });
+}
+
+/** A `free` container whose right border carries a wide labeled port. */
+function freeContainerOutwardScene(): UniversalDiagramSceneGraph {
+  return compileDiagramInput({
+    macro: "structure",
+    direction: "LR",
+    nodes: [
+      {
+        id: "fc",
+        kind: "component",
+        label: "FC",
+        tabs: false,
+        ports: [{ id: "o_0", label: "motor_out", position: "right", at: 0.5 }],
+      },
+      { id: "inner", kind: "part", parent: "fc", label: "Inner" },
+      { id: "esc", kind: "node", label: "ESC" },
+    ],
+    relationships: [{ id: "r_0", from: "fc.o_0", to: "esc", kind: "dependency" }],
+  });
+}
+
+/** No `SHORT_SEGMENT` for `pathId` and a routed length at/above the minimum. */
+function expectClearSegment(solved: SolvedSceneGraph, pathId: EntityID): number {
+  expect(solved.warnings.filter((w) => w.code === "SHORT_SEGMENT")).toHaveLength(0);
+  const len = solved.paths[pathId]!.totalLength;
+  expect(len).toBeGreaterThanOrEqual(48);
+  return len;
+}
+
+describe("Milestone-22 §4 — Dagre outward-overhang extent padding (Pass 2)", () => {
+  it("Finding 6 (TB): a labeled `bottom` port keeps `>= 48px` (`SHORT_SEGMENT`-free)", () => {
+    const sg = finding6TbScene();
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    // Pre-fix this routed only `48 - 24.8/2 = 35.6px` (`SHORT_SEGMENT`).
+    expect(expectClearSegment(solved, "path_rel_store")).toBeCloseTo(48, 2);
+
+    // The port straddles the host's bottom edge and its outward half lands exactly
+    // on the reserved `ranksep` lane to the next node's top face.
+    const host = solved.regions.reg_node_template_engine!.bounds;
+    const port = solved.regions.reg_port_template_engine_store_out!.bounds;
+    const target = solved.regions.reg_node_template_db!.bounds;
+    expect(port.y + port.height / 2).toBeCloseTo(host.y + host.height, 2);
+    expect(target.y - (port.y + port.height)).toBeGreaterThanOrEqual(48 - 1e-6);
+  });
+
+  it("Finding 6 (LR): a bare `12×12` port keeps `>= 48px` (`SHORT_SEGMENT`-free)", () => {
+    const sg = finding6LrScene();
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    // Pre-fix this routed only `48 - 12/2 = 42px` (`SHORT_SEGMENT`).
+    expect(expectClearSegment(solved, "path_rel_call")).toBeCloseTo(48, 2);
+
+    const host = solved.regions.reg_node_api!.bounds;
+    const port = solved.regions.reg_port_api_out!.bounds;
+    const target = solved.regions.reg_node_auth!.bounds;
+    expect(port.x + port.width / 2).toBeCloseTo(host.x + host.width, 2);
+    expect(target.x - (port.x + port.width)).toBeGreaterThanOrEqual(48 - 1e-6);
+  });
+
+  it("opposing `bottom` + `top` labeled ports keep `>= 48px` on both connectors", () => {
+    const sg = opposingPortsScene();
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    // Both faces carry a `24.8px` port, so the host reserves `12.4px` top + bottom.
+    expect(expectClearSegment(solved, "path_rel_in")).toBeCloseTo(48, 2);
+    expect(expectClearSegment(solved, "path_rel_out")).toBeCloseTo(48, 2);
+
+    const host = solved.regions.reg_node_hub!.bounds;
+    const top = solved.regions.reg_port_hub_in_top!.bounds;
+    const bottom = solved.regions.reg_port_hub_out_bottom!.bounds;
+    expect(top.y + top.height / 2).toBeCloseTo(host.y, 2);
+    expect(bottom.y + bottom.height / 2).toBeCloseTo(host.y + host.height, 2);
+
+    const above = solved.regions.reg_node_above!.bounds;
+    const below = solved.regions.reg_node_below!.bounds;
+    expect(top.y - (above.y + above.height)).toBeGreaterThanOrEqual(48 - 1e-6);
+    expect(below.y - (bottom.y + bottom.height)).toBeGreaterThanOrEqual(48 - 1e-6);
+  });
+
+  it("`free` container outward border port stays `>= 48px` (`SHORT_SEGMENT`-free)", () => {
+    const sg = freeContainerOutwardScene();
+    const solved = solve(sg);
+
+    expect(solved.warnings).toEqual([]);
+    expect(expectClearSegment(solved, "path_r_0")).toBeGreaterThanOrEqual(48);
+
+    // The container's wide border port still straddles the right edge and clears
+    // the external node with a full lane.
+    const container = solved.regions.reg_node_fc!.bounds;
+    const port = solved.regions.reg_port_fc_o_0!.bounds;
+    const esc = solved.regions.reg_node_esc!.bounds;
+    expect(port.x + port.width / 2).toBeCloseTo(container.x + container.width, 2);
+    expect(esc.x - (port.x + port.width)).toBeGreaterThanOrEqual(48 - 1e-6);
+  });
+
+  it("Finding 6 / free-container outward padding is deterministic across re-solves", () => {
+    for (const build of [
+      finding6TbScene,
+      finding6LrScene,
+      opposingPortsScene,
+      freeContainerOutwardScene,
+    ]) {
+      const sg = build();
+      const first = solve(sg);
+      const second = solve(structuredClone(sg));
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    }
+  });
+});

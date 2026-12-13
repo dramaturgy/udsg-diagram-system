@@ -1170,6 +1170,26 @@ function solveTopologicalField(
     }
   }
 
+  // §4: index `MountConstraint`s by host so each Dagre node's per-side *outward*
+  // port overhang can be reserved inside its `ranksep`/`nodesep` footprint — the
+  // mirror of Pass-1's reserved *inward* intrusion and §2's free-wrapper fold.
+  // Without it a wide labeled port (`TemplateEngine.store_out`, `24.8px` tall)
+  // or a bare `12×12` port (`ApiGateway.out`) eats the rank gap and its connector
+  // routes below the `48px` minimum (`SHORT_SEGMENT`).
+  const mountsByParent = new Map<EntityID, MountConstraint[]>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "mount") continue;
+    const list = mountsByParent.get(cst.parentRegionId);
+    if (list) list.push(cst);
+    else mountsByParent.set(cst.parentRegionId, [cst]);
+  }
+  const outwardOverhangOf = (id: EntityID) =>
+    outwardMountOverhang(id, mountsByParent, pass1);
+  const overhangByRegion = new Map<
+    EntityID,
+    { left: number; right: number; top: number; bottom: number }
+  >();
+
   let extraGroupPad = 0;
   let extraGroupHeader = 0;
   const minWidthForGroupChild = new Map<EntityID, number>();
@@ -1242,8 +1262,19 @@ function solveTopologicalField(
       continue;
     }
     const measured = pass1.regions.get(region.id)!;
+    // §4: reserve the host's per-side outward port overhang in its Dagre
+    // footprint so `ranksep`/`nodesep` keeps `>= 48px` between opposing ports.
+    // `free` containers are compound clusters whose Dagre size is derived from
+    // their children, so the inflated size is carried for symmetry but the
+    // outward reserve is realized through `extraGroupPad` / wrapper expansion.
+    const overhang = outwardOverhangOf(region.id);
+    overhangByRegion.set(region.id, overhang);
     if (freeGroupIds.has(region.id)) {
-      g.setNode(region.id, { label: region.id, width: 0, height: 0 });
+      g.setNode(region.id, {
+        label: region.id,
+        width: overhang.left + overhang.right,
+        height: overhang.top + overhang.bottom,
+      });
     } else {
       const dagreW = Math.max(
         measured.width,
@@ -1251,8 +1282,8 @@ function solveTopologicalField(
       );
       g.setNode(region.id, {
         label: region.id,
-        width: dagreW,
-        height: measured.height,
+        width: dagreW + overhang.left + overhang.right,
+        height: measured.height + overhang.top + overhang.bottom,
       });
     }
   }
@@ -1473,9 +1504,15 @@ function solveTopologicalField(
 
     const dagreNode = g.node(region.id);
     if (dagreNode && Number.isFinite(dagreNode.x) && Number.isFinite(dagreNode.y)) {
+      // §4: Dagre solved the *inflated* node center, so shift the measured body
+      // back by the asymmetric overhang half-difference to keep the host border
+      // exactly where its mounted ports straddle.
+      const out = overhangByRegion.get(region.id);
+      const shiftX = out ? (out.left - out.right) / 2 : 0;
+      const shiftY = out ? (out.top - out.bottom) / 2 : 0;
       regionBounds.set(region.id, {
-        x: dagreNode.x - measured.width / 2,
-        y: dagreNode.y - measured.height / 2,
+        x: dagreNode.x - measured.width / 2 + shiftX,
+        y: dagreNode.y - measured.height / 2 + shiftY,
         width: measured.width,
         height: measured.height,
       });
