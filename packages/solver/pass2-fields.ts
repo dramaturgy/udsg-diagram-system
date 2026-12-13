@@ -569,9 +569,12 @@ function evaluateFieldEncloses(
  * Evaluates `AlignConstraint`s by snapping each group's movable Regions to the
  * `entityIds[0]` reference anchor along `axis` (`"start"`, `"center"`, or
  * `"end"`), preserving axes already bound by an `IntervalConstraint`
- * (Guardrail #2). Invoked after `track` / `distribute` / `interval` / `offset`
- * placement in `solveTrackField`, `solveCartesianField`, and
- * `solveTopologicalField`.
+ * (Guardrail #2) and skipping every `entityId` in `skipRegionIds`. Invoked after
+ * `track` / `distribute` / `interval` / `offset` placement in `solveTrackField`
+ * and `solveCartesianField`, and twice in `solveTopologicalField`: Pass A (leaf
+ * targets, before `wrapFreeGroupContainers`) and Pass B (§3, `free`-wrapper
+ * targets, after wrapping — the caller then recursively translates the moved
+ * wrapper's contained `Region` / `Glyph` descendants by the wrapper's `(dx, dy)`).
  *
  * When the anchor entity is not resolvable (or is otherwise unsolvable here),
  * the movable group's union bounding span becomes the fallback reference.
