@@ -2024,11 +2024,42 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ### Implementation Plan
 
-#### 0. 12-Golden Pre-Verification Probe (`dist/` read-only) [Session 1] | status: TODO
+#### 0. 12-Golden Pre-Verification Probe (`dist/` read-only) [Session 1] | status: DONE
 
 - Write a read-only `/tmp/opencode/` probe against built `v1.3.4` packages checking all **12 committed goldens** (`examples/*.macro.json` / `live-test.udsg.json`) for: (a) baseline bends and `warnings: []`, (b) mounted-port bias (`§1`) / `BORDER_EPS` stub proximity (`§2`), (c) opposing faces overlapping `> 16px` or region-blocked straight lanes (`§3`–`§4`), and (d) anisotropic/perpendicular auto-port (`§5`) or multi-edge face-group sensitivity (`§6`). Record the 12-golden sensitivity table directly under `§0` when Session 1 completes.
 
-#### 1. Mounted-Port Outward Bias (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 1] | status: TODO
+**Delivered:** `/tmp/opencode/m21-probe.mjs` — a read-only probe importing the built `packages/*/dist/` (`v1.3.4`), compiling each golden macro (`compileDiagramInput`) / validating `examples/live-test.udsg.json`, solving with `blueprint-light`, and recording per-path bends, `warnings[]`, path-targeted mounted endpoints (mount position vs. resolved port, host-descendant test, through-body intersection), `BORDER_EPS` (`0.5px`) segment/border coincidences, opposing-face overlaps `> COLLINEAR_SNAP_THRESHOLD_PX` (`16px`) with straight-lane blockers (`10px` inflation), anisotropic auto-ports, and multi-edge auto face groups. Snapshots: `/tmp/opencode/m21-probe-before.json` (pre-`§1`) and `/tmp/opencode/m21-probe-after.json`.
+
+**Baseline sensitivity table (built `v1.3.4`, pre-`§1`; all 12 solve `warnings: []`):**
+
+| golden | paths | bends | `warnings` | `§1` mounted endpoints | `§2` border-coincident segments | `§3`–`§4` face-overlap `>16px` (region-blocked) | `§5` anisotropic auto-ports | `§6` multi-edge auto faces |
+| :--- | ---: | ---: | :--- | :--- | ---: | :--- | ---: | :--- |
+| `auth-sequence` | 6 | 4 | `[]` | 0 | 0 | 0 (0) | 0 | 0 |
+| `live-test` | 4 | 2 | `[]` | 0 | 0 | 0 (0) | 2 | 0 |
+| `self-improving-loop` | 7 | 4 | `[]` | 0 | 0 | 1 (0) | 10 | 1 |
+| `mlops-delivery-loop` | 9 | 11 | `[]` | 0 | 0 | 0 (0) | 14 | 1 |
+| `org-chart` | 9 | 16 | `[]` | 0 | 0 | 6 (2) | 0 | 0 |
+| `sequence-fragments` | 9 | 0 | `[]` | 0 | 0 | 0 (0) | 0 | 2 |
+| `class-model` | 3 | 7 | `[]` | 0 | 0 | 2 (2) | 1 | 0 |
+| `uml-usecase` | 6 | 10 | `[]` | 0 | 0 | 2 (1) | 6 | 4 |
+| `uml-activity` | 15 | 16 | `[]` | 0 | 0 | 6 (4) | 12 | 2 |
+| `uml-state` | 8 | 5 | `[]` | 0 | 0 | 1 (1) | 1 | 0 |
+| `uml-communication` | 3 | 2 | `[]` | 0 | 0 | 0 (0) | 0 | 0 |
+| `uml-timing` | 11 | 0 | `[]` | 0 | 0 | 0 (0) | 0 | 0 |
+| **total** | **90** | **77** | **all `[]`** | **0** | **0** | **18 (10)** | **46** | **10** |
+
+**Baseline bend inventory (per path, non-zero `bends`):** `auth-sequence` `msg_m2_self_validate:2, msg_m3_self_done:2` · `live-test` `auth_to_redis:1, gateway_to_auth:1` · `self-improving-loop` `guardrail_to_execute:2, guardrail_to_validate:2` · `mlops-delivery-loop` `review_to_deploy:4, review_to_eval:3, security_to_deploy:4` · `org-chart` eight 2-bend fan-ins (`ceo_to_vp_design/eng`, `vp_design_to_ds_lead/ux_lead`, `vp_eng_to_data_lead/platform_lead`, `vp_prod_to_ent_pm/growth_pm`) = **16** · `sequence-fragments` all `0` · `class-model` `note_note_pkce_to_oauth_client:4, rel_implements:1, rel_owns:2` · `uml-usecase` `browse_to_pay:2, checkout_to_browse:2, checkout_to_pay:2, customer_to_browse:2, customer_to_checkout:2` · `uml-activity` `check_to_ship:2, delivered_to_done:2, fork1_to_invoice:2, fork1_to_notify:2, invoice_to_join1:2, notify_to_join1:2` plus four 1-bend chains = **16** · `uml-state` `check_to_processing:2, idle_to_idle:2, check_to_resume:1` = **5** · `uml-communication` `link_auth_to_auth:2` · `uml-timing` all `0`.
+
+**Re-confirmed findings:**
+1. **`§1` golden exposure is zero:** no committed golden targets a mounted port with a `Path` (`class-model`'s single `mount` is the decorative `reg_pkg_tab_auth` package tab). The `§1` change is therefore golden-neutral — the probe is byte-identical before/after (`0` golden deltas; `npm run test:golden` **12/12**).
+2. **`§2` exposure is zero in goldens:** no routed segment lands within `BORDER_EPS` (`0.5px`) of an unrelated `Region` border (matches the `warnings: []` results). Finding 8 remains reproducible only in the reconstructed `stress-resilience-profile` geometry.
+3. **`§3`–`§4` exposure is broad:** **18/90** connectors are 2+-bend opposing-face routes whose face cross-intervals overlap `>16px`; **10** have a region-blocked mid-lane (`org-chart` 2, `class-model` 2, `uml-usecase` 1, `uml-activity` 4, `uml-state` 1) — i.e. Sessions 3–4 will shift committed golden routes (`class-model`'s two noted connectors and the `org-chart`/`uml-*` fan-ins are the sensitive set to diff in Session 7).
+4. **`§5` exposure is broad but low-risk:** **46** auto-port endpoints sit on anisotropic (`aspect ≥ 1.5` or `≤ 1/1.5`) boxes with a diagonal opposite target (macro labels/stereotype boxes included); the analytic bend estimator must preserve every current port choice that is already minimal.
+5. **`§6` exposure:** **10** multi-edge auto face groups (`self-improving-loop` 1, `mlops-delivery-loop` 1, `sequence-fragments` 2 lifeline stems, `uml-usecase` 4, `uml-activity` 2 fork/join) — `sequence-fragments` groups are lifeline-stem paths, not orthogonal fan-outs.
+
+**Finding 6B reproduction (before → after `§1`):** canonical scene = a `220×120` host with a centered `stack_v` title and a right-mounted `12×12` port at `at: 0.5`, plus two external targets diagonal above-left (`dx −60, dy −150`) and below-right (`dx +30, dy +190`). Pre-`§1`: both connectors resolve `endPort: "left"` (the occluded inward face) and intersect the host interior (`throughHostBody: true`, `PATH_COLLINEAR_OVERLAP` + `SEGMENT_ON_BORDER reg_host`). Post-`§1`: both resolve `endPort: "right"` (outward face) with `throughHostBody: false`. The canonical Vitest reconstruction lives in `packages/solver/__tests__/mounted-port-routing.test.ts` (`§1`).
+
+#### 1. Mounted-Port Outward Bias (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 1] | status: DONE
 
 - **Outward attachment for external mounted-port targets (`Work Item 5`):**
   - Update `resolveMountPortBias` (`pass4-routing.ts:3378–3400`) to check whether the opposite endpoint target is strictly inside or a `ContainConstraint`/nested-`Field` descendant of `mount.parentRegionId`.
@@ -2037,6 +2068,14 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 - **Session 1 tests (`packages/solver/__tests__/mounted-port-routing.test.ts`):**
   - Canonical external diagonal/lateral mounted-port scenes (reproducing Finding 6B `queue`/`render`): assert outward `mount.position` attachment, zero through-body occlusion, `PATH_THROUGH_LABEL` empty, and `warnings: []`.
   - Canonical internal `part -> port` descendant scene: assert inward face attachment still works cleanly (`warnings: []`).
+
+**Delivered:**
+- `resolveMountPortBias(sceneGraph, regionId, oppositeTargetId, pass3Regions)` replaces the outward-half-plane test with `isInternalMountTarget(...)` (new helper): a target is internal when its solved bounds sit strictly inside the host `Region` (`0.5px` inset tolerance) **or** when it is reachable from the host via `ContainConstraint` parent edges (any layout, including `free` wraps) / a nested embedded `Field` `parentRegionId` chain. Internal → `oppositeCardinalPort(mount.position)` (unchanged composite `part -> port` wiring); every external target → `mount.position` (outward face), regardless of the target's half-plane or diagonality. Both bias call sites now pass the opposite **target ID** (the end bias previously passed the resolved `startAttach.point`, which is why a port-to-port or external-lateral hint could flip inward).
+- `collectObstaclesForPath` now computes an `externalMountHostIds` set (mounted endpoint whose opposite target is **not** internal) and force-keeps `mount.parentRegionId` as an opaque obstacle **before** the `strict`/`permeable` child-`Field`, `free`-wrapper, and endpoint-inside exclusions. External connectors therefore route around the host body even when the host is a composite `free` container (the `stress-notification-components` geometry) — while internal `part -> port` connectors keep the permeable-host behaviour.
+- `packages/solver/__tests__/mounted-port-routing.test.ts` — 6 canonical tests: (a) two external diagonal targets above/below a right-mounted port attach `right` (outward), endpoint on the outer face, zero through-body occlusion, `PATH_THROUGH_LABEL` empty, `warnings: []`; (b) mirrored `left`-mounted lateral variant; (c) composite `free`-wrapper host (`NotificationService` + two parts) stays opaque — connector clears the host bounds with `warnings: []`; (d) repeated-solve byte determinism; (e) contained `part -> port` keeps `endPort: "left"` (inward), 0-bend straight internal run `≥ 48px`, `warnings: []`; (f) part in a nested embedded `Field` keeps inward attachment, `warnings: []`.
+- **Pre-fix failure verification:** with `pass4-routing.ts` stashed to its `v1.3.4` state the new external tests fail (`expected 'left' to be 'right'` ×2, `expected 'left' to be 'right'` for the composite host) while the internal tests pass; after the fix all **6/6** pass.
+- **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **35 files / 316 tests** (baseline 34 / 310; +1 file, +6 tests) · `npm run test:schema` **21 tests** · `npm run test:golden` **12 fixtures** (all byte-identical — `git diff --stat -- examples/` empty). All versions stay `v1.3.4`; no `skills/universal-diagram/`, `docs/architecture-note.md`, or `examples/` edits.
+- **Deviation (justified):** the probe shows every golden whose external mounted-port route must wrap the host body also lands a lane exactly on the host border (`SEGMENT_ON_BORDER`) under the current non-inflated raw host bounds, which is `§2` (`Work Item 7`, border-clear stubs/A*) — **not** in this session. The canonical `§1` scenes therefore use target placements that reach the outward face without hugging the host border, and the exit-stub/border work is left untouched for `§2`.
 
 #### 2. Border-Clear Exit Stubs & A* Channels (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 2] | status: TODO
 

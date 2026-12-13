@@ -1025,6 +1025,27 @@ function collectObstaclesForPath(
   const endLineage = collectEntityFieldLineage(endTargetId, sceneGraph);
   const obstacles: BoundingBox[] = [];
 
+  // M21 §1: an external connector into a mounted port must route around its host body
+  // even when the host is a `free` wrapper or geometrically contains the outward
+  // endpoint (a port straddles the host border). Internal targets — strictly inside
+  // the host or a `ContainConstraint`/nested-`Field` descendant — keep the existing
+  // permeable-host behaviour so composite `part -> port` wiring is unchanged.
+  const externalMountHostIds = new Set<EntityID>();
+  for (const [ownId, oppositeId] of [
+    [startTargetId, endTargetId],
+    [endTargetId, startTargetId],
+  ] as const) {
+    for (const cst of sceneGraph.operators.constraints) {
+      if (cst.type !== "mount" || cst.entityId !== ownId) continue;
+      if (
+        isInternalMountTarget(sceneGraph, oppositeId, cst.parentRegionId, pass3Regions)
+      ) {
+        continue;
+      }
+      externalMountHostIds.add(cst.parentRegionId);
+    }
+  }
+
   for (const regionId of Object.keys(sceneGraph.entities.regions).sort()) {
     if (regionId === startTargetId || regionId === endTargetId) continue;
     // §0: interior compartments / decorative tabs owned by the target node are part
@@ -1033,6 +1054,13 @@ function collectObstaclesForPath(
 
     const geom = pass3Regions.get(regionId);
     if (!geom || geom.bounds.width <= 0 || geom.bounds.height <= 0) continue;
+
+    // M21 §1: keep an external mounted-port host opaque regardless of `free`
+    // wrapper / endpoint-inside exclusions below.
+    if (externalMountHostIds.has(regionId)) {
+      obstacles.push(geom.bounds);
+      continue;
+    }
 
     const childFields = childFieldsByRegion.get(regionId) ?? [];
 
@@ -3369,32 +3397,92 @@ function oppositeCardinalPort(
 }
 
 /**
- * §2: biases `port: "auto"` on a mounted Region toward its declared `mount.position`
- * (the host edge it straddles) when the opposite endpoint hint lies in the outward
- * half-plane, or `oppositeCardinalPort(mount.position)` when the hint is inward.
+ * M21 §1: whether `targetId` is *internal* to `hostId` — i.e. its solved bounds sit
+ * strictly inside the host `Region`, or it is a `ContainConstraint` descendant of the
+ * host (any layout, including `free` wraps) or reached through a nested embedded
+ * `Field` (`parentRegionId` chain). Used to decide whether a connector into a mounted
+ * port should attach on the port's inward (host-facing) or outward face.
+ */
+function isInternalMountTarget(
+  sceneGraph: UniversalDiagramSceneGraph,
+  targetId: EntityID,
+  hostId: EntityID,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
+): boolean {
+  if (targetId === hostId) return false;
+
+  const targetGeom = pass3Regions.get(targetId);
+  const hostGeom = pass3Regions.get(hostId);
+  if (targetGeom && hostGeom) {
+    const t = targetGeom.bounds;
+    const h = hostGeom.bounds;
+    const eps = 0.5;
+    if (
+      t.x >= h.x + eps &&
+      t.y >= h.y + eps &&
+      t.x + t.width <= h.x + h.width - eps &&
+      t.y + t.height <= h.y + h.height - eps
+    ) {
+      return true;
+    }
+  }
+
+  // Structural ancestry: ContainConstraint parent edges, else the `Field` hosting the
+  // Region (a nested Field declares `parentRegionId` = its host Region).
+  const containParent = new Map<EntityID, EntityID>();
+  for (const cst of sceneGraph.operators.constraints) {
+    if (cst.type !== "contain") continue;
+    for (const cid of cst.childIds) {
+      if (!sceneGraph.entities.regions[cid]) continue;
+      if (!containParent.has(cid)) containParent.set(cid, cst.parentRegionId);
+    }
+  }
+
+  let cursor: EntityID | undefined = targetId;
+  const seen = new Set<EntityID>();
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === hostId) return true;
+    seen.add(cursor);
+    let next = containParent.get(cursor);
+    if (!next) {
+      const fieldId: EntityID | undefined = sceneGraph.entities.regions[cursor]?.fieldId;
+      const field: Field | undefined = fieldId
+        ? sceneGraph.entities.fields[fieldId]
+        : undefined;
+      next = field?.parentRegionId ?? undefined;
+    }
+    cursor = next;
+  }
+  return false;
+}
+
+/**
+ * M21 §1: biases `port: "auto"` on a mounted Region. The inward face
+ * (`oppositeCardinalPort(mount.position)`) is used **only** when the opposite endpoint
+ * target is internal to the host (`isInternalMountTarget`), preserving composite
+ * `part -> port` wiring. Every external target — including diagonal/lateral targets
+ * outside the outward half-plane — attaches on the outward `mount.position` face so the
+ * connector never enters or runs occluded behind the host `parentRegionId` body.
  * Prevents auto-port selection from picking a border-parallel face that would trip
- * `SEGMENT_ON_BORDER` against the host `parentRegionId`.
+ * `SEGMENT_ON_BORDER` against the host.
  */
 function resolveMountPortBias(
   sceneGraph: UniversalDiagramSceneGraph,
   regionId: EntityID,
-  oppositeHint: Point2D,
+  oppositeTargetId: EntityID,
   pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
 ): CardinalPort | undefined {
   for (const cst of sceneGraph.operators.constraints) {
     if (cst.type !== "mount" || cst.entityId !== regionId) continue;
-    const hostGeom = pass3Regions.get(cst.parentRegionId);
-    if (!hostGeom) return undefined;
-    const pb = hostGeom.bounds;
-    const outward =
-      cst.position === "top"
-        ? oppositeHint.y <= pb.y
-        : cst.position === "bottom"
-          ? oppositeHint.y >= pb.y + pb.height
-          : cst.position === "left"
-            ? oppositeHint.x <= pb.x
-            : oppositeHint.x >= pb.x + pb.width;
-    return outward ? cst.position : oppositeCardinalPort(cst.position);
+    if (!pass3Regions.has(cst.parentRegionId)) return undefined;
+    return isInternalMountTarget(
+      sceneGraph,
+      oppositeTargetId,
+      cst.parentRegionId,
+      pass3Regions
+    )
+      ? oppositeCardinalPort(cst.position)
+      : cst.position;
   }
   return undefined;
 }
@@ -4010,11 +4098,12 @@ export function runPass4Routing(
           )
         : null;
 
-    // §2: bias `auto` ports on mounted Regions toward their host edge (or the
-    // inward opposite face) so connectors never run border-parallel to the host.
+    // M21 §1: bias `auto` ports on mounted Regions — inward (host-facing) only for
+    // internal descendants, outward (the straddled host edge) for every external
+    // target, so connectors never run border-parallel to / behind the host.
     const mountStartPort =
       !path.start.port || path.start.port === "auto"
-        ? resolveMountPortBias(sceneGraph, startTargetId, endHint, pass3.regions)
+        ? resolveMountPortBias(sceneGraph, startTargetId, endTargetId, pass3.regions)
         : undefined;
 
     const startAttach = resolveEndpointPointAndPort(
@@ -4033,7 +4122,7 @@ export function runPass4Routing(
         ? resolveMountPortBias(
             sceneGraph,
             endTargetId,
-            startAttach.point,
+            startTargetId,
             pass3.regions
           )
         : undefined;
