@@ -36,9 +36,13 @@ export interface MeasuredRegion {
   headerMinWidth?: number;
   /**
    * Per-side inward intrusion reserved for `MountConstraint`s straddling this
-   * host's border (already folded into `width`/`height`). Pass 2 shifts the
-   * contained-child inner box by these insets so wide named ports clear the
-   * host's own header/name content. Absent when no mount reserves clearance.
+   * host's border (already folded into `width`/`height`). Pass 2 consumes it two
+   * ways: `positionContainedChildren` shifts a `stack_v`/`stack_h`/`grid` host's
+   * contained-child inner box by these insets, and `wrapFreeGroupContainers`
+   * expands a `free` container's four edges by `pad + insets` — either way a wide
+   * named port clears the host's own header/name content (and, for a `free` host,
+   * its interior member `Region`s and their ports). Absent when no mount reserves
+   * clearance.
    */
   mountInsets?: { left: number; right: number; top: number; bottom: number };
 }
@@ -831,9 +835,11 @@ export function runPass1Measure(
     // and intrudes `mountSize/2 ± offset` inward; when that exceeds the declared
     // container padding the host's own header/name content is overlapped. Grow the
     // host outward on the intruded faces (with a `space.xs` clearance) so Pass 2
-    // can shift the contained-child inner box back by the same amount — content
-    // stays put, the host expands just enough to clear the port. Perpendicular
-    // faces are never bloated. Mounted dimensions are measured first
+    // can re-apply the reserve by the same amount — a `stack_v`/`stack_h`/`grid`
+    // host shifts its contained-child inner box per-side (`positionContainedChildren`),
+    // a `free` host expands its four edges per-side (`wrapFreeGroupContainers`), so
+    // content stays put and the host expands just enough to clear the port.
+    // Perpendicular faces are never bloated. Mounted dimensions are measured first
     // (cycle-guarded via `visiting`).
     let mountInsets: { left: number; right: number; top: number; bottom: number } | undefined;
     const hostMounts = mountsByParent.get(region.id);
