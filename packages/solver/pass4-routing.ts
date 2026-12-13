@@ -744,7 +744,15 @@ interface FaceSlotCandidate {
   pathId: EntityID;
   role: "start" | "end";
   port: Exclude<CardinalPort, "center">;
-  oppositeCrossCoord: number;
+  /**
+   * M21 §4: sort key for the `[0.2, 0.8]` slot ordering. For a path whose two
+   * opposing attachment faces overlap (so the §3 straight-lane widening will
+   * re-project it into a shared lane) this is the *resolved straight-lane
+   * coordinate*; otherwise it is the opposite endpoint's default cross-axis
+   * coordinate. Using the resolved lane keeps non-overlapping lateral fan-ins on
+   * the clear outer side of an aligned sibling (`Finding 5`, `PATH_CROSSING`-free).
+   */
+  sortCrossCoord: number;
 }
 
 function getPreliminaryTargetHintPoint(
@@ -804,9 +812,68 @@ function getPreliminaryTargetHintPoint(
 }
 
 /**
+ * M21 §4: the cross-axis coordinate the §3 straight-lane widening will re-project an
+ * opposing cardinal pair onto — the clamped midpoint of the two attachment faces'
+ * cross-axis overlap. Returns `undefined` when the pair is not eligible (polar field,
+ * Pass-2 axial lock on the cross axis, non-opposing faces, disjoint faces, or a missing
+ * `Region` geometry), so the slot ordering falls back to the opposite endpoint's default
+ * cross coordinate.
+ */
+function computeAlignedLaneCrossCoord(
+  path: Path,
+  startTargetId: EntityID,
+  endTargetId: EntityID,
+  startInitial: { point: Point2D; port: CardinalPort },
+  endInitial: { point: Point2D; port: CardinalPort },
+  axial: { x?: number; y?: number } | undefined,
+  sceneGraph: UniversalDiagramSceneGraph,
+  pass3Regions: ReadonlyMap<EntityID, Pass3RegionGeometry>
+): number | undefined {
+  if (sceneGraph.entities.fields[path.fieldId]?.mode === "polar") return undefined;
+  const startReg = pass3Regions.get(startTargetId);
+  const endReg = pass3Regions.get(endTargetId);
+  if (!startReg || !endReg) return undefined;
+
+  const sp = startInitial.port;
+  const ep = endInitial.port;
+  const opposingHorizontal =
+    (sp === "right" && ep === "left") || (sp === "left" && ep === "right");
+  const opposingVertical =
+    (sp === "bottom" && ep === "top") || (sp === "top" && ep === "bottom");
+
+  if (opposingHorizontal && axial?.y === undefined) {
+    const lo = Math.max(startReg.bounds.y, endReg.bounds.y);
+    const hi = Math.min(
+      startReg.bounds.y + startReg.bounds.height,
+      endReg.bounds.y + endReg.bounds.height
+    );
+    if (lo > hi + 1e-4) return undefined;
+    return clamp(
+      (startInitial.point.y + endInitial.point.y) / 2,
+      lo,
+      Math.max(lo, hi)
+    );
+  }
+  if (opposingVertical && axial?.x === undefined) {
+    const lo = Math.max(startReg.bounds.x, endReg.bounds.x);
+    const hi = Math.min(
+      startReg.bounds.x + startReg.bounds.width,
+      endReg.bounds.x + endReg.bounds.width
+    );
+    if (lo > hi + 1e-4) return undefined;
+    return clamp(
+      (startInitial.point.x + endInitial.point.x) / 2,
+      lo,
+      Math.max(lo, hi)
+    );
+  }
+  return undefined;
+}
+
+/**
  * Pre-groups eligible Path endpoints sharing a `(regionId, port)` cardinal face
  * (`top`, `bottom`, `left`, `right`) and distributes N >= 2 slots evenly across `[0.2, 0.8]`
- * sorted by the opposite endpoint's cross-axis coordinate.
+ * sorted by each path's resolved straight-lane cross coordinate (M21 §4).
  *
  * Guardrail: Endpoints with an explicit `endpoint.t` or a Pass-2 `pathAxialCoords`
  * lock on the face's cross-axis are left untouched.
@@ -875,6 +942,22 @@ function computeMultiPortFaceSlots(
       emptyPaths
     );
 
+    // M21 §4: the §3 straight-lane widening re-projects an opposing cardinal pair
+    // into the clamped midpoint of their faces' cross-axis overlap. Compute that
+    // resolved lane coordinate once per path and use it as the slot sort key, so a
+    // shared-face sibling is ordered against where an aligned path actually lands
+    // (its lane) rather than its raw box-centroid attachment.
+    const alignedCrossCoord = computeAlignedLaneCrossCoord(
+      path,
+      startTargetId,
+      endTargetId,
+      startInitial,
+      endInitial,
+      axial,
+      sceneGraph,
+      pass3Regions
+    );
+
     if (
       pass3Regions.has(startTargetId) &&
       startInitial.port !== "center" &&
@@ -895,9 +978,9 @@ function computeMultiPortFaceSlots(
           pathId: path.id,
           role: "start",
           port: startInitial.port,
-          oppositeCrossCoord: isHorizontalFace
-            ? endInitial.point.y
-            : endInitial.point.x,
+          sortCrossCoord:
+            alignedCrossCoord ??
+            (isHorizontalFace ? endInitial.point.y : endInitial.point.x),
         });
         candidatesByFace.set(faceKey, list);
       }
@@ -922,9 +1005,9 @@ function computeMultiPortFaceSlots(
           pathId: path.id,
           role: "end",
           port: endInitial.port,
-          oppositeCrossCoord: isHorizontalFace
-            ? startInitial.point.y
-            : startInitial.point.x,
+          sortCrossCoord:
+            alignedCrossCoord ??
+            (isHorizontalFace ? startInitial.point.y : startInitial.point.x),
         });
         candidatesByFace.set(faceKey, list);
       }
@@ -934,7 +1017,7 @@ function computeMultiPortFaceSlots(
   for (const group of candidatesByFace.values()) {
     if (group.length < 2) continue;
     group.sort((a, b) => {
-      const diff = a.oppositeCrossCoord - b.oppositeCrossCoord;
+      const diff = a.sortCrossCoord - b.sortCrossCoord;
       if (Math.abs(diff) > 1e-6) return diff;
       const idCmp = a.pathId.localeCompare(b.pathId);
       if (idCmp !== 0) return idCmp;
@@ -2107,6 +2190,10 @@ function resolveCoCircularArc(
  * `borderObstacles` (raw `Region` bounds) additionally rejects any candidate whose
  * lane would run collinear with an unrelated `Region` border within `BORDER_EPS`
  * (`SEGMENT_ON_BORDER`), even when that border is interior-clear.
+ *
+ * `crossingObstacles` (M21 §4) are thin keep-outs around already-routed connector
+ * segments: a straight lane must never cross a sibling path (`PATH_CROSSING`), so the
+ * caller passes these so a blocked default lane can still re-select a clear one.
  */
 function shiftStraightLane(
   axis: "x" | "y",
@@ -2118,7 +2205,8 @@ function shiftStraightLane(
   endReg: Pass3RegionGeometry | undefined,
   endPort: CardinalPort,
   obstacles: readonly BoundingBox[],
-  borderObstacles: readonly BoundingBox[] = []
+  borderObstacles: readonly BoundingBox[] = [],
+  crossingObstacles: readonly BoundingBox[] = []
 ): [Point2D, Point2D] | undefined {
   if (hi < lo) return undefined;
 
@@ -2189,6 +2277,13 @@ function shiftStraightLane(
     if (obstacles.some((obs) => segmentIntersectsBoxInterior(a, b, obs))) {
       return undefined;
     }
+    // M21 §4: never re-select a lane that would cross an already-routed sibling path.
+    if (
+      crossingObstacles.length > 0 &&
+      crossingObstacles.some((obs) => segmentIntersectsBoxInterior(a, b, obs))
+    ) {
+      return undefined;
+    }
     // M21 §3: never emit a lane flush against an unrelated `Region` border.
     if (
       borderObstacles.length > 0 &&
@@ -2224,6 +2319,11 @@ function shiftStraightLane(
  *
  * `borderObstacles` is the region-only obstacle set whose borders must stay clear of
  * stubs and A* lanes (`SEGMENT_ON_BORDER`); it defaults to `obstacles` when omitted.
+ *
+ * `crossingObstacles` (M21 §4) are thin keep-outs around already-routed connector
+ * segments. The §3 straight-lane fast-path must never cross a sibling path, so an
+ * aligned lane that would cross one is rejected (and `shiftStraightLane` re-selects a
+ * clear lane) before falling through to the A* channel router.
  */
 function routeOrthogonalPath(
   path: Path,
@@ -2238,7 +2338,8 @@ function routeOrthogonalPath(
   obstacles: readonly BoundingBox[],
   sceneGraph: UniversalDiagramSceneGraph,
   nonInflatedObstacleBounds: readonly BoundingBox[] = [],
-  borderObstacles: readonly BoundingBox[] = []
+  borderObstacles: readonly BoundingBox[] = [],
+  crossingObstacles: readonly BoundingBox[] = []
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
   const isSameEntitySelfLoop = startTargetId === endTargetId;
@@ -2526,9 +2627,13 @@ function routeOrthogonalPath(
     }
 
     if (validSnap) {
-      const clear = !inflatedObstacles.some((obs) =>
-        segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
-      );
+      const clear =
+        !inflatedObstacles.some((obs) =>
+          segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+        ) &&
+        !crossingObstacles.some((obs) =>
+          segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+        );
       if (clear) {
         return [alignedStart, alignedEnd];
       }
@@ -2545,7 +2650,8 @@ function routeOrthogonalPath(
         endReg,
         endPort,
         inflatedObstacles,
-        laneBorderObstacles
+        laneBorderObstacles,
+        crossingObstacles
       );
       if (shifted) return shifted;
     }
@@ -2673,9 +2779,13 @@ function routeOrthogonalPath(
     }
 
     if (validSnap) {
-      const clear = !inflatedObstacles.some((obs) =>
-        segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
-      );
+      const clear =
+        !inflatedObstacles.some((obs) =>
+          segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+        ) &&
+        !crossingObstacles.some((obs) =>
+          segmentIntersectsBoxInterior(alignedStart, alignedEnd, obs)
+        );
       if (clear) {
         return [alignedStart, alignedEnd];
       }
@@ -2692,7 +2802,8 @@ function routeOrthogonalPath(
         endReg,
         endPort,
         inflatedObstacles,
-        laneBorderObstacles
+        laneBorderObstacles,
+        crossingObstacles
       );
       if (shifted) return shifted;
     }
@@ -4553,6 +4664,15 @@ export function runPass4Routing(
         }
       }
 
+      // M21 §4: a straight-lane alignment must never cross an already-routed sibling
+      // connector (`PATH_CROSSING`). Thin keep-outs around each routed segment let the
+      // §3 fast-path reject a crossing lane and fall through to the A* router, which
+      // re-selects a clear lane (or detours) instead.
+      const crossingObstacles = routedPathSegmentObstacles(
+        routedPaths,
+        ROUTE_BORDER_EPS
+      );
+
       points = routeOrthogonalPath(
         path,
         startPt,
@@ -4566,7 +4686,8 @@ export function runPass4Routing(
         obstacles,
         sceneGraph,
         nonInflatedObstacleBounds,
-        regionObstacles
+        regionObstacles,
+        crossingObstacles
       );
       curveGeometry = { kind: "polyline" };
     }
