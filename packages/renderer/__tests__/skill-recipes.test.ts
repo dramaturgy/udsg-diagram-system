@@ -310,7 +310,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.6", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.7", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -319,7 +319,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.6`");
+      expect(doc).toContain("`v1.3.7`");
     }
   });
 

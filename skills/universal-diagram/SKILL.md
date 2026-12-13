@@ -3,7 +3,7 @@ name: universal-diagram
 description: Generate, modify, and re-theme standardized diagrams (flowcharts, swimlanes, UML sequence diagrams, UML use case, activity, state machine, communication & timing diagrams, Venn diagrams, Sankey flows, radar charts, mindmaps, matrices, pyramids, and custom hybrid visuals) using the Universal Diagram Scene Graph (UDSG) system. Trigger whenever the user asks to draw, visualize, map out, diagram, update, or restyle an architecture, workflow, timeline, state machine, or data relationship.
 ---
 
-# Universal Diagram Skill (UDSG) (`v1.3.6`)
+# Universal Diagram Skill (UDSG) (`v1.3.7`)
 
 You generate diagrams by emitting **declarative semantic intent**—never raw pixel coordinates, manual SVG paths, or hardcoded hex colors. The UDSG compiler and 4-pass constraint solver handle all spatial math, routing, and theme styling deterministically. Instead of guessing ambiguous design choices in a single shot, you collaborate with the user as a **structured co-designer**: aligning on key structural or data choices first, rendering a warning-free baseline, and refining incrementally until the user signs off.
 
@@ -31,7 +31,7 @@ You generate diagrams by emitting **declarative semantic intent**—never raw pi
    - `PATH_THROUGH_LABEL` — a connector crosses another node's label; reroute it (change `start.port` / `end.port`) or move the label so the route clears it.
    - `SHORT_SEGMENT` — a routed non-UML connector spans `< 48px` between its endpoints; widen node/lane spacing or adjust `start.port` / `end.port`.
    - `REGION_OVERLAP` — two peer `Region`s intersect (true polygon overlap `> 1px²`); widen container padding/gaps, reduce card widths/labels, or switch to a `ring` / polar layout so cards separate. Containment (`contain`, nested `Field`s), `derived` / `boundary_driven` (Venn) Regions, and exactly-one-zone groupings are exempt.
-9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First:** Prefer adding/adjusting `AlignConstraint`s and explicit `start.port` / `end.port` locks in `patch_diagram` before resorting to `waypoints`.
+9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First:** Prefer adding/adjusting `AlignConstraint`s (authoritative in `topological`, `track`, and `cartesian` fields alike) and explicit `start.port` / `end.port` locks in `patch_diagram` before resorting to `waypoints`.
 
 ---
 
