@@ -450,6 +450,129 @@ describe("RFC 6902 Patch Engine & Referential Integrity Gate", () => {
       ).toThrow(ReferentialIntegrityError);
     });
 
+    it("enforces same-fieldId AlignConstraint consistency (accepts same-Field, rejects cross-Field; Finding A2)", () => {
+      const region = (
+        id: string,
+        fieldId: string
+      ): UniversalDiagramSceneGraph["entities"]["regions"][string] => ({
+        id,
+        kind: "region",
+        zIndex: 1,
+        semanticRole: "entity.primary",
+        fieldId,
+        clipChildren: false,
+        definition: { mode: "parametric", shape: "rectangle" },
+      });
+
+      const build = (): UniversalDiagramSceneGraph => ({
+        version: "1.0.0",
+        rootFieldId: "field_root",
+        themeId: "blueprint-light",
+        entities: {
+          fields: {
+            field_root: {
+              id: "field_root",
+              kind: "field",
+              zIndex: 0,
+              semanticRole: "canvas.root",
+              parentRegionId: null,
+              mode: "topological",
+              direction: "TB",
+              collisionPolicy: "permeable",
+            },
+            field_sub: {
+              id: "field_sub",
+              kind: "field",
+              zIndex: 1,
+              semanticRole: "canvas.root",
+              parentRegionId: "reg_host",
+              mode: "cartesian",
+              collisionPolicy: "permeable",
+            },
+          },
+          regions: {
+            reg_a: region("reg_a", "field_root"),
+            reg_host: region("reg_host", "field_root"),
+            reg_b: region("reg_b", "field_sub"),
+          },
+          paths: {},
+          glyphs: {},
+        },
+        operators: { booleans: [], constraints: [] },
+      });
+
+      // Same-fieldId AlignConstraint in a topological field is accepted.
+      const sameField = build();
+      const withTopologicalAlign = applySceneGraphPatch(sameField, [
+        {
+          op: "add",
+          path: "/operators/constraints/-",
+          value: {
+            id: "cst_align_topological",
+            type: "align",
+            entityIds: ["reg_a", "reg_host"],
+            axis: "x",
+            mode: "center",
+          },
+        },
+      ]);
+      expect(validateReferentialIntegrity(withTopologicalAlign).valid).toBe(true);
+      expect(withTopologicalAlign.operators.constraints.at(-1)).toMatchObject({
+        type: "align",
+        entityIds: ["reg_a", "reg_host"],
+      });
+
+      // Same-fieldId AlignConstraint inside a nested Field is accepted.
+      const nested = build();
+      nested.operators.constraints.push({
+        id: "cst_align_nested",
+        type: "align",
+        entityIds: ["reg_host", "reg_a"],
+        axis: "y",
+        mode: "start",
+      });
+      expect(validateReferentialIntegrity(nested).valid).toBe(true);
+
+      // Cross-fieldId AlignConstraint (field_root anchor vs. nested field_sub
+      // target) is rejected — reproducing Finding A2 pre-fix.
+      const crossField = build();
+      expect(() =>
+        applySceneGraphPatch(crossField, [
+          {
+            op: "add",
+            path: "/operators/constraints/-",
+            value: {
+              id: "cst_align_cross_field",
+              type: "align",
+              entityIds: ["reg_a", "reg_b"],
+              axis: "x",
+              mode: "center",
+            },
+          },
+        ])
+      ).toThrow(ReferentialIntegrityError);
+
+      // The direct validator exposes the actionable issue location + reason.
+      const crossFieldDirect = build();
+      crossFieldDirect.operators.constraints.push({
+        id: "cst_align_cross_field",
+        type: "align",
+        entityIds: ["reg_a", "reg_b"],
+        axis: "x",
+        mode: "center",
+      });
+      const result = validateReferentialIntegrity(crossFieldDirect);
+      expect(result.valid).toBe(false);
+      const issue = result.issues.find(
+        (i) => i.referencedId === "reg_b"
+      );
+      expect(issue).toBeDefined();
+      expect(issue?.location).toBe(
+        "/operators/constraints/0/entityIds/1"
+      );
+      expect(issue?.reason).toMatch(/fieldId .* does not match/);
+    });
+
     it("validates MountConstraint references: dangling IDs, self-mount, duplicates, cycles, fieldId mismatch, and contain/mount conflicts", () => {
       const base = (): UniversalDiagramSceneGraph => ({
         version: "1.0.0",

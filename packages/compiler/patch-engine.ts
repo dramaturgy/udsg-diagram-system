@@ -490,6 +490,11 @@ export function validateReferentialIntegrity(
       }
 
       case "align": {
+        // `entityIds[0]` is the alignment anchor: every aligned Region must live
+        // in the same Field as the anchor (mirrors the MountConstraint fieldId
+        // check). A dangling anchor leaves `expectedFieldId` undefined, so the
+        // dangling-entity diagnostics below carry the constraint alone.
+        const expectedFieldId = regions[constraint.entityIds[0]]?.fieldId;
         constraint.entityIds.forEach((entId, entIdx) => {
           if (!(entId in regions)) {
             issues.push({
@@ -499,6 +504,17 @@ export function validateReferentialIntegrity(
                 ? "AlignConstraint entityId must reference a Region (Glyphs and Paths are positioned in Pass 4)"
                 : "Dangling AlignConstraint entityId (not found in entities.regions)",
             });
+            return;
+          }
+          if (entIdx > 0 && expectedFieldId !== undefined) {
+            const regionFieldId = regions[entId].fieldId;
+            if (regionFieldId !== expectedFieldId) {
+              issues.push({
+                location: `${loc}/entityIds/${entIdx}`,
+                referencedId: entId,
+                reason: `AlignConstraint entityId fieldId "${regionFieldId}" does not match anchor entityId "${constraint.entityIds[0]}" fieldId "${expectedFieldId}"`,
+              });
+            }
           }
         });
         break;
