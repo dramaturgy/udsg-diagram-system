@@ -1329,6 +1329,11 @@ function computeAlignedLaneCrossCoord(
  *
  * Guardrail: Endpoints with an explicit `endpoint.t` or a Pass-2 `pathAxialCoords`
  * lock on the face's cross-axis are left untouched.
+ *
+ * M21 §6: after this base spread (and after M15 `computeSharedTrunkGroups` excludes
+ * bus groups), `applyAtomicSharedFaceRehoming` re-homes a multi-edge `"auto"`
+ * **vertical** (`top`/`bottom`) face group atomically onto its adjacent lateral
+ * faces when that strictly reduces the group's estimated bends.
  */
 function computeMultiPortFaceSlots(
   orderedPaths: readonly Path[],
