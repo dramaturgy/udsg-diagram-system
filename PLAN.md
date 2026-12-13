@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2063,7 +2063,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 #### 1. Mounted-Port Outward Bias (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 1] | status: DONE
 
-**Commit:** `bffbb61`
+**Commit:** `bffbb61` (implementation + tests) · `df1d7f0` (doc-drift audit)
 
 - **Outward attachment for external mounted-port targets (`Work Item 5`):**
   - Update `resolveMountPortBias` (`pass4-routing.ts:3378–3400`) to check whether the opposite endpoint target is strictly inside or a `ContainConstraint`/nested-`Field` descendant of `mount.parentRegionId`.
