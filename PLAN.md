@@ -2449,42 +2449,62 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 3. **Finding A2 — `patch-engine.ts` allows cross-`fieldId` `AlignConstraint`:** `applySceneGraphPatch` currently accepts an `AlignConstraint` referencing regions in `field_root` and a nested `field_sub` without raising `ReferentialIntegrityError` (unlike `MountConstraint` which enforces same-`fieldId`).
 4. **Finding B — Disjoint-face `1 ↔ 1` chain from M22 asymmetric mount compensation:** A `1 ↔ 1` pair `u -> v` (`60×48` bodies) with opposing wide mounted ports (`left` `160×24` at `dx: -40` on `u`, `right` `160×24` at `dx: +40` on `v`) solves with `u = [152..240]` and `v = [32..120]` (`-32px` gap, `bends = 1`) because Dagre aligns the inflated centers (`x = 136`) and `(outLeft - outRight) / 2` shifts `u` right and `v` left. Without `offset`, opposing `>= 160×24` ports on compact `space.xxl`-padded `48×48` nodes exhibit the same separation.
 
-### Execution Split (3 Atomic Sessions — Stop Conditions for Executor Agents)
+### Execution Split (5 Atomic Sessions — Stop Conditions for Executor Agents)
 
-Implement Milestone-23 across **three self-contained sessions** (pick up the first session whose sections are still `status: TODO`). Sessions 1–2 leave all versions at `v1.3.6`; Session 3 reconciles goldens, syncs docs, and ships `v1.3.7`:
+Implement Milestone-23 across **five self-contained, single-mechanism sessions** (pick up the first session whose sections are still `status: TODO`). Sessions 1–4 leave all versions at `v1.3.6` with zero `examples/` golden edits; Session 5 reconciles goldens, syncs docs, and ships `v1.3.7`:
 
-1. **Session 1 — Explicit `AlignConstraint` in `solveTopologicalField` & Integrity Guard (`§1`):**
-   - **Goal:** Wire authoritative `AlignConstraint` evaluation into `solveTopologicalField` (`packages/solver/pass2-fields.ts`) with proper `free`-container recursive descendant translation, `MountConstraint` / `EncloseConstraint` tracking, and same-`fieldId` validation in `packages/compiler/patch-engine.ts` (`§1`), plus unit tests.
-   - **Stop here:** Do NOT implement automatic `1 ↔ 1` chain straightening (`§2`), golden regeneration, docs, or `v1.3.7` (`§3`). Keep all versions at `v1.3.6`.
+1. **Session 1 — Same-`fieldId` `AlignConstraint` Integrity (`§1`):**
+   - **Goal:** Enforce same-`fieldId` consistency on `AlignConstraint` in `packages/compiler/patch-engine.ts` (`case "align"`), plus positive/negative unit tests in `packages/compiler/__tests__/patch-engine.test.ts`.
+   - **Stop here:** Do NOT modify `packages/solver/` (`§2`–`§4`), `examples/`, docs, or version (`§5`). Keep all versions at `v1.3.6`.
    - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens byte-identical), mark `§1` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
-2. **Session 2 — Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`§2`):**
-   - **Goal:** Implement `straightenTopologicalChains` in `solveTopologicalField` (`packages/solver/pass2-fields.ts`) for eligible disjoint-face `1 ↔ 1` cross-rank edges (`§2`), guarded by M22 `outwardMountOverhang`-inclusive peer clearance (`>= nodesep`) and `free`-container containment, plus canonical solver tests.
-   - **Stop here:** Do NOT regenerate `examples/`, edit `skills/universal-diagram/` / `docs/architecture-note.md`, or bump to `v1.3.7` (`§3`). Keep all versions at `v1.3.6`.
-   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (12-golden parity or log any scoped diff for `§3`), mark `§2` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
-3. **Session 3 — Golden Reconciliation, Docs Sync & `v1.3.7` Release (`§3`):**
+2. **Session 2 — Leaf `AlignConstraint` in `solveTopologicalField` (`§2` — Pass A):**
+   - **Goal:** Wire authoritative `AlignConstraint` evaluation into `solveTopologicalField` (`packages/solver/pass2-fields.ts`) **before** `wrapFreeGroupContainers` for non-`freeGroupId` targets (skipping `freeGroupIds`, `nonFreeContainedRegionIds`, `mountedEntityIds`, and regions outside `field.id`; honoring `intervalLockedAxes`), so leaf nodes, `MountConstraint` hosts, and children inside `free` containers snap cleanly before wrapper/mount/enclose passes, plus unit tests in `packages/solver/__tests__/topological-alignment.test.ts`.
+   - **Stop here:** Do NOT implement `freeGroupId` wrapper translation (`§3`), automatic `1 ↔ 1` chain straightening (`§4`), golden regeneration, docs, or `v1.3.7` (`§5`). Keep all versions at `v1.3.6`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens byte-identical), mark `§2` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
+3. **Session 3 — `free`-Container Wrapper `AlignConstraint` & Recursive Translation (`§3` — Pass B):**
+   - **Goal:** Evaluate `AlignConstraint`s touching `freeGroupIds` **after** `wrapFreeGroupContainers` and **before** `evaluateFieldMounts` / `evaluateFieldEncloses` in `solveTopologicalField` (`packages/solver/pass2-fields.ts`), recursively translating contained child `Region`s, nested `free` wrappers, and contained `Glyph`s in `field.id` by `(dx, dy)` (respecting `intervalLockedAxes`), plus unit tests in `packages/solver/__tests__/topological-alignment.test.ts`.
+   - **Stop here:** Do NOT implement automatic `1 ↔ 1` chain straightening (`§4`), golden regeneration, docs, or `v1.3.7` (`§5`). Keep all versions at `v1.3.6`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens byte-identical), mark `§3` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
+4. **Session 4 — Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`§4`):**
+   - **Goal:** Implement `straightenTopologicalChains` in `solveTopologicalField` Pass A (`packages/solver/pass2-fields.ts`) for eligible disjoint-face `1 ↔ 1` cross-rank edges, guarded by M22 `outwardMountOverhang`-inclusive peer clearance (`>= baseNodeSep`) and `free`-container boundaries, plus canonical solver tests in `packages/solver/__tests__/topological-alignment.test.ts`.
+   - **Stop here:** Do NOT regenerate `examples/`, edit `skills/universal-diagram/` / `docs/architecture-note.md`, or bump to `v1.3.7` (`§5`). Keep all versions at `v1.3.6`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (12-golden parity or log any scoped diff for `§5`), mark `§4` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
+5. **Session 5 — Golden Reconciliation, Docs Sync & `v1.3.7` Release (`§5`):**
    - **Goal:** Re-verify all **12** goldens (keeping all 12 byte-identical, or regenerating + visually inspecting PNGs only for any explicitly approved diff); sync `skills/universal-diagram/references/udsg-spec.md` (§4.B.7 `AlignConstraint`) and `docs/architecture-note.md` (§6 item 2 Pass 2); bump all **5** skill doc headers + all `AGENTS.md` §4 release touchpoints `1.3.6` → `1.3.7`; rebuild `packages/opencode-plugin/`.
-   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§3` and Milestone-23 `status: DONE` with commit hash(es) and exact gate counts.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§5` and Milestone-23 `status: DONE` with commit hash(es) and exact gate counts.
 
 ### Implementation Plan
 
-#### 1. Authoritative `AlignConstraint` in `solveTopologicalField` & Same-Field Integrity (`packages/solver/pass2-fields.ts`, `packages/compiler/patch-engine.ts`) [Session 1] | status: TODO
+#### 1. Same-`fieldId` `AlignConstraint` Integrity (`packages/compiler/patch-engine.ts`, `packages/compiler/__tests__/patch-engine.test.ts`) [Session 1] | status: TODO
 
-- **Same-`fieldId` integrity (`packages/compiler/patch-engine.ts` `case "align"`):** Verify all `constraint.entityIds` share the same `fieldId` (matching `MountConstraint` diagnostics: emit an actionable `ReferentialIntegrityError` on `fieldId` mismatch). Add positive/negative tests in `packages/compiler/__tests__/patch-engine.test.ts`.
-- **Two-phase `AlignConstraint` evaluation inside `solveTopologicalField` (`packages/solver/pass2-fields.ts`):**
-  - Collect `fieldRegionIdSet` (`new Set(fieldRegions.map(r => r.id))`) and `aligns` whose `entityIds[0]` belongs to `field.id` (filter `skipRegionIds` to include `nonFreeContainedRegionIds`, `mountedEntityIds`, and regions outside `fieldRegionIdSet`).
-  - **Pass A (before `wrapFreeGroupContainers`, after `evaluateFieldIntervals` & `evaluateFieldOffsets`):** Evaluate `AlignConstraint`s whose resolved movable targets do **not** include `freeGroupIds` (so leaf nodes, `bridgeNodeInfo` bars if non-interval-locked, and children inside `free` containers snap first, allowing `wrapFreeGroupContainers` to wrap around aligned children cleanly).
-  - **`wrapFreeGroupContainers`:** Runs next, wrapping aligned children and their outward mount overhangs.
-  - **Pass B (after `wrapFreeGroupContainers`, before `evaluateFieldMounts` & `evaluateFieldEncloses`):** Evaluate any remaining `AlignConstraint` touching a `freeGroupId` wrapper. When a `freeGroupId` moves by `(dx, dy)` along `axis`, recursively translate all its contained child `Region`s (via `ContainConstraint.childIds` across nested `free` wrappers) and `glyphBounds` in `field.id` by the same `(dx, dy)` so wrapper containment stays intact.
-  - **`evaluateFieldMounts` → `evaluateFieldEncloses`:** Run afterward so mounted ports and `package` tabs automatically track every aligned host/wrapper.
+- **Same-`fieldId` check (`packages/compiler/patch-engine.ts` `case "align"`):** Mirror `MountConstraint` field validation — derive `expectedFieldId = regions[constraint.entityIds[0]]?.fieldId` and emit an actionable `ReferentialIntegrityError` (`location: "${loc}/entityIds/${entIdx}"`, `reason: ...`) for any subsequent `entityIds[i]` in `regions` whose `fieldId !== expectedFieldId`.
+- **Tests (`packages/compiler/__tests__/patch-engine.test.ts`):** Extend the `AlignConstraint` test block (or add a dedicated test) verifying same-`fieldId` `AlignConstraint`s in `topological` and nested `Field`s pass, while cross-`fieldId` `AlignConstraint`s throw `ReferentialIntegrityError` (reproducing Finding A2 pre-fix).
+
+#### 2. Leaf `AlignConstraint` in `solveTopologicalField` (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/topological-alignment.test.ts`) [Session 2] | status: TODO
+
+- **Pass A `AlignConstraint` evaluation (`solveTopologicalField` — after `evaluateFieldIntervals` & `evaluateFieldOffsets`, before `wrapFreeGroupContainers`):**
+  - Collect `fieldRegionIdSet` (`new Set(fieldRegions.map(r => r.id))`) and partition field `AlignConstraint`s (`entityIds` resolving within `field.id`):
+    - Pass A handles `AlignConstraint`s whose resolved movable entities contain **no** `freeGroupIds` (leaving `freeGroupId` wrappers for `§3` Pass B).
+    - Pass `skipRegionIds = new Set([...nonFreeContainedRegionIds, ...mountedEntityIds, ...freeGroupIds, ...outOfFieldIds])` into `evaluateFieldAlignments` so leaf nodes, `bridgeNodeInfo` bars (when not interval-locked), and children inside `free` containers snap authoritatively to `entityIds[0]` (honoring `intervalLockedAxes`), while `wrapFreeGroupContainers`, `evaluateFieldMounts`, and `evaluateFieldEncloses` afterward adapt wrappers, ports, and tabs automatically.
 - **Tests (`packages/solver/__tests__/topological-alignment.test.ts`):**
-  - `AlignConstraint` (`x` / `y`, `center` / `start` / `end`) in `topological` `TB` and `LR` modes (Finding A reproduced pre-fix, passes post-fix).
+  - Finding A (`reg_a -> {reg_b, reg_c}` with `AlignConstraint` on `["reg_a", "reg_b"]`) in `topological` `TB` and `LR` modes across `"center"`, `"start"`, and `"end"` modes.
   - `MountConstraint` host alignment: mounted port tracks the aligned host (`SHORT_SEGMENT`-free, `warnings: []`).
-  - `free` container (`zone.boundary` / `package`) alignment: aligning a child updates the wrapper, and aligning a `freeGroupId` wrapper translates its contained children + ports together (`REGION_OVERLAP`-free).
-  - Authoritative snap + `intervalLockedAxes` + `nonFreeContainedRegionIds` guards + deterministic re-solves.
+  - Child inside a `free` container (`zone.boundary` / `package`): aligning the child updates the `wrapFreeGroupContainers` wrapper bounds cleanly (`REGION_OVERLAP`-free).
+  - Authoritative snap (overlapping placement still snaps and surfaces `REGION_OVERLAP`) + `intervalLockedAxes` + `nonFreeContainedRegionIds` guards + byte-identical determinism.
 
-#### 2. Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`packages/solver/pass2-fields.ts`) [Session 2] | status: TODO
+#### 3. `free`-Container Wrapper `AlignConstraint` & Recursive Translation (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/topological-alignment.test.ts`) [Session 3] | status: TODO
 
-- **Helper `straightenTopologicalChains(...)` invoked in Pass A (after `evaluateFieldAlignments` Pass A, before `wrapFreeGroupContainers`):**
+- **Pass B `AlignConstraint` evaluation (`solveTopologicalField` — after `wrapFreeGroupContainers`, before `evaluateFieldMounts` & `evaluateFieldEncloses`):**
+  - Evaluate any remaining field `AlignConstraint` touching a `freeGroupId` wrapper (now that `wrapFreeGroupContainers` has materialized true wrapper bounds).
+  - Snapshot each `freeGroupId` member's pre-align `(x, y)`, run alignment (`skipRegionIds` excluding `nonFreeContainedRegionIds` and `mountedEntityIds`, honoring `intervalLockedAxes` and skipping `freeGroupIds` only if locked), and for any `freeGroupId` that moved by `(dx, dy)`, recursively translate all its contained child `Region`s (walking `ContainConstraint.childIds` across nested `free` wrappers) and contained `Glyph`s in `field.id` by `(dx, dy)` (cycle-guarded).
+  - Because `evaluateFieldMounts` and `evaluateFieldEncloses` run immediately after Pass B, ports mounted on either the `free` wrapper or its translated children—and `package` `EncloseConstraint` tabs—automatically follow the shifted wrapper.
+- **Tests (`packages/solver/__tests__/topological-alignment.test.ts`):**
+  - Aligning two `free` `package` wrappers (`axis: "x"` and `axis: "y"`, including nested `free` containers and child `MountConstraint` ports): wrapper and all descendants translate rigidly (`REGION_OVERLAP`-free, `warnings: []`).
+  - Mixed `AlignConstraint` anchoring a leaf `Region` to a `free` wrapper (and vice versa): both align cleanly, ports/tabs track, deterministic re-solves.
+
+#### 4. Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/topological-alignment.test.ts`) [Session 4] | status: TODO
+
+- **Helper `straightenTopologicalChains(...)` invoked in Pass A (after `§2` `AlignConstraint`s, before `wrapFreeGroupContainers`):**
   - Define `rankAxis` (`"x"` for `LR`/`RL`, `"y"` for `TB`/`BT`) and `crossAxis` (`"x"` for `TB`/`BT`, `"y"` for `LR`/`RL`).
   - **Eligible edge filter (`outDeg(u) === 1 && inDeg(v) === 1`):**
     - Count degrees across `fieldPaths` excluding self-loops (`u === v`), so self-loops never inflate degree counts (zero domain/ID-matching hacks per `AGENTS.md` §1.3). Also exclude paths with explicit perpendicular/locked `start.port`/`end.port`, explicit `start.t`/`end.t`, or `waypoints?.length > 0`.
@@ -2501,7 +2521,7 @@ Implement Milestone-23 across **three self-contained sessions** (pick up the fir
   - Already-overlapping faces (`bends === 0`) and `free`-container cross-boundary edges: remain untouched.
   - Determinism across repeated solves.
 
-#### 3. Golden Reconciliation, Docs Sync & `v1.3.7` Release (`skills/universal-diagram/`, `docs/architecture-note.md`, `packages/opencode-plugin/`) [Session 3] | status: TODO
+#### 5. Golden Reconciliation, Docs Sync & `v1.3.7` Release (`skills/universal-diagram/`, `docs/architecture-note.md`, `packages/opencode-plugin/`) [Session 5] | status: TODO
 
 - **Golden verification:** Run the 12-golden check; confirm expected `12/12` byte-parity (or regenerate + visually inspect PNGs only for any explicitly approved diff).
 - **Docs sync (`AGENTS.md` §4):**
@@ -2510,7 +2530,7 @@ Implement Milestone-23 across **three self-contained sessions** (pick up the fir
   - Bump all **5** `skills/universal-diagram/` headers `v1.3.6` → `v1.3.7`.
 - **Release bump (`1.3.6` → `1.3.7`) & re-bundle:**
   - Bump root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (keeping `UniversalDiagramSceneGraph.version` at `"1.0.0"`).
-  - Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§3` and Milestone-23 `DONE` with commit hash(es) and exact counts.
+  - Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§5` and Milestone-23 `status: DONE` with commit hash(es) and exact counts.
 
 **Acceptance:** (a) explicit `AlignConstraint` works authoritatively and deterministically in `topological` fields (including `free` containers and `MountConstraint` hosts) with same-`fieldId` integrity validation; (b) eligible disjoint-face `1 ↔ 1` cross-rank pairs straighten cleanly to `0` bends (`warnings: []`) without breaking M22 outward mount overhangs, peer `nodesep` clearance, `free` containers, or perpendicular `fromPort` L-routes; (c) explicit `endpoint.port` hard-lock contract preserved; (d) byte-identical determinism across repeated runs, 12-golden policy reconciled, full gate green (`v1.3.7`), and marked `DONE`.
 
