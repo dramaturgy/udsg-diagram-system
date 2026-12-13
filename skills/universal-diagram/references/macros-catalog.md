@@ -1,4 +1,4 @@
-# UDSG Macros & Domain Composition Catalog (`v1.3.5`)
+# UDSG Macros & Domain Composition Catalog (`v1.3.6`)
 
 This catalog documents the exact JSON input schemas for the built-in UDSG Macro compilers (`@udsg/compiler`) and canonical atomic compositions for domain diagrams without dedicated macros (`venn`, `radar`, `sankey`).
 

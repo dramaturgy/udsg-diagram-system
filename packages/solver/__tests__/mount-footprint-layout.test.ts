@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { EntityID, UniversalDiagramSceneGraph } from "@udsg/schema";
 import { DesignTokenResolver, loadThemeDictionary } from "@udsg/tokens";
 import { compileDiagramInput } from "@udsg/compiler";
-import { solveSceneGraph, type SolvedSceneGraph } from "@udsg/solver";
+import {
+  detectMountedPortGlyphOverlaps,
+  solveSceneGraph,
+  type SolvedSceneGraph,
+} from "@udsg/solver";
 
 // ============================================================================
 // Milestone-22 §1 — Per-Side Inward Port Clearance & Host-Header Hygiene
@@ -712,5 +716,75 @@ describe("Milestone-22 §4 — Dagre outward-overhang extent padding (Pass 2)", 
       const second = solve(structuredClone(sg));
       expect(JSON.stringify(second)).toBe(JSON.stringify(first));
     }
+  });
+});
+
+// ============================================================================
+// Milestone-22 §5 — Scoped `LABEL_OVERLAP`: mounted-port glyph vs. host glyph
+//
+// §1 reserves a mounted port's per-face inward footprint so a wide named port
+// never overlaps the host's own header/name — but that defect class (Finding 6A)
+// was previously **silent** (the `LABEL_OVERLAP` detector only inspected
+// Path-anchored labels). §5 adds a scoped check comparing a mounted port's
+// contained label Glyphs against the host's non-descendant contained/anchored
+// Glyphs, so a footprint regression is now detected instead of rendering silently.
+// ============================================================================
+
+describe("Milestone-22 §5 — mounted-port glyph vs. host glyph (`LABEL_OVERLAP`)", () => {
+  /** `glyphBounds` map (id -> box) as consumed by the detector. */
+  const glyphBoundsMap = (solved: SolvedSceneGraph) =>
+    new Map(
+      Object.entries(solved.glyphs).map(([id, g]) => [id, { ...g.bounds }])
+    );
+
+  it("clean solves never emit a mounted-port `LABEL_OVERLAP`", () => {
+    for (const sg of [finding6AScene(), finding9Scene()]) {
+      const solved = solve(sg);
+      expect(solved.warnings.filter((w) => w.code === "LABEL_OVERLAP")).toEqual([]);
+    }
+  });
+
+  it("fires when a host label glyph is forced onto a mounted-port label glyph", () => {
+    const sg = finding6AScene();
+    const solved = solve(sg);
+
+    // Baseline: no overlap.
+    expect(detectMountedPortGlyphOverlaps(sg, glyphBoundsMap(solved))).toEqual([]);
+
+    // Simulate the §1 regression: drag the host's name glyph onto the `events_out`
+    // port's label glyph. The scoped check must now report `LABEL_OVERLAP`.
+    const bounds = glyphBoundsMap(solved);
+    const portGlyph = bounds.get("glyph_port_notifier_events_out")!;
+    bounds.set("glyph_node_notifier", { ...portGlyph });
+
+    const warnings = detectMountedPortGlyphOverlaps(sg, bounds);
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.every((w) => w.code === "LABEL_OVERLAP")).toBe(true);
+    expect(warnings[0]!.entityIds).toContain("glyph_node_notifier");
+    expect(warnings[0]!.entityIds).toContain("glyph_port_notifier_events_out");
+  });
+
+  it("is deterministic and short-circuits scenes without mounts", () => {
+    const sg = finding6AScene();
+    const solved = solve(sg);
+    const bounds = glyphBoundsMap(solved);
+    bounds.set("glyph_node_notifier", { ...bounds.get("glyph_port_notifier_events_in")! });
+
+    const first = detectMountedPortGlyphOverlaps(sg, bounds);
+    const second = detectMountedPortGlyphOverlaps(sg, bounds);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+
+    const noMounts = compileDiagramInput({
+      macro: "structure",
+      direction: "LR",
+      nodes: [
+        { id: "a", kind: "node", label: "A" },
+        { id: "b", kind: "node", label: "B" },
+      ],
+      relationships: [{ id: "r", from: "a", to: "b", kind: "dependency" }],
+    });
+    expect(
+      detectMountedPortGlyphOverlaps(noMounts, glyphBoundsMap(solved))
+    ).toEqual([]);
   });
 });

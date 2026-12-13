@@ -310,7 +310,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.5", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.6", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -319,7 +319,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.5`");
+      expect(doc).toContain("`v1.3.6`");
     }
   });
 
@@ -437,6 +437,25 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     ]) {
       expect(specMd).toContain(warningCode);
     }
+  });
+
+  it("documents Milestone-22 mounted-port footprint semantics (inward reserve, same-edge span, outward Dagre padding)", () => {
+    const specMd = readFileSync(
+      resolve(SKILL_DIR, "references/udsg-spec.md"),
+      "utf8"
+    );
+    const skillMd = readFileSync(SKILL_MD_PATH, "utf8");
+
+    // Pass-1/Pass-2 inward reserve + host-header hygiene (§1)
+    expect(specMd).toMatch(/Host header hygiene/);
+    // Same-edge multi-mount span floor (§3)
+    expect(specMd).toMatch(/Same-edge span floor/);
+    // Outward footprint: free-container wrapping (§2) + Dagre overhang padding (§4)
+    expect(specMd).toMatch(/Outward footprint & Dagre spacing/);
+    // Scoped `LABEL_OVERLAP`: mounted-port glyph vs. non-descendant host glyph (§5)
+    expect(specMd).toMatch(/non-descendant/);
+    expect(skillMd).toMatch(/non-descendant/);
+    expect(skillMd).toMatch(/free`-container wrapping/);
   });
 
   it("compiles, solves, and renders shape: 'circle' badges with strict 1:1 circular aspect ratio", () => {

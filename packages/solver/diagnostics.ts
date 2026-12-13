@@ -881,6 +881,90 @@ function detectPathsThroughLabels(
 }
 
 /**
+ * Milestone-22 §5: a mounted port (`MountConstraint.entityId`) that carries its own
+ * contained label `Glyph`s must not overlap a **non-descendant** contained/anchored
+ * label `Glyph` of its host `Region` (`MountConstraint.parentRegionId`). Pass 1/2
+ * reserve the port's per-face inward footprint (`mountInsets` + the same-edge
+ * `minMountWidth` / `minMountHeight` span floor) so this holds by construction; the
+ * check flags any regression that silently reintroduces Finding 6A (a wide named
+ * `left`/`right` port overlapping the host's own header/name). Glyphs owned by the
+ * port (its contained descendants) are excluded from the host set.
+ */
+export function detectMountedPortGlyphOverlaps(
+  sceneGraph: UniversalDiagramSceneGraph,
+  glyphBounds: ReadonlyMap<EntityID, BoundingBox>
+): LayoutWarning[] {
+  const warnings: LayoutWarning[] = [];
+  const mounts = sceneGraph.operators.constraints.filter((c) => c.type === "mount");
+  if (mounts.length === 0) return warnings;
+
+  // Transitive contained label Glyphs of a Region (via `ContainConstraint`).
+  const containedGlyphs = (regionId: EntityID): EntityID[] => {
+    const out: EntityID[] = [];
+    const seen = new Set<EntityID>();
+    const walk = (parentId: EntityID): void => {
+      for (const cst of sceneGraph.operators.constraints) {
+        if (cst.type !== "contain" || cst.parentRegionId !== parentId) continue;
+        for (const cid of cst.childIds) {
+          if (sceneGraph.entities.glyphs[cid]) {
+            out.push(cid);
+          } else if (sceneGraph.entities.regions[cid] && !seen.has(cid)) {
+            seen.add(cid);
+            walk(cid);
+          }
+        }
+      }
+    };
+    walk(regionId);
+    return out;
+  };
+
+  const anchoredGlyphs = (targetId: EntityID): EntityID[] => {
+    const out: EntityID[] = [];
+    for (const cst of sceneGraph.operators.constraints) {
+      if (cst.type !== "anchor" || cst.targetId !== targetId) continue;
+      if (sceneGraph.entities.glyphs[cst.entityId]) out.push(cst.entityId);
+    }
+    return out;
+  };
+
+  for (const mount of mounts) {
+    const portGlyphs = containedGlyphs(mount.entityId);
+    if (portGlyphs.length === 0) continue;
+    const portOwned = new Set<EntityID>(portGlyphs);
+    const hostGlyphs = [
+      ...containedGlyphs(mount.parentRegionId),
+      ...anchoredGlyphs(mount.parentRegionId),
+    ].filter((gid) => !portOwned.has(gid));
+
+    for (const portGlyphId of portGlyphs) {
+      const portBox = glyphBounds.get(portGlyphId);
+      if (!portBox || portBox.width <= 0 || portBox.height <= 0) continue;
+      for (const hostGlyphId of hostGlyphs) {
+        const hostBox = glyphBounds.get(hostGlyphId);
+        if (!hostBox || hostBox.width <= 0 || hostBox.height <= 0) continue;
+        const overlapX =
+          Math.min(portBox.x + portBox.width, hostBox.x + hostBox.width) -
+          Math.max(portBox.x, hostBox.x);
+        const overlapY =
+          Math.min(portBox.y + portBox.height, hostBox.y + hostBox.height) -
+          Math.max(portBox.y, hostBox.y);
+        if (overlapX > BORDER_EPS && overlapY > BORDER_EPS) {
+          warnings.push(
+            createLayoutWarning(
+              "LABEL_OVERLAP",
+              `Mounted port label "${portGlyphId}" overlaps host label "${hostGlyphId}" on Region "${mount.parentRegionId}".`,
+              [portGlyphId, hostGlyphId]
+            )
+          );
+        }
+      }
+    }
+  }
+  return warnings;
+}
+
+/**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
  * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
  * are emitted inside Pass 4 where the avoidance context is still available; this
@@ -909,6 +993,7 @@ export function detectPostLayoutWarnings(
     ...detectPathCrossings(pass4, pathIds),
     ...detectPathsThroughPorts(sceneGraph, pass3, pass4, pathIds),
     ...detectPathsThroughLabels(sceneGraph, pass4, pathIds),
+    ...detectMountedPortGlyphOverlaps(sceneGraph, pass4.glyphBounds),
     ...detectShortSegments(sceneGraph, pass4, pathIds),
     ...detectRegionOverlaps(sceneGraph, pass3, regionIds),
   ];
