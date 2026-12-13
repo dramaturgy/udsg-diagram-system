@@ -102,6 +102,109 @@ const COLLINEAR_SNAP_THRESHOLD_PX = 16;
  */
 const MIN_ORTHOGONAL_CLEARANCE_PX = 48;
 
+/**
+ * Milestone-21 §2: tolerance (px) for a routed stub endpoint / channel counting as
+ * lying on an unrelated `Region` border. Mirrors `BORDER_EPS` in `diagnostics.ts` so
+ * the router and the `SEGMENT_ON_BORDER` detector agree; a small `1e-6` slack absorbs
+ * `1e-2` coordinate rounding.
+ */
+const ROUTE_BORDER_EPS = 0.5 + 1e-6;
+
+/**
+ * Milestone-21 §2: minimum border overlap (px) before a routed channel segment counts
+ * as running collinear with a `Region` border. Any positive overlap is rejected so the
+ * router never emits a border-coincident segment (`SEGMENT_ON_BORDER`); corner touches
+ * (`0` overlap) stay allowed.
+ */
+const ROUTE_BORDER_OVERLAP_EPS = 1e-3;
+
+/**
+ * Whether `pt` lies within `eps` of an obstacle border *perpendicular* to the stub
+ * direction `dir` while its cross-axis coordinate falls within that obstacle's span
+ * (padded by `eps`). For a horizontal stub (`dir.x != 0`) the perpendicular edges are
+ * the obstacle's vertical (`left`/`right`) borders; for a vertical stub they are the
+ * horizontal (`top`/`bottom`) borders. Such a point is where the post-stub run would
+ * turn and travel flush along that border (`SEGMENT_ON_BORDER`).
+ */
+function pointOnPerpendicularObstacleBorder(
+  pt: Point2D,
+  dir: Point2D,
+  obs: BoundingBox,
+  eps: number
+): boolean {
+  if (dir.x !== 0) {
+    if (pt.y < obs.y - eps || pt.y > obs.y + obs.height + eps) return false;
+    return (
+      Math.abs(pt.x - obs.x) <= eps ||
+      Math.abs(pt.x - (obs.x + obs.width)) <= eps
+    );
+  }
+  if (dir.y !== 0) {
+    if (pt.x < obs.x - eps || pt.x > obs.x + obs.width + eps) return false;
+    return (
+      Math.abs(pt.y - obs.y) <= eps ||
+      Math.abs(pt.y - (obs.y + obs.height)) <= eps
+    );
+  }
+  return false;
+}
+
+/**
+ * Whether the axis-aligned segment `p0 -> p1` runs collinear (within `eps`) with any
+ * obstacle border it overlaps by more than `overlapEps` px. Independent of the
+ * obstacle interior: a segment hugging a border must be rejected even though
+ * `segmentIntersectsBoxInterior` treats the border as clear (`SEGMENT_ON_BORDER`).
+ */
+function segmentRunsCollinearWithObstacleBorder(
+  p0: Point2D,
+  p1: Point2D,
+  obstacles: readonly BoundingBox[],
+  eps: number,
+  overlapEps = ROUTE_BORDER_OVERLAP_EPS
+): boolean {
+  const horizontal = Math.abs(p0.y - p1.y) <= 1e-4;
+  const vertical = Math.abs(p0.x - p1.x) <= 1e-4;
+  if (!horizontal && !vertical) return false;
+
+  for (const obs of obstacles) {
+    if (horizontal) {
+      const y = p0.y;
+      if (Math.abs(y - obs.y) > eps && Math.abs(y - (obs.y + obs.height)) > eps) {
+        continue;
+      }
+      const overlap =
+        Math.min(Math.max(p0.x, p1.x), obs.x + obs.width) -
+        Math.max(Math.min(p0.x, p1.x), obs.x);
+      if (overlap > overlapEps) return true;
+    } else {
+      const x = p0.x;
+      if (Math.abs(x - obs.x) > eps && Math.abs(x - (obs.x + obs.width)) > eps) {
+        continue;
+      }
+      const overlap =
+        Math.min(Math.max(p0.y, p1.y), obs.y + obs.height) -
+        Math.max(Math.min(p0.y, p1.y), obs.y);
+      if (overlap > overlapEps) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a coordinate `v` lies within `eps` of any raw obstacle border on an axis. */
+function coordOnRawObstacleBorder(
+  v: number,
+  rawObstacles: readonly BoundingBox[],
+  axis: "x" | "y",
+  eps: number
+): boolean {
+  for (const obs of rawObstacles) {
+    const lo = axis === "x" ? obs.x : obs.y;
+    const size = axis === "x" ? obs.width : obs.height;
+    if (Math.abs(v - lo) <= eps || Math.abs(v - (lo + size)) <= eps) return true;
+  }
+  return false;
+}
+
 /** Whether a `Region` is a parametric rhombus whose cardinal faces are sharp tips. */
 function isDiamondRegion(
   sceneGraph: UniversalDiagramSceneGraph,
@@ -1201,22 +1304,32 @@ function computeSafeStubPoint(
   origin: Point2D,
   port: CardinalPort,
   obstacles: readonly BoundingBox[],
-  desiredLen = 16
+  desiredLen = 16,
+  borderObstacles: readonly BoundingBox[] = obstacles
 ): Point2D {
   const dir = portUnitVector(port);
   if (dir.x === 0 && dir.y === 0) return { ...origin };
 
-  let len = desiredLen;
-  while (len > 4) {
-    const candidate = { x: origin.x + dir.x * len, y: origin.y + dir.y * len };
-    const blocked = obstacles.some(
+  // Reject a candidate that is strictly inside an obstacle, cuts through its
+  // interior, OR lands within `ROUTE_BORDER_EPS` of a `Region` border perpendicular
+  // to the stub direction (where the post-stub run would travel flush along it).
+  const blockedAt = (candidate: Point2D): boolean =>
+    obstacles.some(
       (obs) =>
         pointStrictlyInsideBox(candidate, obs, 0.1) ||
         segmentIntersectsBoxInterior(origin, candidate, obs, 0.1)
+    ) ||
+    borderObstacles.some((obs) =>
+      pointOnPerpendicularObstacleBorder(candidate, dir, obs, ROUTE_BORDER_EPS)
     );
-    if (!blocked) return candidate;
+
+  let len = desiredLen;
+  while (len >= 4) {
+    const candidate = { x: origin.x + dir.x * len, y: origin.y + dir.y * len };
+    if (!blockedAt(candidate)) return candidate;
     len -= 4;
   }
+  // No room for a clear stub: keep the minimal 4px exit.
   return { x: origin.x + dir.x * 4, y: origin.y + dir.y * 4 };
 }
 
@@ -1307,7 +1420,8 @@ function runOrthogonalChannelAStar(
   endPort: CardinalPort,
   inflatedObstacles: readonly BoundingBox[],
   rawObstacles: readonly BoundingBox[],
-  allowSoftInflation: boolean
+  allowSoftInflation: boolean,
+  borderObstacles: readonly BoundingBox[] = rawObstacles
 ): Point2D[] | null {
   const activeObstacles = allowSoftInflation ? rawObstacles : inflatedObstacles;
 
@@ -1328,8 +1442,20 @@ function runOrthogonalChannelAStar(
   let maxObsY = Math.max(startStub.y, endStub.y);
 
   for (const obs of inflatedObstacles) {
-    xCandidates.push(obs.x, obs.x + obs.width);
-    yCandidates.push(obs.y, obs.y + obs.height);
+    for (const v of [obs.x, obs.x + obs.width]) {
+      xCandidates.push(
+        coordOnRawObstacleBorder(v, borderObstacles, "x", ROUTE_BORDER_EPS)
+          ? v + (v <= obs.x + obs.width / 2 ? -1 : 1) * (ROUTE_BORDER_EPS + 1)
+          : v
+      );
+    }
+    for (const v of [obs.y, obs.y + obs.height]) {
+      yCandidates.push(
+        coordOnRawObstacleBorder(v, borderObstacles, "y", ROUTE_BORDER_EPS)
+          ? v + (v <= obs.y + obs.height / 2 ? -1 : 1) * (ROUTE_BORDER_EPS + 1)
+          : v
+      );
+    }
     if (obs.x < minObsX) minObsX = obs.x;
     if (obs.x + obs.width > maxObsX) maxObsX = obs.x + obs.width;
     if (obs.y < minObsY) minObsY = obs.y;
@@ -1498,6 +1624,19 @@ function runOrthogonalChannelAStar(
           blocked = true;
           break;
         }
+      }
+      // §2: never emit an intermediate segment collinear with a `Region` border
+      // (`SEGMENT_ON_BORDER`) even when the border itself is not "interior".
+      if (
+        !blocked &&
+        segmentRunsCollinearWithObstacleBorder(
+          p0,
+          p1,
+          borderObstacles,
+          ROUTE_BORDER_EPS
+        )
+      ) {
+        blocked = true;
       }
       if (blocked) continue;
 
@@ -2074,7 +2213,8 @@ function routeOrthogonalPath(
   obstacles: readonly BoundingBox[],
   sceneGraph: UniversalDiagramSceneGraph,
   nonInflatedObstacleBounds: readonly BoundingBox[] = [],
-  labelObstacleBounds: readonly BoundingBox[] = []
+  labelObstacleBounds: readonly BoundingBox[] = [],
+  borderObstacles: readonly BoundingBox[] = []
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
   const isSameEntitySelfLoop = startTargetId === endTargetId;
@@ -2462,6 +2602,7 @@ function routeOrthogonalPath(
   }
 
   // 4. General H/V channel A* routing around obstacles
+  const borderSet = borderObstacles.length > 0 ? borderObstacles : obstacles;
   const startStub = computeSafeStubPoint(
     startPt,
     startPort,
@@ -2471,7 +2612,8 @@ function routeOrthogonalPath(
       startPort,
       pass3Regions.get(endTargetId)?.bounds,
       MIN_ORTHOGONAL_CLEARANCE_PX
-    )
+    ),
+    borderSet
   );
   const endStub = computeSafeStubPoint(
     endPt,
@@ -2482,7 +2624,8 @@ function routeOrthogonalPath(
       endPort,
       pass3Regions.get(startTargetId)?.bounds,
       MIN_ORTHOGONAL_CLEARANCE_PX
-    )
+    ),
+    borderSet
   );
 
   const routedCore =
@@ -2493,7 +2636,8 @@ function routeOrthogonalPath(
       endPort,
       inflatedObstacles,
       obstacles,
-      false
+      false,
+      borderSet
     ) ??
     runOrthogonalChannelAStar(
       startStub,
@@ -2502,7 +2646,8 @@ function routeOrthogonalPath(
       endPort,
       inflatedObstacles,
       obstacles,
-      true
+      true,
+      borderSet
     );
 
   if (routedCore && routedCore.length > 0) {
@@ -4237,7 +4382,10 @@ export function runPass4Routing(
       }
     } else {
       // orthogonal
-      let obstacles = collectObstaclesForPath(
+      // §2: region-only obstacles define the "real" `Region` borders the
+      // `SEGMENT_ON_BORDER` detector checks; synthetic routed-segment keep-outs and
+      // label glyph boxes must NOT gate the border-clear channel guard.
+      const regionObstacles = collectObstaclesForPath(
         startTargetId,
         endTargetId,
         startPt,
@@ -4254,6 +4402,7 @@ export function runPass4Routing(
           pass3.regions
         )
       );
+      let obstacles = [...regionObstacles];
       // Satellite callouts route last and avoid crossing the connectors already
       // placed before them (ring arcs, other callouts) by treating each routed
       // segment as a thin keep-out obstacle.
@@ -4321,7 +4470,8 @@ export function runPass4Routing(
         obstacles,
         sceneGraph,
         nonInflatedObstacleBounds,
-        labelBoxes
+        labelBoxes,
+        regionObstacles
       );
       curveGeometry = { kind: "polyline" };
     }
