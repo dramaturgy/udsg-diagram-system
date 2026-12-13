@@ -1549,6 +1549,47 @@ function solveTopologicalField(
     intervalLockedAxes
   );
 
+  // §2 (M23): authoritative `AlignConstraint` evaluation for `topological` fields.
+  // `solveTrackField` / `solveCartesianField` already run `evaluateFieldAlignments`;
+  // mirror their semantics here so an explicit align snaps leaf nodes, bridge bars
+  // (when not interval-locked), and children inside `free` containers to
+  // `entityIds[0]` before `wrapFreeGroupContainers` / `evaluateFieldMounts` /
+  // `evaluateFieldEncloses` adapt wrappers, ports, and tabs. Aligns touching a
+  // `freeGroupId` wrapper are deferred to Pass B (§3) until true wrapper bounds
+  // exist. Same-`fieldId` integrity is enforced by `assertReferentialIntegrity`.
+  const fieldRegionIdSet = new Set(fieldRegions.map((r) => r.id));
+  const fieldAligns = sceneGraph.operators.constraints.filter(
+    (c): c is AlignConstraint =>
+      c.type === "align" && c.entityIds.some((id) => fieldRegionIdSet.has(id))
+  );
+  if (fieldAligns.length > 0) {
+    // Regions referenced by a field align but living outside this field (e.g. a
+    // `derived` boolean output excluded from `fieldRegions`) are never movable or
+    // usable as an anchor here.
+    const outOfFieldIds = new Set<EntityID>();
+    for (const c of fieldAligns) {
+      for (const id of c.entityIds) {
+        if (!fieldRegionIdSet.has(id)) outOfFieldIds.add(id);
+      }
+    }
+    // Pass A handles only aligns whose entities contain no `freeGroupId` wrapper;
+    // wrapper translation is Pass B (§3) once `wrapFreeGroupContainers` runs.
+    const passAAligns = fieldAligns.filter(
+      (c) => !c.entityIds.some((id) => freeGroupIds.has(id))
+    );
+    evaluateFieldAlignments(
+      passAAligns,
+      regionBounds,
+      intervalLockedAxes,
+      new Set<EntityID>([
+        ...nonFreeContainedRegionIds,
+        ...mountedEntityIds,
+        ...freeGroupIds,
+        ...outOfFieldIds,
+      ])
+    );
+  }
+
   // §0: wrap free group containers bottom-up, pin mounted sub-Regions to their
   // host's solved border, then grow host Regions to enclose their offset/mounted
   // annotations (e.g. package tabs) — matching `solveTrackField` /
