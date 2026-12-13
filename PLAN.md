@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2081,7 +2081,9 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 - **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **35 files / 316 tests** (baseline 34 / 310; +1 file, +6 tests) · `npm run test:schema` **21 tests** · `npm run test:golden` **12 fixtures** (all byte-identical — `git diff --stat -- examples/` empty). All versions stay `v1.3.4`; no `examples/` edits. A follow-up doc-drift audit clarified the mounted-port `auto`-port rule in `SKILL.md`, `references/udsg-recipes.md`, `references/udsg-spec.md`, and `docs/architecture-note.md` §4 (outward for external targets, inward only for internal descendants). The broader `§7` solver-semantics sync (face-overlap lanes, crossing-aware slots, bend-aware auto-port, border-clear stubs) remains pending.
 - **Deviation (justified):** the probe shows every golden whose external mounted-port route must wrap the host body also lands a lane exactly on the host border (`SEGMENT_ON_BORDER`) under the current non-inflated raw host bounds, which is `§2` (`Work Item 7`, border-clear stubs/A*) — **not** in this session. The canonical `§1` scenes therefore use target placements that reach the outward face without hugging the host border, and the exit-stub/border work is left untouched for `§2`.
 
-#### 2. Border-Clear Exit Stubs & A* Channels (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 2] | status: TODO
+#### 2. Border-Clear Exit Stubs & A* Channels (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 2] | status: DONE
+
+**Commit:** `85148f0` (implementation + tests)
 
 - **Border-clear exit stubs & A* channels (`Work Item 7`):**
   - Update `computeSafeStubPoint` (`pass4-routing.ts:1172–1193`): in addition to strict interior checks, reject any candidate stub point that lies within `BORDER_EPS` (`0.5px` + tolerance) of any obstacle box's perpendicular edge when its cross-axis coordinate falls within that obstacle's span (padded by `BORDER_EPS`), triggering the existing `len -= 4` backoff (and clamping safely so `4px` minimum stub fallback also avoids exact border coincidence when room exists).
@@ -2089,6 +2091,13 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 - **Session 2 tests (`packages/solver/__tests__/border-clear-routing.test.ts`):**
   - Canonical `48.0px`-gap obstacle scene (reproducing Finding 8 `stress-resilience-profile`): assert stub/A* clears the intermediate border with zero `SEGMENT_ON_BORDER` and `warnings: []`.
   - Verify A* intermediate channels also stay clear of unrelated region borders when `allowSoftInflation` fallback triggers.
+
+**Delivered:**
+- `computeSafeStubPoint` (`pass4-routing.ts:1303`) now rejects a candidate that lands within `ROUTE_BORDER_EPS` (`0.5px + 1e-6`) of a `Region` border **perpendicular** to the stub direction whose cross-axis coordinate falls within the obstacle span (padded by the same eps) — the post-stub run would otherwise turn and travel flush along that border. The backoff loop now covers the `4px` minimum (`len >= 4`). A `borderObstacles` scope keeps synthetic routed-segment keep-outs and label glyph boxes from gating the guard.
+- `runOrthogonalChannelAStar` (`pass4-routing.ts:1413`) nudges any obstacle-edge grid candidate that coincides with a `Region` border off the border by `BORDER_EPS + 1px`, and rejects any intermediate segment collinear (`> 1e-3px` overlap) with a `Region` border. Both the stub and channel guards receive a **region-only** border set threaded from `runPass4Routing` (`regionObstacles`), mirroring `diagnostics.ts` `SEGMENT_ON_BORDER` — the first draft keyed off the full obstacle list and shifted the committed `mlops-delivery-loop` satellite-callout lane (`y 1031.34 → 1040.34`) along a synthetic `routedPathSegmentObstacles` keep-out; scoping to real `Region` borders restored byte-parity.
+- `packages/solver/__tests__/border-clear-routing.test.ts` — **6 canonical tests**: (a) `48.0px`-gap Finding 8 scene asserts the stub backs off (`44px`) so the post-stub vertical run clears `reg_meta`'s right border, zero `SEGMENT_ON_BORDER`, `warnings: []`, minimal `2` bends; (b) a `±perturb` sweep (including the exact `48px` coincidence) never hugs the border; (c) deterministic byte-identical re-solve; (d) `allowSoftInflation` boxed-gap scene threads the `15px` escape gap clean (`warnings: []`); (e) exit-aligned gap detours (`4` bends) instead of running flush along the gap border; (f) re-solve determinism.
+- **Pre-fix failure verification:** with `pass4-routing.ts` stashed to its `v1.3.4` state, tests (a)/(b) fail (`runsAlongBorder` true / `SEGMENT_ON_BORDER`) and the exit-aligned gap (e) collapses to a straight border-hugging run (`SEGMENT_ON_BORDER path_out,reg_wall_rtop`), confirming genuine regressions; after the fix all **6/6** pass.
+- **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **36 files / 322 tests** (baseline 35 / 316; +1 file, +6 tests) · `npm run test:schema` **21 tests** · `npm run test:golden` **12 fixtures** (all byte-identical — `git diff --stat -- examples/` empty). All versions stay `v1.3.4`; no `examples/`, `skills/`, or `docs/architecture-note.md` edits.
 
 #### 3. Non-`polar` Face-Overlap Straight Lanes & Obstacle Shifting (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 3] | status: TODO
 
