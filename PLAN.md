@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
