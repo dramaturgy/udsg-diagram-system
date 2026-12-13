@@ -2424,27 +2424,95 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 ## Milestone-23 — `v1.3.7` Alignment-Aware Topological Positioning (Layout-Level Bend Minimization) | status: PLAN
 
-> **Stub (extend against built `v1.3.6` packages before implementing).** Separated from Milestone-22 so the deterministic `MountConstraint` footprint fixes ship golden-neutrally first (`v1.3.6`), while node-moving alignment work is scoped cleanly here before Milestone-24 freezes the reference layout.
+**Origin:** `##### Session 3 Insight` & `##### Session 4 Insight` under Milestone-18, plus the M21/M22 boundary (`M21 Confirmed Decision #1`): M21 (`pass4-routing.ts`) never moves nodes, and M22 (`v1.3.6`) handles `MountConstraint` footprint reservations without changing node alignment. Eliminating residual layout-induced disconnections and honoring declarative alignment in `topological` diagrams requires **Pass-2 positioning** (`solveTopologicalField`).
 
-**Origin:** `##### Session 3 Insight` & `##### Session 4 Insight` under Milestone-18, plus the M21/M22 boundary (`M21 Confirmed Decision #1`): M21 (`pass4-routing.ts`) never moves nodes, so connectors between nodes placed on non-overlapping columns/rows by Dagre remain at `1–2` bends.
+**Why:**
+1. **`AlignConstraint` is currently a silent no-op in `topological` fields:** `evaluateFieldAlignments` (`packages/solver/pass2-fields.ts:577`) runs in `solveTrackField` (`:2326`) and `solveCartesianField` (`:2567`), but **not** in `solveTopologicalField` (`:1074`). Agents following `SKILL.md` Invariant 7/9 (`patch_diagram` with `AlignConstraint`) get zero effect in `flowchart`/`structure`/`usecase`/`activity`/`state`/`communication`. Moreover, `patch-engine.ts:492` (`case "align"`) validates `entId in regions` without verifying that aligned regions share a `fieldId`.
+2. **Post-Dagre `1 ↔ 1` chains can still decouple onto disjoint faces:** Even though Dagre's Brandes–Köpf pass aligns most simple `1 ↔ 1` pairs, M22's asymmetric `(outLeft - outRight) / 2` body compensation (`solveTopologicalField:1515`), `free` container expansions, or multi-branch skews can still leave a `1 ↔ 1` pair with disjoint cross-axis intervals (`crossOverlap <= 0`), forcing Pass 4 into `1–2` bend Z-routes.
 
-**Why:** Pass-4 routing can only straighten connectors whose attachment faces *already* share an overlap. Eliminating remaining layout-induced `1–2` bend L/Z routes in `topological` diagrams requires **Pass-2 positioning** (`solveTopologicalField` and/or macro-emitted `AlignConstraint`s):
-1. `solveTopologicalField` (`packages/solver/pass2-fields.ts`) currently **does not evaluate `AlignConstraint`s** (`evaluateFieldAlignments` runs only in `solveTrackField` and `solveCartesianField`—verified on `v1.3.5`).
-2. Naive post-Dagre alignment can collide with same-rank peers, break `free` container padding/symmetry (`1 → 2` forks / `2 → 1` merges), or conflict with explicit `endpoint.port` locks (`examples/class-model.*`'s `OAuthClient` has `out = 2`, so `Authenticator` cannot share `OAuthClient`'s `x` column without colliding with `TokenStore` or breaking `rel_owns`; only cross-rank `axis: "y"` row alignment honors `fromPort: "right"`).
+**Scope:** `packages/solver/pass2-fields.ts` (`solveTopologicalField` `AlignConstraint` support + guarded disjoint-face `1 ↔ 1` cross-rank straightening), `packages/compiler/patch-engine.ts` (same-`fieldId` `AlignConstraint` validation), `packages/solver/__tests__/`, `packages/compiler/__tests__/`, `skills/universal-diagram/` (`references/udsg-spec.md` + `v1.3.7` headers across all 5 docs), `docs/architecture-note.md` §6, `examples/` (only if explicitly approved after probe), `packages/opencode-plugin/`, workspace manifests + `package-lock.json`, and `PLAN.md`. *(Strictly solver + integrity — **zero compiler macro edits**.)*
 
-**Pre-Verified Baseline (`v1.3.5` probe, `/tmp/opencode/m22-probe.mjs`; re-confirm against built `v1.3.6`):**
-- Across all **12 committed goldens**, **zero** unaligned `1 → 1` chains remain: every residual 1-bend topological/track edge (`class-model` 1, `live-test` 2, `uml-usecase` 4, `uml-activity` 3, `uml-state` 3) involves a `1 → 2` branch, `2 → 1` merge, or multi-edge mesh.
-- Target scope therefore centers on general `1 ↔ 1` chain straightening (e.g., `stress-backend-packages` / `stress-k8s-deployment` geometries), safe `AlignConstraint` support in `solveTopologicalField`, and deciding whether/how multi-branch or cross-rank side-port (`fromPort: "right"`) cases align.
+### Confirmed Decisions (agreed in review — do not re-litigate)
 
-**Scope (candidate):** `packages/solver/pass2-fields.ts` (`solveTopologicalField` `AlignConstraint` support + collision-checked post-Dagre chain straightening), `packages/compiler/macros/` (optional `AlignConstraint` emission / explicit `fromPort` cleanup — **never** bypass `endpoint.port` locks in Pass 4), `packages/solver/__tests__/`, `skills/universal-diagram/` (`udsg-spec.md` + `v1.3.7` headers), `docs/architecture-note.md` §6, `examples/` (only if explicitly scoped after probe), `packages/opencode-plugin/`, workspace manifests, and `PLAN.md`.
+1. **Explicit `AlignConstraint` in `topological` fields = authoritative snap:** Match `track` / `cartesian` semantics — always snap `entityIds[1..n]` to `entityIds[0]` (honoring `intervalLockedAxes`, skipping `nonFreeContainedRegionIds` / `mountedEntityIds`), recursively translating contained children/nested wrappers when a `freeGroupId` wrapper moves, and letting `REGION_OVERLAP` warn naturally if a user/agent forces an overlapping placement (never silently drop an explicit `AlignConstraint`).
+2. **Automatic `1 ↔ 1` straightening = disjoint-face auto:** Post-Dagre cross-rank straightening triggers **only** on eligible `1 ↔ 1` cross-rank edges whose attachment faces are **disjoint** (`crossOverlap <= 0`, forcing `> 0` bends in Pass 4), and only when shifting keeps `>= nodesep` clearance (including M22 `outwardMountOverhang` + `enclose` tabs) and respects `free`-container boundaries. Already-overlapping faces (`bends === 0`) stay untouched.
+3. **Perpendicular `fromPort` side branches = keep 1-bend L-route:** Never auto-align rank-axis rows (`axis: "y"` in `TB`) for perpendicular port locks (`examples/class-model.*` `OAuthClient[right] -> Authenticator`, `uml-activity` `check[right] -> backorder`, `uml-state` `check[right] -> resume`); those `1`-bend L-routes are idiomatic branching unless an explicit `AlignConstraint` requests row alignment.
+4. **Macro scope = solver-only:** No `packages/compiler/macros/` edits in M23.
+5. **Golden policy (pre-M24 freeze) = allow scoped visual updates:** The `v1.3.6` probe confirms **0** disjoint `1 ↔ 1` chains across all 12 goldens, so all 12 are expected to stay byte-identical under Decisions 2 & 3; however, if a probe uncovers a justified layout improvement before M24 freezes the reference corpus, visually-inspected `.svg`/`.png` regeneration of explicitly scoped fixtures is permitted.
 
-**Candidate Work Items & Blocking Decisions (settle against `v1.3.6` before implementing):**
-1. **Wire `AlignConstraint` safely into `solveTopologicalField`:** Evaluate after Dagre placement and before/with `wrapFreeGroupContainers` (respecting `intervalLockedAxes`, `free` cluster boundaries, and `nonFreeContainedRegionIds`), rejecting/guarding shifts that create peer `REGION_OVERLAP`.
-2. **Choose alignment policy (macro `AlignConstraint` vs. general Pass-2 `1 ↔ 1` straightening vs. both):** Define exact eligibility (`inDegree === 1` / `outDegree === 1`, same `free` cluster, clear peer gap `>= nodesep`), tie-break / convergence cap (`K` passes), and cross-rank `axis: "y"` rules (if any, e.g., for explicit lateral `fromPort`).
-3. **Preserve `endpoint.port` hard-lock contract:** Never override explicit `endpoint.port` in Pass 4; reconcile pins only in macros or via cross-axis alignment.
-4. **Golden strategy (blocking decision before M24):** Run a 12-golden probe first; decide whether default straightening shifts any goldens (approved visual regeneration before M24 freezes the corpus) or stays opt-in (`AlignConstraint` / field option) so all 12 goldens stay byte-identical.
+### Pre-Verified Findings (probed via `/tmp/opencode/m23-probe*.mjs` against built `v1.3.6` packages; executor re-confirms before editing)
 
-**Acceptance (to refine against `v1.3.6`):** (a) `AlignConstraint` works deterministically in `topological` fields without introducing `REGION_OVERLAP` or breaking `free` containers; (b) eligible `1 ↔ 1` chains / aligned pairs co-linearize cleanly so M21's Pass-4 fast-path yields `0` bends (`warnings: []`); (c) explicit `endpoint.port` hard-lock contract preserved; (d) byte-identical determinism across repeated runs, golden policy explicitly resolved, full gate green (`v1.3.7`), and marked `DONE`.
+1. **12-Golden `v1.3.6` baseline (`disjoint1to1 = 0` across all 12):**
+   - Five goldens use `mode: "topological"` (`class-model` 1 field / 1 bend, `uml-activity` 1 field / 3 bends, `uml-communication` 1 field / 2-bend self-loop, `uml-state` 2 fields / 3 bends, `uml-usecase` 1 field / 4 bends); the other seven use `track` or `polar`.
+   - Zero goldens contain `AlignConstraint`s (`aligns = 0`) and zero goldens have a disjoint-face `1 ↔ 1` edge (`disjoint1to1 = 0`). Every residual `1`-bend topological edge is a `1 → N` fork, `N → 1` merge, or perpendicular `fromPort: "right"` branch.
+2. **Finding A — `AlignConstraint` silent no-op in `topological`:** `reg_a -> {reg_b, reg_c}` (`120×50` each) with `AlignConstraint { entityIds: ["reg_a", "reg_b"], axis: "x", mode: "center" }` solves `reg_a.centerX = 176` vs. `reg_b.centerX = 260` (`84px` offset ignored; `warnings: []`).
+3. **Finding A2 — `patch-engine.ts` allows cross-`fieldId` `AlignConstraint`:** `applySceneGraphPatch` currently accepts an `AlignConstraint` referencing regions in `field_root` and a nested `field_sub` without raising `ReferentialIntegrityError` (unlike `MountConstraint` which enforces same-`fieldId`).
+4. **Finding B — Disjoint-face `1 ↔ 1` chain from M22 asymmetric mount compensation:** A `1 ↔ 1` pair `u -> v` (`60×48` bodies) with opposing wide mounted ports (`left` `160×24` at `dx: -40` on `u`, `right` `160×24` at `dx: +40` on `v`) solves with `u = [152..240]` and `v = [32..120]` (`-32px` gap, `bends = 1`) because Dagre aligns the inflated centers (`x = 136`) and `(outLeft - outRight) / 2` shifts `u` right and `v` left. Without `offset`, opposing `>= 160×24` ports on compact `space.xxl`-padded `48×48` nodes exhibit the same separation.
+
+### Execution Split (3 Atomic Sessions — Stop Conditions for Executor Agents)
+
+Implement Milestone-23 across **three self-contained sessions** (pick up the first session whose sections are still `status: TODO`). Sessions 1–2 leave all versions at `v1.3.6`; Session 3 reconciles goldens, syncs docs, and ships `v1.3.7`:
+
+1. **Session 1 — Explicit `AlignConstraint` in `solveTopologicalField` & Integrity Guard (`§1`):**
+   - **Goal:** Wire authoritative `AlignConstraint` evaluation into `solveTopologicalField` (`packages/solver/pass2-fields.ts`) with proper `free`-container recursive descendant translation, `MountConstraint` / `EncloseConstraint` tracking, and same-`fieldId` validation in `packages/compiler/patch-engine.ts` (`§1`), plus unit tests.
+   - **Stop here:** Do NOT implement automatic `1 ↔ 1` chain straightening (`§2`), golden regeneration, docs, or `v1.3.7` (`§3`). Keep all versions at `v1.3.6`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens byte-identical), mark `§1` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
+2. **Session 2 — Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`§2`):**
+   - **Goal:** Implement `straightenTopologicalChains` in `solveTopologicalField` (`packages/solver/pass2-fields.ts`) for eligible disjoint-face `1 ↔ 1` cross-rank edges (`§2`), guarded by M22 `outwardMountOverhang`-inclusive peer clearance (`>= nodesep`) and `free`-container containment, plus canonical solver tests.
+   - **Stop here:** Do NOT regenerate `examples/`, edit `skills/universal-diagram/` / `docs/architecture-note.md`, or bump to `v1.3.7` (`§3`). Keep all versions at `v1.3.6`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (12-golden parity or log any scoped diff for `§3`), mark `§2` `status: DONE` in `PLAN.md` with commit hash + gate counts, and stop.
+3. **Session 3 — Golden Reconciliation, Docs Sync & `v1.3.7` Release (`§3`):**
+   - **Goal:** Re-verify all **12** goldens (keeping all 12 byte-identical, or regenerating + visually inspecting PNGs only for any explicitly approved diff); sync `skills/universal-diagram/references/udsg-spec.md` (§4.B.7 `AlignConstraint`) and `docs/architecture-note.md` (§6 item 2 Pass 2); bump all **5** skill doc headers + all `AGENTS.md` §4 release touchpoints `1.3.6` → `1.3.7`; rebuild `packages/opencode-plugin/`.
+   - **Exit gate:** `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§3` and Milestone-23 `status: DONE` with commit hash(es) and exact gate counts.
+
+### Implementation Plan
+
+#### 1. Authoritative `AlignConstraint` in `solveTopologicalField` & Same-Field Integrity (`packages/solver/pass2-fields.ts`, `packages/compiler/patch-engine.ts`) [Session 1] | status: TODO
+
+- **Same-`fieldId` integrity (`packages/compiler/patch-engine.ts` `case "align"`):** Verify all `constraint.entityIds` share the same `fieldId` (matching `MountConstraint` diagnostics: emit an actionable `ReferentialIntegrityError` on `fieldId` mismatch). Add positive/negative tests in `packages/compiler/__tests__/patch-engine.test.ts`.
+- **Two-phase `AlignConstraint` evaluation inside `solveTopologicalField` (`packages/solver/pass2-fields.ts`):**
+  - Collect `fieldRegionIdSet` (`new Set(fieldRegions.map(r => r.id))`) and `aligns` whose `entityIds[0]` belongs to `field.id` (filter `skipRegionIds` to include `nonFreeContainedRegionIds`, `mountedEntityIds`, and regions outside `fieldRegionIdSet`).
+  - **Pass A (before `wrapFreeGroupContainers`, after `evaluateFieldIntervals` & `evaluateFieldOffsets`):** Evaluate `AlignConstraint`s whose resolved movable targets do **not** include `freeGroupIds` (so leaf nodes, `bridgeNodeInfo` bars if non-interval-locked, and children inside `free` containers snap first, allowing `wrapFreeGroupContainers` to wrap around aligned children cleanly).
+  - **`wrapFreeGroupContainers`:** Runs next, wrapping aligned children and their outward mount overhangs.
+  - **Pass B (after `wrapFreeGroupContainers`, before `evaluateFieldMounts` & `evaluateFieldEncloses`):** Evaluate any remaining `AlignConstraint` touching a `freeGroupId` wrapper. When a `freeGroupId` moves by `(dx, dy)` along `axis`, recursively translate all its contained child `Region`s (via `ContainConstraint.childIds` across nested `free` wrappers) and `glyphBounds` in `field.id` by the same `(dx, dy)` so wrapper containment stays intact.
+  - **`evaluateFieldMounts` → `evaluateFieldEncloses`:** Run afterward so mounted ports and `package` tabs automatically track every aligned host/wrapper.
+- **Tests (`packages/solver/__tests__/topological-alignment.test.ts`):**
+  - `AlignConstraint` (`x` / `y`, `center` / `start` / `end`) in `topological` `TB` and `LR` modes (Finding A reproduced pre-fix, passes post-fix).
+  - `MountConstraint` host alignment: mounted port tracks the aligned host (`SHORT_SEGMENT`-free, `warnings: []`).
+  - `free` container (`zone.boundary` / `package`) alignment: aligning a child updates the wrapper, and aligning a `freeGroupId` wrapper translates its contained children + ports together (`REGION_OVERLAP`-free).
+  - Authoritative snap + `intervalLockedAxes` + `nonFreeContainedRegionIds` guards + deterministic re-solves.
+
+#### 2. Guarded Disjoint-Face `1 ↔ 1` Cross-Rank Straightening (`packages/solver/pass2-fields.ts`) [Session 2] | status: TODO
+
+- **Helper `straightenTopologicalChains(...)` invoked in Pass A (after `evaluateFieldAlignments` Pass A, before `wrapFreeGroupContainers`):**
+  - Define `rankAxis` (`"x"` for `LR`/`RL`, `"y"` for `TB`/`BT`) and `crossAxis` (`"x"` for `TB`/`BT`, `"y"` for `LR`/`RL`).
+  - **Eligible edge filter (`outDeg(u) === 1 && inDeg(v) === 1`):**
+    - Count degrees across `fieldPaths` excluding self-loops (`u === v`), so self-loops never inflate degree counts (zero domain/ID-matching hacks per `AGENTS.md` §1.3). Also exclude paths with explicit perpendicular/locked `start.port`/`end.port`, explicit `start.t`/`end.t`, or `waypoints?.length > 0`.
+    - Require both resolved endpoints (`u`, `v` via `resolveDagreTarget`, skipping mounted-port-targeted edges where `u`/`v` is a `mountedEntityId` so `pu@0.9 -> pv@0.1` doesn't unexpectedly drag entire host cards) to live in `field.id`, not be `freeGroupIds`, `nonFreeContainedRegionIds`, `bridgeNodeInfo`, or `intervalLockedAxes`-locked on `crossAxis`, and **share the same `freeContainer` parent** (or both be top-level).
+    - Require `u` and `v` to be separated along `rankAxis` (strictly distinct rank intervals: `boxOverlap(u, v, rankAxis) <= 0`) and **disjoint on `crossAxis`** (`boxOverlap(u, v, crossAxis) <= 0` — Decision #2).
+    - Skip any edge with an explicit perpendicular `start.port` / `end.port` lock (Decision #3) or an explicit `AlignConstraint` already locking `v` on `crossAxis`.
+  - **Shift & M22-inclusive clearance guard:**
+    - Compute target shift aligning `v`'s center onto `u`'s center along `crossAxis` (bounded by `K = 4` deterministic passes over ID-sorted edges so multi-hop chains `u -> v -> w` propagate cleanly).
+    - Check candidate `v` footprint — `regionBounds[v]` expanded by `outwardMountOverhang(v)` (`overhangByRegion`) — against every peer `p` in `fieldRegions` (excluding `nonFreeContainedRegionIds`, `mountedEntityIds`, `freeGroupIds`, and `v` itself) expanded by `outwardMountOverhang(p)`: if `p` overlaps `v`'s shifted `rankAxis` span (within `space.xs`), require `crossAxis` gap `>= baseNodeSep` (`48px`); reject the shift if any peer clearance fails.
+- **Tests (`packages/solver/__tests__/topological-alignment.test.ts`):**
+  - Finding B (opposing asymmetric `MountConstraint` overhangs decoupling `u -> v` into `1` bend): straightened to overlapping centers and `0` bends (`warnings: []`).
+  - Blocked peer guard: when a same-rank peer (or its outward mounted port) sits within `< nodesep`, the shift is safely rejected (`REGION_OVERLAP`-free, `SHORT_SEGMENT`-free).
+  - Perpendicular `fromPort: "right"` side branch (`Decision #3`): stays a `1`-bend L-route (not row-collapsed).
+  - Already-overlapping faces (`bends === 0`) and `free`-container cross-boundary edges: remain untouched.
+  - Determinism across repeated solves.
+
+#### 3. Golden Reconciliation, Docs Sync & `v1.3.7` Release (`skills/universal-diagram/`, `docs/architecture-note.md`, `packages/opencode-plugin/`) [Session 3] | status: TODO
+
+- **Golden verification:** Run the 12-golden check; confirm expected `12/12` byte-parity (or regenerate + visually inspect PNGs only for any explicitly approved diff).
+- **Docs sync (`AGENTS.md` §4):**
+  - `skills/universal-diagram/references/udsg-spec.md` §4.B.7 (`AlignConstraint`): document that `AlignConstraint` now evaluates across `topological`, `track`, and `cartesian` fields (authoritative snap, recursive `free`-container descendant translation, same-`fieldId` requirement), plus guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+  - `docs/architecture-note.md` §6 item 2 (`Pass 2`): document `solveTopologicalField` post-Dagre `AlignConstraint` evaluation (Pass A before / Pass B after `wrapFreeGroupContainers`) and guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+  - Bump all **5** `skills/universal-diagram/` headers `v1.3.6` → `v1.3.7`.
+- **Release bump (`1.3.6` → `1.3.7`) & re-bundle:**
+  - Bump root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (keeping `UniversalDiagramSceneGraph.version` at `"1.0.0"`).
+  - Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§3` and Milestone-23 `DONE` with commit hash(es) and exact counts.
+
+**Acceptance:** (a) explicit `AlignConstraint` works authoritatively and deterministically in `topological` fields (including `free` containers and `MountConstraint` hosts) with same-`fieldId` integrity validation; (b) eligible disjoint-face `1 ↔ 1` cross-rank pairs straighten cleanly to `0` bends (`warnings: []`) without breaking M22 outward mount overhangs, peer `nodesep` clearance, `free` containers, or perpendicular `fromPort` L-routes; (c) explicit `endpoint.port` hard-lock contract preserved; (d) byte-identical determinism across repeated runs, 12-golden policy reconciled, full gate green (`v1.3.7`), and marked `DONE`.
 
 ---
 
