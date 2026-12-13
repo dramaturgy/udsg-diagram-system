@@ -3240,19 +3240,23 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     // Strictly the diamond vertex, not the (diamondCx + rectCx) / 2 midpoint
     expect(Math.abs(dPts[0]!.x - (diamondCx + rectCx) / 2)).toBeGreaterThan(1);
 
-    // 3. When an obstacle blocks the corridor, the snap yields to an obstacle-avoiding detour
+    // 3. When an obstacle blocks the corridor, the snap re-selects a clear straight
+    // lane within the faces' overlap (M21 §3) — a 0-bend lane that clears the blocker
+    // rather than a multi-bend A* detour.
     const blockedSolved = solveSceneGraph(
       buildSnapScene({ topShape: "diamond", blocker: true }),
       resolver
     );
     const blockedPts = blockedSolved.paths.path_down!.points;
     const blockerBox = blockedSolved.regions.reg_blocker!.bounds;
-    expect(blockedPts.length).toBeGreaterThanOrEqual(4);
+    expect(blockedPts).toHaveLength(2);
+    expect(blockedPts[0]!.x).toBe(blockedPts[1]!.x);
     for (let i = 0; i + 1 < blockedPts.length; i++) {
       expect(
         segmentCrossesBoxInterior(blockedPts[i]!, blockedPts[i + 1]!, blockerBox)
       ).toBe(false);
     }
+    expect(blockedSolved.warnings).toEqual([]);
   });
 
   it("tightens polar field bounds around placed members while preserving angles and radii", () => {
@@ -3629,17 +3633,19 @@ describe("4-Pass Solver — BooleanGeometry, Polar, Permeable/Strict Routing, Fa
     expect(hPts[0]!.y).toBeCloseTo(hd.y + hd.height / 2, 1);
     expect(hPts[1]!.y).toBeCloseTo(hd.y + hd.height / 2, 1);
 
-    // Blocker blocks the direct corridor in both orientations -> A* detour, no interior crossing
+    // Blocker blocks the direct corridor in both orientations -> the snap re-selects
+    // a clear straight lane within the faces' overlap (M21 §3): 0 bends, no interior crossing
     for (const orientation of ["vertical", "horizontal"] as const) {
       const bSolved = solveSceneGraph(build(orientation, true), resolver);
       const bPts = bSolved.paths.path_snap!.points;
       const blockerBox = bSolved.regions.reg_blocker!.bounds;
-      expect(bPts.length).toBeGreaterThanOrEqual(4);
+      expect(bPts).toHaveLength(2);
       for (let i = 0; i + 1 < bPts.length; i++) {
         expect(segmentCrossesBoxInterior(bPts[i]!, bPts[i + 1]!, blockerBox)).toBe(
           false
         );
       }
+      expect(bSolved.warnings).toEqual([]);
     }
   });
 

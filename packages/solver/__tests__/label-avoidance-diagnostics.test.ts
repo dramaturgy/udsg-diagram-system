@@ -1096,15 +1096,22 @@ describe("4-Pass Solver — Vertical Label Lateral Clearance & 48px Connector Gu
     expect(label.bounds.x > strokeX).toBe(true);
     expect(warningsFor(solved.warnings, "LABEL_OVERLAP")).toEqual([]);
 
-    // A right-side blocker flips the label to the left at the same 4px clearance
+    // A right-side blocker flips the label to the left at the same 4px clearance.
+    // (M21 §3: the connector itself also re-selects a clear straight lane within the
+    // faces' overlap, so the clearance is measured against the blocked path's own
+    // shifted stroke rather than the plain scene's stroke.)
     const blocked = buildVerticalScene({
       blocker: { width: 60, height: 24, dx: 72, dy: 63 },
     });
     assertValidSceneGraph(blocked);
     const blockedSolved = solveSceneGraph(blocked, createResolver());
     const flipped = blockedSolved.glyphs.glyph_v!;
-    expect(flipped.bounds.x).toBeLessThan(strokeX);
-    expect(strokeX - (flipped.bounds.x + flipped.bounds.width)).toBeCloseTo(4, 2);
+    const blockedStrokeX = blockedSolved.paths.path_v!.points[0]!.x;
+    expect(flipped.bounds.x).toBeLessThan(blockedStrokeX);
+    expect(blockedStrokeX - (flipped.bounds.x + flipped.bounds.width)).toBeCloseTo(
+      4,
+      2
+    );
     expect(warningsFor(blockedSolved.warnings, "LABEL_OVERLAP")).toEqual([]);
 
     // Horizontal-segment labels keep the legacy centered/above placement byte-for-byte

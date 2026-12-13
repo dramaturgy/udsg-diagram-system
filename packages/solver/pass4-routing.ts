@@ -2097,11 +2097,16 @@ function resolveCoCircularArc(
 }
 
 /**
- * §Iteration-2: re-select a straight (0-bend) lane's cross-axis coordinate within
- * the two attachment faces' overlap so it clears every obstacle — e.g. a container
- * title label that the default centre lane would strike. Returns the shifted
- * `[start, end]` points, or `undefined` when no clear lane exists (the caller then
- * falls through to the A* channel router).
+ * §Iteration-2 / M21 §3: re-select a straight (0-bend) lane's cross-axis coordinate
+ * within the two attachment faces' overlap so it clears every obstacle — a container
+ * title label, a region `MountConstraint` tab (`class-model`'s `reg_pkg_tab_auth`),
+ * or any other blocking `Region`. Returns the shifted `[start, end]` points, or
+ * `undefined` when no clear lane exists (the caller then falls through to the A*
+ * channel router).
+ *
+ * `borderObstacles` (raw `Region` bounds) additionally rejects any candidate whose
+ * lane would run collinear with an unrelated `Region` border within `BORDER_EPS`
+ * (`SEGMENT_ON_BORDER`), even when that border is interior-clear.
  */
 function shiftStraightLane(
   axis: "x" | "y",
@@ -2112,7 +2117,8 @@ function shiftStraightLane(
   startPort: CardinalPort,
   endReg: Pass3RegionGeometry | undefined,
   endPort: CardinalPort,
-  obstacles: readonly BoundingBox[]
+  obstacles: readonly BoundingBox[],
+  borderObstacles: readonly BoundingBox[] = []
 ): [Point2D, Point2D] | undefined {
   if (hi < lo) return undefined;
 
@@ -2183,6 +2189,13 @@ function shiftStraightLane(
     if (obstacles.some((obs) => segmentIntersectsBoxInterior(a, b, obs))) {
       return undefined;
     }
+    // M21 §3: never emit a lane flush against an unrelated `Region` border.
+    if (
+      borderObstacles.length > 0 &&
+      segmentRunsCollinearWithObstacleBorder(a, b, borderObstacles, ROUTE_BORDER_EPS)
+    ) {
+      return undefined;
+    }
     return [a, b];
   };
 
@@ -2225,7 +2238,6 @@ function routeOrthogonalPath(
   obstacles: readonly BoundingBox[],
   sceneGraph: UniversalDiagramSceneGraph,
   nonInflatedObstacleBounds: readonly BoundingBox[] = [],
-  labelObstacleBounds: readonly BoundingBox[] = [],
   borderObstacles: readonly BoundingBox[] = []
 ): Point2D[] {
   // 1. Self-referential or right-to-right nested activation self-loop
@@ -2353,17 +2365,15 @@ function routeOrthogonalPath(
         }
   );
 
-  // §Iteration-2: label boxes (never non-inflated) that gate the straight-lane shift.
-  const inflatedLabelBounds: BoundingBox[] = labelObstacleBounds.map((obs) => ({
-    x: obs.x - clearance,
-    y: obs.y - clearance,
-    width: obs.width + 2 * clearance,
-    height: obs.height + 2 * clearance,
-  }));
-  const laneBlockedByLabel = (a: Point2D, b: Point2D): boolean =>
-    inflatedLabelBounds.some((obs) => segmentIntersectsBoxInterior(a, b, obs));
+  // §Iteration-2 / M21 §3: label boxes are already merged into `obstacles` by the
+  // caller (so `inflatedObstacles` covers them); the straight-lane shift below scans
+  // clear of both labels and blocking `Region` obstacles.
 
-  // 3. Collinear <= 4px fast-path for opposing cardinal ports when unobstructed
+  // 3. Collinear fast-path for opposing cardinal ports when unobstructed. M21 §3
+  // widens the snap beyond `COLLINEAR_SNAP_THRESHOLD_PX` (16px) for every non-`polar`
+  // field without a Pass-2 axial lock on the face cross axis, so a connector whose two
+  // attachment faces' cross-axis intervals overlap renders as a single clear lane
+  // instead of a multi-bend Z (dual-endpoint re-projection is handled below).
   const isOpposingHorizontal =
     (startPort === "right" && endPort === "left" && startPt.x <= endPt.x) ||
     (startPort === "left" && endPort === "right" && startPt.x >= endPt.x);
@@ -2371,9 +2381,34 @@ function routeOrthogonalPath(
     (startPort === "bottom" && endPort === "top" && startPt.y <= endPt.y) ||
     (startPort === "top" && endPort === "bottom" && startPt.y >= endPt.y);
 
-  if (isOpposingHorizontal && Math.abs(startPt.y - endPt.y) <= COLLINEAR_SNAP_THRESHOLD_PX) {
-    const startReg = pass3Regions.get(startTargetId);
-    const endReg = pass3Regions.get(endTargetId);
+  const startReg = pass3Regions.get(startTargetId);
+  const endReg = pass3Regions.get(endTargetId);
+  // §3: the raw `Region` borders the `SEGMENT_ON_BORDER` detector checks (`borderSet`)
+  // plus the un-inflated mount-host bounds that must also keep border-coincident
+  // straight lanes clear.
+  const borderSet = borderObstacles.length > 0 ? borderObstacles : obstacles;
+  const laneBorderObstacles: BoundingBox[] = [
+    ...borderSet,
+    ...nonInflatedObstacleBounds,
+  ];
+  const isNonPolarField =
+    sceneGraph.entities.fields[path.fieldId]?.mode !== "polar";
+  const widenHorizontalLane =
+    isNonPolarField &&
+    axial?.y === undefined &&
+    startReg !== undefined &&
+    endReg !== undefined;
+  const widenVerticalLane =
+    isNonPolarField &&
+    axial?.x === undefined &&
+    startReg !== undefined &&
+    endReg !== undefined;
+
+  if (
+    isOpposingHorizontal &&
+    (Math.abs(startPt.y - endPt.y) <= COLLINEAR_SNAP_THRESHOLD_PX ||
+      widenHorizontalLane)
+  ) {
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
@@ -2406,61 +2441,85 @@ function routeOrthogonalPath(
 
     if (Math.abs(startPt.y - endPt.y) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
+        // §3: an explicit `endpoint.t` pins that endpoint's own cross coordinate, so
+        // only the un-pinned endpoint may be re-projected onto the shared lane.
+        const startFixed = path.start.t !== undefined;
+        const endFixed = path.end.t !== undefined;
         let preferredY = axial?.y ?? (startPt.y + endPt.y) / 2;
-        // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
-        // when the opposite face is flat and covers it
-        const startIsPointed =
-          hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
-        const endIsPointed =
-          hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
-        if (startIsPointed !== endIsPointed && axial?.y === undefined) {
-          const pointedY = startIsPointed ? startPt.y : endPt.y;
-          const flatId = startIsPointed ? endTargetId : startTargetId;
-          const flatReg = pass3Regions.get(flatId);
-          if (
-            flatReg &&
-            hasFlatFace(sceneGraph, flatId, "left") &&
-            pointedY >= flatReg.bounds.y - 1e-4 &&
-            pointedY <= flatReg.bounds.y + flatReg.bounds.height + 1e-4 &&
-            pointedY >= overlapLo - 1e-4 &&
-            pointedY <= overlapHi + 1e-4
-          ) {
-            preferredY = pointedY;
+        if (startFixed && endFixed) {
+          validSnap = false;
+        } else if (startFixed) {
+          preferredY = startPt.y;
+          if (startPt.y < overlapLo - 1e-4 || startPt.y > overlapHi + 1e-4) {
+            validSnap = false;
+          }
+        } else if (endFixed) {
+          preferredY = endPt.y;
+          if (endPt.y < overlapLo - 1e-4 || endPt.y > overlapHi + 1e-4) {
+            validSnap = false;
           }
         }
-        const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
-        const startSide = startPort as "left" | "right";
-        const endSide = endPort as "left" | "right";
-        const alignedStartX = startReg
-          ? intersectPolygonHorizontal(
-              startReg.polygons,
-              sharedY,
-              startSide,
-              startSide === "left"
-                ? startReg.bounds.x
-                : startReg.bounds.x + startReg.bounds.width
-            )
-          : startPt.x;
-        const alignedEndX = endReg
-          ? intersectPolygonHorizontal(
-              endReg.polygons,
-              sharedY,
-              endSide,
-              endSide === "left"
-                ? endReg.bounds.x
-                : endReg.bounds.x + endReg.bounds.width
-            )
-          : endPt.x;
+        if (validSnap) {
+          // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
+          // when the opposite face is flat and covers it
+          const startIsPointed =
+            hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
+          const endIsPointed =
+            hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
+          if (
+            !startFixed &&
+            !endFixed &&
+            startIsPointed !== endIsPointed &&
+            axial?.y === undefined
+          ) {
+            const pointedY = startIsPointed ? startPt.y : endPt.y;
+            const flatId = startIsPointed ? endTargetId : startTargetId;
+            const flatReg = pass3Regions.get(flatId);
+            if (
+              flatReg &&
+              hasFlatFace(sceneGraph, flatId, "left") &&
+              pointedY >= flatReg.bounds.y - 1e-4 &&
+              pointedY <= flatReg.bounds.y + flatReg.bounds.height + 1e-4 &&
+              pointedY >= overlapLo - 1e-4 &&
+              pointedY <= overlapHi + 1e-4
+            ) {
+              preferredY = pointedY;
+            }
+          }
+          const sharedY = clamp(preferredY, overlapLo, Math.max(overlapLo, overlapHi));
+          const startSide = startPort as "left" | "right";
+          const endSide = endPort as "left" | "right";
+          const alignedStartX = startReg
+            ? intersectPolygonHorizontal(
+                startReg.polygons,
+                sharedY,
+                startSide,
+                startSide === "left"
+                  ? startReg.bounds.x
+                  : startReg.bounds.x + startReg.bounds.width
+              )
+            : startPt.x;
+          const alignedEndX = endReg
+            ? intersectPolygonHorizontal(
+                endReg.polygons,
+                sharedY,
+                endSide,
+                endSide === "left"
+                  ? endReg.bounds.x
+                  : endReg.bounds.x + endReg.bounds.width
+              )
+            : endPt.x;
 
-        validSnap =
-          (startPort === "right" &&
-            endPort === "left" &&
-            alignedStartX <= alignedEndX) ||
-          (startPort === "left" &&
-            endPort === "right" &&
-            alignedStartX >= alignedEndX);
-        alignedStart = { x: alignedStartX, y: sharedY };
-        alignedEnd = { x: alignedEndX, y: sharedY };
+          validSnap =
+            (startPort === "right" &&
+              endPort === "left" &&
+              alignedStartX <= alignedEndX) ||
+            (startPort === "left" &&
+              endPort === "right" &&
+              alignedStartX >= alignedEndX);
+          alignedStart = { x: alignedStartX, y: sharedY };
+          alignedEnd = { x: alignedEndX, y: sharedY };
+        }
       } else {
         validSnap = false;
       }
@@ -2473,28 +2532,30 @@ function routeOrthogonalPath(
       if (clear) {
         return [alignedStart, alignedEnd];
       }
-      // §Iteration-2: when a label blocks the straight lane, re-select the lane
-      // within the faces' overlap instead of detouring through the A* router.
-      if (laneBlockedByLabel(alignedStart, alignedEnd)) {
-        const shifted = shiftStraightLane(
-          "y",
-          alignedStart.y,
-          overlapLo,
-          overlapHi,
-          startReg,
-          startPort,
-          endReg,
-          endPort,
-          inflatedObstacles
-        );
-        if (shifted) return shifted;
-      }
+      // §3: whenever the straight lane is blocked — by a label box or any inflated
+      // `Region` obstacle (`class-model`'s `reg_pkg_tab_auth`) — re-select a clear
+      // lane within the faces' overlap before falling through to the A* router.
+      const shifted = shiftStraightLane(
+        "y",
+        alignedStart.y,
+        overlapLo,
+        overlapHi,
+        startReg,
+        startPort,
+        endReg,
+        endPort,
+        inflatedObstacles,
+        laneBorderObstacles
+      );
+      if (shifted) return shifted;
     }
   }
 
-  if (isOpposingVertical && Math.abs(startPt.x - endPt.x) <= COLLINEAR_SNAP_THRESHOLD_PX) {
-    const startReg = pass3Regions.get(startTargetId);
-    const endReg = pass3Regions.get(endTargetId);
+  if (
+    isOpposingVertical &&
+    (Math.abs(startPt.x - endPt.x) <= COLLINEAR_SNAP_THRESHOLD_PX ||
+      widenVerticalLane)
+  ) {
     let alignedStart = startPt;
     let alignedEnd = endPt;
     let validSnap = true;
@@ -2527,61 +2588,85 @@ function routeOrthogonalPath(
 
     if (Math.abs(startPt.x - endPt.x) > 1e-4) {
       if (overlapLo <= overlapHi + 1e-4) {
+        // §3: an explicit `endpoint.t` pins that endpoint's own cross coordinate, so
+        // only the un-pinned endpoint may be re-projected onto the shared lane.
+        const startFixed = path.start.t !== undefined;
+        const endFixed = path.end.t !== undefined;
         let preferredX = axial?.x ?? (startPt.x + endPt.x) / 2;
-        // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
-        // when the opposite face is flat and covers it
-        const startIsPointed =
-          hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
-        const endIsPointed =
-          hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
-        if (startIsPointed !== endIsPointed && axial?.x === undefined) {
-          const pointedX = startIsPointed ? startPt.x : endPt.x;
-          const flatId = startIsPointed ? endTargetId : startTargetId;
-          const flatReg = pass3Regions.get(flatId);
-          if (
-            flatReg &&
-            hasFlatFace(sceneGraph, flatId, "top") &&
-            pointedX >= flatReg.bounds.x - 1e-4 &&
-            pointedX <= flatReg.bounds.x + flatReg.bounds.width + 1e-4 &&
-            pointedX >= overlapLo - 1e-4 &&
-            pointedX <= overlapHi + 1e-4
-          ) {
-            preferredX = pointedX;
+        if (startFixed && endFixed) {
+          validSnap = false;
+        } else if (startFixed) {
+          preferredX = startPt.x;
+          if (startPt.x < overlapLo - 1e-4 || startPt.x > overlapHi + 1e-4) {
+            validSnap = false;
+          }
+        } else if (endFixed) {
+          preferredX = endPt.x;
+          if (endPt.x < overlapLo - 1e-4 || endPt.x > overlapHi + 1e-4) {
+            validSnap = false;
           }
         }
-        const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
-        const startSide = startPort as "top" | "bottom";
-        const endSide = endPort as "top" | "bottom";
-        const alignedStartY = startReg
-          ? intersectPolygonVertical(
-              startReg.polygons,
-              sharedX,
-              startSide,
-              startSide === "top"
-                ? startReg.bounds.y
-                : startReg.bounds.y + startReg.bounds.height
-            )
-          : startPt.y;
-        const alignedEndY = endReg
-          ? intersectPolygonVertical(
-              endReg.polygons,
-              sharedX,
-              endSide,
-              endSide === "top"
-                ? endReg.bounds.y
-                : endReg.bounds.y + endReg.bounds.height
-            )
-          : endPt.y;
+        if (validSnap) {
+          // §1c guardrail: keep a sharp diamond tip / circle-ellipse cardinal point
+          // when the opposite face is flat and covers it
+          const startIsPointed =
+            hasPointedCardinalFace(sceneGraph, startTargetId) && path.start.t === undefined;
+          const endIsPointed =
+            hasPointedCardinalFace(sceneGraph, endTargetId) && path.end.t === undefined;
+          if (
+            !startFixed &&
+            !endFixed &&
+            startIsPointed !== endIsPointed &&
+            axial?.x === undefined
+          ) {
+            const pointedX = startIsPointed ? startPt.x : endPt.x;
+            const flatId = startIsPointed ? endTargetId : startTargetId;
+            const flatReg = pass3Regions.get(flatId);
+            if (
+              flatReg &&
+              hasFlatFace(sceneGraph, flatId, "top") &&
+              pointedX >= flatReg.bounds.x - 1e-4 &&
+              pointedX <= flatReg.bounds.x + flatReg.bounds.width + 1e-4 &&
+              pointedX >= overlapLo - 1e-4 &&
+              pointedX <= overlapHi + 1e-4
+            ) {
+              preferredX = pointedX;
+            }
+          }
+          const sharedX = clamp(preferredX, overlapLo, Math.max(overlapLo, overlapHi));
+          const startSide = startPort as "top" | "bottom";
+          const endSide = endPort as "top" | "bottom";
+          const alignedStartY = startReg
+            ? intersectPolygonVertical(
+                startReg.polygons,
+                sharedX,
+                startSide,
+                startSide === "top"
+                  ? startReg.bounds.y
+                  : startReg.bounds.y + startReg.bounds.height
+              )
+            : startPt.y;
+          const alignedEndY = endReg
+            ? intersectPolygonVertical(
+                endReg.polygons,
+                sharedX,
+                endSide,
+                endSide === "top"
+                  ? endReg.bounds.y
+                  : endReg.bounds.y + endReg.bounds.height
+              )
+            : endPt.y;
 
-        validSnap =
-          (startPort === "bottom" &&
-            endPort === "top" &&
-            alignedStartY <= alignedEndY) ||
-          (startPort === "top" &&
-            endPort === "bottom" &&
-            alignedStartY >= alignedEndY);
-        alignedStart = { x: sharedX, y: alignedStartY };
-        alignedEnd = { x: sharedX, y: alignedEndY };
+          validSnap =
+            (startPort === "bottom" &&
+              endPort === "top" &&
+              alignedStartY <= alignedEndY) ||
+            (startPort === "top" &&
+              endPort === "bottom" &&
+              alignedStartY >= alignedEndY);
+          alignedStart = { x: sharedX, y: alignedStartY };
+          alignedEnd = { x: sharedX, y: alignedEndY };
+        }
       } else {
         validSnap = false;
       }
@@ -2594,27 +2679,26 @@ function routeOrthogonalPath(
       if (clear) {
         return [alignedStart, alignedEnd];
       }
-      // §Iteration-2: when a label blocks the straight lane, re-select the lane
-      // within the faces' overlap instead of detouring through the A* router.
-      if (laneBlockedByLabel(alignedStart, alignedEnd)) {
-        const shifted = shiftStraightLane(
-          "x",
-          alignedStart.x,
-          overlapLo,
-          overlapHi,
-          startReg,
-          startPort,
-          endReg,
-          endPort,
-          inflatedObstacles
-        );
-        if (shifted) return shifted;
-      }
+      // §3: whenever the straight lane is blocked — by a label box or any inflated
+      // `Region` obstacle (`class-model`'s `reg_pkg_tab_auth`) — re-select a clear
+      // lane within the faces' overlap before falling through to the A* router.
+      const shifted = shiftStraightLane(
+        "x",
+        alignedStart.x,
+        overlapLo,
+        overlapHi,
+        startReg,
+        startPort,
+        endReg,
+        endPort,
+        inflatedObstacles,
+        laneBorderObstacles
+      );
+      if (shifted) return shifted;
     }
   }
 
   // 4. General H/V channel A* routing around obstacles
-  const borderSet = borderObstacles.length > 0 ? borderObstacles : obstacles;
   const startStub = computeSafeStubPoint(
     startPt,
     startPort,
@@ -4482,7 +4566,6 @@ export function runPass4Routing(
         obstacles,
         sceneGraph,
         nonInflatedObstacleBounds,
-        labelBoxes,
         regionObstacles
       );
       curveGeometry = { kind: "polyline" };
