@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit) · `21e5f57` (Session 3: `§3`)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit) · `21e5f57` (Session 3: `§3`) · `c4c7132` (Session 4: `§4`)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2132,7 +2132,9 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
   **Byte-identical (unaffected, 8):** `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `uml-communication`, `uml-timing`. (`org-chart`'s six `>16px` fan-ins stay `2` bends because their overlap lanes are region-blocked by `reg_tier_leads` / `reg_tier_directors`; `self-improving-loop` is `polar` and excluded.)
 - **Non-golden `§3`→`§4` fallout (Session 4 resolves):** `packages/compiler/__tests__/usecase.macro.test.ts` and `packages/renderer/__tests__/skill-recipes.test.ts` now report one `PATH_CROSSING` between `path_checkout_to_browse` and `path_customer_to_browse` — both attach to `browse`'s shared `left` face, so straightening `path_customer_to_browse` (7.35px overlap) crosses `path_checkout_to_browse`'s region-blocked detour. This is exactly the `§4` *Crossing-Aware Shared-Face Slot Ordering* target (`PLAN.md` §4: "preventing new `PATH_CROSSING` warnings"); `§3` deliberately does not implement crossing-aware ordering. The two tests were **not** modified or weakened.
 
-#### 4. Crossing-Aware Shared-Face Slot Ordering (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 4] | status: TODO
+#### 4. Crossing-Aware Shared-Face Slot Ordering (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 4] | status: DONE
+
+**Commit:** `c4c7132` (implementation + tests)
 
 - **Crossing-aware slot ordering (`Finding 5` + `§3` fallout):**
   - Coordinate `computeMultiPortFaceSlots` and the `§3` face-overlap lane alignment so that when multiple paths share a target face, slot ordering uses each path's **resolved straight-lane coordinate** (when aligned) rather than the raw box centroid, keeping non-overlapping lateral edges on the clear outer side and **preventing every new `PATH_CROSSING` warning introduced by `§3`**.
@@ -2142,6 +2144,26 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
   - Canonical crossing-aware fan-in scene (reproducing `stress-backend-packages` `6 → 2` with zero `PATH_CROSSING` and `warnings: []`).
   - Canonical shared-face crossing scene reproducing the `§3` `uml-usecase` pair (`path_checkout_to_browse` detour vs. a straightened `path_customer_to_browse` on the shared `browse.left` face): assert zero `PATH_CROSSING` and `warnings: []`.
 - **Exit gate (must be green, not just "logged"):** `packages/compiler/__tests__/usecase.macro.test.ts` and `packages/renderer/__tests__/skill-recipes.test.ts` — which `§3` left red with one `PATH_CROSSING` each — must return to `warnings: []`, alongside `npm run build && npm run typecheck && npm test && npm run test:schema` (plus the `npm run test:golden` diff check logged for Session 7).
+
+**Delivered:**
+- `computeMultiPortFaceSlots` (`pass4-routing.ts:814`) now sorts every shared-face `[0.2, 0.8]` group by a **resolved straight-lane cross coordinate** (`FaceSlotCandidate.sortCrossCoord`, replacing `oppositeCrossCoord`) instead of the raw opposite-endpoint box centroid. New helper `computeAlignedLaneCrossCoord` returns the clamped midpoint of the two attachment faces' cross-axis overlap for an eligible opposing cardinal pair (non-`polar` field, no Pass-2 axial lock, opposing faces overlapping, both `Region`s present), and `undefined` otherwise. This orders a non-overlapping lateral fan-in against where an aligned sibling *actually lands* (its §3 lane), so a lateral fan-in whose raw centroid ranks it left of an aligned lane can no longer be pushed to the far side of that lane (`Finding 5`).
+- `routeOrthogonalPath` / `shiftStraightLane` gained a `crossingObstacles` parameter (thin `ROUTE_BORDER_EPS` keep-outs around every already-routed connector segment, built via `routedPathSegmentObstacles`). The §3 straight-lane fast-path now rejects an aligned lane that intersects a routed sibling (`!crossingObstacles.some(segmentIntersectsBoxInterior)`), and `shiftStraightLane` never re-selects a crossing lane; when every lane in the overlap crosses, the router falls through to the A* channel router (which re-selects a clear lane or detours). This is the **crossing-aware widening** that resolves the `§3` `uml-usecase` fallout: `path_customer_to_browse` declines the straight lane (its only clear-in-`inflatedObstacles` lane crosses `path_checkout_to_browse`'s detour) and detours around it instead.
+- `packages/solver/__tests__/crossing-aware-slots.test.ts` — **4 canonical tests**: (a) `stress-backend-packages` fan-in (`api → application → domain` + lateral `infrastructure → domain`): `api→app`/`app→domain` collapse to 0-bend vertical lanes, the lateral fan-in stays a clean 2-bend Z, total **6 → 2**, zero `PATH_CROSSING`, `warnings: []`; (b) crossing-aware shared-face ordering: three connectors on `domain.top` (`app → domain` and `infra → domain` align straight; lateral `extra → domain` is a 2-bend Z) with the lateral leg terminating to the left of the long aligned `infra` lane (clear outer side), zero `PATH_CROSSING`, `warnings: []`; (c) the `uml-usecase` `browse.left` pair: both `path_checkout_to_browse` and `path_customer_to_browse` attach `left`, stay multi-bend, and never cross, `warnings: []`; (d) byte-identical re-solve determinism for both canonical scenes.
+- **Pre-fix failure verification:** with `pass4-routing.ts` stashed to its `21e5f57` state, tests (b) and (c) fail (test (b) `PATH_CROSSING` between the lateral fan-in and the aligned `infra` lane; test (c) the `§3` `PATH_CROSSING` between `path_checkout_to_browse` and `path_customer_to_browse`), confirming genuine regressions; after the fix all **4/4** pass and both red `§3` fallout tests (`usecase.macro.test.ts`, `skill-recipes.test.ts`) return to `warnings: []`.
+- **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **38 files / 333 tests** (baseline 37 / 329; +1 file, +4 tests) — **4 failed** (the 4 committed-golden route diffs below; the two `§3`-left-red `PATH_CROSSING` tests are green again) · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **12 fixtures, 4 diffs** (8 byte-identical — `git diff --stat -- examples/` empty). All versions stay `v1.3.4`; no `examples/`, `skills/universal-diagram/`, or `docs/architecture-note.md` edits.
+- **Golden-neutrality:** the slot-ordering change is a no-op on all 12 goldens (verified per-golden route parity with the sort key toggled), and the crossing-check only fires where a §3-aligned lane crosses an already-routed sibling — which never happens in the committed goldens (all solve `warnings: []`). The `§4` committed-golden route set is therefore **identical to `§3`'s** except `uml-usecase` (whose shared `browse.left` pair is now crossing-free).
+- **Committed-golden route diffs (Session 7 reconciliation; `examples/` untouched):**
+
+  | golden | bends committed → `§4` | changed paths (`§4`) |
+  | :--- | :--- | :--- |
+  | `class-model` | 7 → 1 | `path_note_note_pkce_to_oauth_client` 4 → 0 (tab-shifted lane), `path_rel_owns` 2 → 0 |
+  | `uml-usecase` | 10 → 4 | `path_browse_to_pay` 2 → 0, `path_checkout_to_pay` 2 → 0, `path_customer_to_checkout` 2 → 0; `path_checkout_to_browse` stays 2 and `path_customer_to_browse` stays 2 (declines the `§3` straight lane to stay `PATH_CROSSING`-free) |
+  | `uml-activity` | 16 → 4 | `path_check_to_ship`, `path_delivered_to_done`, `path_fork1_to_invoice`, `path_fork1_to_notify`, `path_invoice_to_join1`, `path_notify_to_join1` (each 2 → 0) |
+  | `uml-state` | 5 → 3 | `path_check_to_processing` 2 → 0 |
+
+  **Byte-identical (unaffected, 8):** `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `uml-communication`, `uml-timing`.
+- **`§3` → `§4` delta:** only `uml-usecase`'s `path_customer_to_browse` changes (2 → 0 under `§3` alone, back to 2 under `§4`'s crossing-aware decline); the other three goldens' routes are unchanged from `§3`. Both former-red tests are green; no new `LayoutWarningCode`, no `diagnostics.ts` exemptions, and no test weakened.
+
 
 #### 5. Analytic Bend-Aware Auto-Port & Perpendicular Host-Facing Preference (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 5] | status: TODO
 
