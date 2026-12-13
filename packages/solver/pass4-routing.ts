@@ -812,7 +812,7 @@ function resolveEndpointPointAndPort(
 
     if (endpoint.port && endpoint.port !== "auto") {
       // §1a: an explicit cardinal port locks the face before any slot override,
-      // Pass-2 axial lock, or aspect-ratio auto-selection.
+      // Pass-2 axial lock, or the M21 §5 bend-aware auto-port selection.
       port = endpoint.port;
     } else if (overridePort) {
       port = overridePort;
