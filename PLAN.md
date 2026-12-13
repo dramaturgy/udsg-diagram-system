@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2026,6 +2026,8 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 #### 0. 12-Golden Pre-Verification Probe (`dist/` read-only) [Session 1] | status: DONE
 
+**Commit:** `bffbb61`
+
 - Write a read-only `/tmp/opencode/` probe against built `v1.3.4` packages checking all **12 committed goldens** (`examples/*.macro.json` / `live-test.udsg.json`) for: (a) baseline bends and `warnings: []`, (b) mounted-port bias (`§1`) / `BORDER_EPS` stub proximity (`§2`), (c) opposing faces overlapping `> 16px` or region-blocked straight lanes (`§3`–`§4`), and (d) anisotropic/perpendicular auto-port (`§5`) or multi-edge face-group sensitivity (`§6`). Record the 12-golden sensitivity table directly under `§0` when Session 1 completes.
 
 **Delivered:** `/tmp/opencode/m21-probe.mjs` — a read-only probe importing the built `packages/*/dist/` (`v1.3.4`), compiling each golden macro (`compileDiagramInput`) / validating `examples/live-test.udsg.json`, solving with `blueprint-light`, and recording per-path bends, `warnings[]`, path-targeted mounted endpoints (mount position vs. resolved port, host-descendant test, through-body intersection), `BORDER_EPS` (`0.5px`) segment/border coincidences, opposing-face overlaps `> COLLINEAR_SNAP_THRESHOLD_PX` (`16px`) with straight-lane blockers (`10px` inflation), anisotropic auto-ports, and multi-edge auto face groups. Snapshots: `/tmp/opencode/m21-probe-before.json` (pre-`§1`) and `/tmp/opencode/m21-probe-after.json`.
@@ -2060,6 +2062,8 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 **Finding 6B reproduction (before → after `§1`):** canonical scene = a `220×120` host with a centered `stack_v` title and a right-mounted `12×12` port at `at: 0.5`, plus two external targets diagonal above-left (`dx −60, dy −150`) and below-right (`dx +30, dy +190`). Pre-`§1`: both connectors resolve `endPort: "left"` (the occluded inward face) and intersect the host interior (`throughHostBody: true`, `PATH_COLLINEAR_OVERLAP` + `SEGMENT_ON_BORDER reg_host`). Post-`§1`: both resolve `endPort: "right"` (outward face) with `throughHostBody: false`. The canonical Vitest reconstruction lives in `packages/solver/__tests__/mounted-port-routing.test.ts` (`§1`).
 
 #### 1. Mounted-Port Outward Bias (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 1] | status: DONE
+
+**Commit:** `bffbb61`
 
 - **Outward attachment for external mounted-port targets (`Work Item 5`):**
   - Update `resolveMountPortBias` (`pass4-routing.ts:3378–3400`) to check whether the opposite endpoint target is strictly inside or a `ContainConstraint`/nested-`Field` descendant of `mount.parentRegionId`.
