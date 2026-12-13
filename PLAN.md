@@ -2554,6 +2554,8 @@ Post-§3 (same probes): wrappers snap (`pkg_a.centerX == pkg_b.centerX`; LR `y` 
 
 **Gate (`v1.3.6`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **42 files / 402 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` clean — all **12** goldens byte-identical, zero unexpected diffs).
 
+**Drift audit (post-§4, commit `27c4f81`):** Verified versions (all `v1.3.6`), macro & `LayoutWarningCode` enumerations, `udsg.schema.json`, MCP/CLI surfaces, `.claude-plugin/plugin.json`, `opencode.json`, `README.md`, `AGENTS.md`, and the `examples/` goldens are all consistent with the built `dist/` (no `1.3.7` references anywhere; plugin bundle re-builds byte-identically). Refreshed three stale `packages/solver/pass2-fields.ts` docstrings that under-described `§4`: `outwardMountOverhang` said "Two Pass-2 consumers" though `straightenTopologicalChains` is now a third; the `straightenTopologicalChains` docstring described its port-lock filter as "perpendicular" though it excludes every non-`auto` port; and the Pass-2 entry summary omitted `topological` `AlignConstraint` + `§4` chain straightening. Comment-only; no behavior change. The `§5`-scoped doc sync (`skills/universal-diagram/references/udsg-spec.md` §4.B.7, `docs/architecture-note.md` §6 item 2, and the `v1.3.7` headers) remains intentionally deferred to Session 5.
+
 - **Helper `straightenTopologicalChains(...)` invoked in Pass A (after `§2` `AlignConstraint`s, before `wrapFreeGroupContainers`):**
   - Define `rankAxis` (`"x"` for `LR`/`RL`, `"y"` for `TB`/`BT`) and `crossAxis` (`"x"` for `TB`/`BT`, `"y"` for `LR`/`RL`).
   - **Eligible edge filter (`outDeg(u) === 1 && inDeg(v) === 1`):**
