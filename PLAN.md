@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2330,7 +2330,7 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 #### 2. `free`-Container Mount Wrapping (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 2] | status: DONE
 
-**Commit:** `1a94b2d` (implementation + tests)
+**Commit:** `1a94b2d` (implementation + tests) · `0bbbaf2` (doc-drift audit)
 
 **Delivered:** `wrapFreeGroupContainers` (`packages/solver/pass2-fields.ts`) now takes the `sceneGraph`, indexes `MountConstraint`s by host, and folds each member Region's **outward** port overhang (`left = w/2 - dx`, `right = w/2 + dx`, `top = h/2 - dy`, `bottom = h/2 + dy`, clamped `>= 0`) into the wrapper bounds so child ports stay enclosed. The `free` container's four edges then expand individually by `pad + mountInsets` (`= max(pad, parentMountInwardOnFace + space.xs)`, reusing Pass-1's per-side `mountInsets`) so a border port's inward intrusion clears the interior members and their ports. Child boxes keep their true geometry — only the wrapper grows; `evaluateFieldMounts` / `evaluateFieldEncloses` still run afterward unchanged. No changes to same-edge multi-mount sizing (`§3`), Dagre overhang (`§4`), diagnostics, docs, or version (`v1.3.5` retained).
 
