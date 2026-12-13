@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: DONE
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`) · `6963c89` (Session 4 doc-drift audit) · `fc5eef2` (Session 5: `§5` + `v1.3.6` release) · `1266572` (Session 5 doc-drift audit)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`) · `6963c89` (Session 4 doc-drift audit) · `fc5eef2` (Session 5: `§5` + `v1.3.6` release) · `1266572` (Session 5 doc-drift audit) · `afa9a25` (carried-over M21 `uml-activity` lane fix)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2397,7 +2397,9 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 **Acceptance:** (a) a labeled mounted port's footprint never overlaps an interior `part`, a sibling port on the same edge (`REGION_OVERLAP`-free), or its host's header glyphs (`class`/`component`/`node`/`part` hosts); (b) outward port straddling in Dagre preserves `>= 48px` clearance (`SHORT_SEGMENT`-free on Finding 6 `TB` labeled and `LR` bare ports); (c) determinism preserved (`JSON.stringify` / `Buffer.compare`) and all **12 committed goldens** remain strictly byte-identical; full gate green; marked `DONE` with commit hash and exact counts.
 
-### Post-Completion Defect Capture — `uml-activity` `path_delivered_to_done` Off-Center Entry (M21 regression; ships in `v1.3.6`) | status: PLAN
+### Post-Completion Defect Capture — `uml-activity` `path_delivered_to_done` Off-Center Entry (M21 regression; ships in `v1.3.6`) | status: DONE
+
+**Commit:** `afa9a25` (solver fix + tests + docs + `uml-activity` regeneration)
 
 > **Captured after M22 `DONE`.** `v1.3.6` also absorbs uncaptured visual defects introduced by earlier versions; this one originates in **Milestone-21**, so no M22 session owned it and clause (c) above (byte-identical goldens) is scoped to the `§1`–`§5` work only — this carried-over fix is an explicit, user-approved golden-regeneration exception. The version stays `v1.3.6` (no bump).
 
@@ -2408,13 +2410,15 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 - **Root cause (`packages/solver/pass4-routing.ts`, vertical straight-lane branch ~L3159–3273):** both endpoints are pointed shapes (`diamond` bottom tip + `circle` top tangent), so `startIsPointed === endIsPointed` and the "keep the pointed vertex" guardrail (which requires exactly one pointed side) is skipped; the fallback `preferredX = midpoint(203.37, 168.37) = 185.87` is then clamped into the two shapes' `2px`-inset bbox overlap `[159.37, 177.37]` → `177.37` (the circle's right-edge inset). The `docs/architecture-note.md` §6 wording "the midpoint is kept when two pointed shapes meet" therefore does not hold once the midpoint is clamped.
 - **Known-but-unnoticed:** M21 §7's own record (this file, L2249) lists `path_delivered_to_done` as an intentional `2 → 0` bend change, so the route change was accepted — but the resulting off-center entry slipped past its visual inspection.
 
-**Planned fix (solver-level, per `AGENTS.md` — fix the solver, not the fixture):**
-- In the straight-lane alignment, when **both** endpoints present a pointed cardinal face, prefer a lane that lands on one of the tips (the **end** tip when it lies within the start face's cross-span; otherwise the **start** tip) instead of the clamped bbox midpoint, so a straight connector still aims at the shape center. Keep the existing single-pointed/flat-face guardrail and all explicit-`port` / `axial`-lock precedence unchanged.
-- Add canonical `packages/solver/__tests__/` coverage (two pointed shapes `35px` apart → the straight lane hits a tip; single-pointed/flat cases unchanged).
-- Regenerate + visually inspect `examples/uml-activity.*` (and `examples/uml-state.*` **only if** the probe shows a diff), keeping the `.udsg.json` sidecars byte-identical; the remaining goldens stay byte-identical unless explicitly re-approved.
-- Sync any affected pointed-shape wording in `docs/architecture-note.md` §6 / `skills/universal-diagram/references/udsg-spec.md` / `SKILL.md`; version stays `v1.3.6`.
+**Delivered (`afa9a25`):**
+- `packages/solver/pass4-routing.ts` — in the non-`polar` face-overlap straight-lane alignment (both axes), when **both** endpoints present a pointed cardinal face and neither endpoint is `t`-fixed and no Pass-2 axial lock applies, the lane now aims at a cardinal tip — the target (`end`) tip when it lies inside the faces' overlap, else the source (`start`) tip — using the `Region` **center** (the pointed shape's true cardinal point), *not* the pre-projected `startPt` / `endPt`. (Mid-implementation the endpoints were used first and mis-fired on `uml-usecase`, whose `startPt` is pre-projected off-center; the `Region` center is the correct tip.) The single-pointed/flat-face guardrail and explicit-`port` / `axial`-lock precedence are unchanged.
+- `packages/solver/__tests__/face-overlap-lanes.test.ts` — +**4** canonical tests (§5): diamond→circle with only the target tip in the overlap → the lane enters the circle's top vertex (`0` bends); twin diamonds with neither tip in the overlap → the lane stays inside the overlap (no out-of-overlap snap); diamond→rectangle single-pointed guardrail still keeps the diamond tip; byte-identical re-solves.
+- Regenerated + visually inspected `examples/uml-activity.*`: `path_delivered_to_done` now `M 168.37 882.36 L 168.37 966` (enters `reg_final_done`'s top vertex, `0` bends) and its `[yes]` label moved with it — the **only** golden change; the `.udsg.json` sidecars are unchanged; the other **11** goldens are byte-identical; all **19** recipes stay `warnings: []`.
+- Docs synced: `docs/architecture-note.md` §6 (two pointed shapes aim at a cardinal tip), `references/udsg-spec.md` (face-overlap straight-lane tip aiming), `SKILL.md` (*Solver gotchas*), plus a `skill-recipes.test.ts` doc assertion. Version stays `v1.3.6` (no bump).
 
-**Acceptance:** (a) `path_delivered_to_done` enters `reg_final_done` on-center (its top vertex `(168.37, 966)`) while remaining `0`-bend and `warnings: []`; (b) the single-pointed/flat guardrail cases (`class-model`, `uml-state`) keep their current routes unless explicitly re-approved; (c) byte-deterministic re-solves and full gate green with every regenerated golden visually inspected; (d) recorded with commit hash(es) and exact counts.
+**Gate (`v1.3.6`, only `uml-activity` regenerated):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **41 files / 372 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` shows only `uml-activity.{svg,png}` — the other 11 goldens byte-identical; vendored `packages/opencode-plugin/skills/universal-diagram/` byte-identical to canonical).
+
+**Acceptance (met):** (a) `path_delivered_to_done` now enters `reg_final_done` at its top vertex `(168.37, 966)` (`0` bends, `warnings: []`); (b) the single-pointed/flat guardrail cases (`class-model`, `uml-state`) keep their exact routes (both byte-identical); (c) byte-deterministic re-solves and the full gate is green with the regenerated `uml-activity` visually inspected; (d) recorded with commit hash `afa9a25` and exact counts.
 
 ---
 
