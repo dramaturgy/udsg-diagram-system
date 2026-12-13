@@ -3390,7 +3390,20 @@ function positionContainedChildren(
     }
 
     const hasEmbeddedField = (childFieldsByRegion.get(parentId)?.length ?? 0) > 0;
-    const rawInner = computeInscribedInnerBox(parentRegion, parentBox, pad);
+    const inscribedInner = computeInscribedInnerBox(parentRegion, parentBox, pad);
+    // §1: shift the inner box per-side by the host's reserved mount insets so wide
+    // border-mounted ports clear the host's own header/name content. The host grew
+    // outward by exactly these amounts in Pass 1, so the content box lands back at
+    // its un-intruded position (content stays put, host expands to clear the port).
+    const insets = parentMeasured.mountInsets;
+    const rawInner = insets
+      ? {
+          x: inscribedInner.x + insets.left,
+          y: inscribedInner.y + insets.top,
+          width: Math.max(0, inscribedInner.width - insets.left - insets.right),
+          height: Math.max(0, inscribedInner.height - insets.top - insets.bottom),
+        }
+      : inscribedInner;
     // Reserve the container top header band (anchored titles) before placing children
     const headerBand = pass1.regions.get(parentId)?.headerBandHeight ?? 0;
     const inner =

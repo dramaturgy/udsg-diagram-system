@@ -2,6 +2,7 @@ import type {
   ContainConstraint,
   EntityID,
   Glyph,
+  MountConstraint,
   Region,
   UniversalDiagramSceneGraph,
 } from "@udsg/schema";
@@ -33,6 +34,13 @@ export interface MeasuredRegion {
   headerBandHeight?: number;
   /** Minimum container width required to fit the anchored header title */
   headerMinWidth?: number;
+  /**
+   * Per-side inward intrusion reserved for `MountConstraint`s straddling this
+   * host's border (already folded into `width`/`height`). Pass 2 shifts the
+   * contained-child inner box by these insets so wide named ports clear the
+   * host's own header/name content. Absent when no mount reserves clearance.
+   */
+  mountInsets?: { left: number; right: number; top: number; bottom: number };
 }
 
 export interface Pass1MeasurementState {
@@ -579,6 +587,7 @@ export function runPass1Measure(
   const containByParent = new Map<EntityID, ContainConstraint>();
   const containedChildIds = new Set<EntityID>();
   const pathAnchoredGlyphIds = new Set<EntityID>();
+  const mountsByParent = new Map<EntityID, MountConstraint[]>();
 
   for (const constraint of sceneGraph.operators.constraints) {
     if (constraint.type === "contain") {
@@ -586,6 +595,10 @@ export function runPass1Measure(
       for (const childId of constraint.childIds) {
         containedChildIds.add(childId);
       }
+    } else if (constraint.type === "mount") {
+      const list = mountsByParent.get(constraint.parentRegionId) ?? [];
+      list.push(constraint);
+      mountsByParent.set(constraint.parentRegionId, list);
     } else if (
       constraint.type === "anchor" &&
       Boolean(sceneGraph.entities.paths[constraint.targetId])
@@ -813,6 +826,59 @@ export function runPass1Measure(
       }
     }
 
+    // Reserve per-side inward intrusion for `MountConstraint`s straddling this
+    // host's border (Milestone-22 §1). A mounted `Region` straddles the host edge
+    // and intrudes `mountSize/2 ± offset` inward; when that exceeds the declared
+    // container padding the host's own header/name content is overlapped. Grow the
+    // host outward on the intruded faces (with a `space.xs` clearance) so Pass 2
+    // can shift the contained-child inner box back by the same amount — content
+    // stays put, the host expands just enough to clear the port. Perpendicular
+    // faces are never bloated. Mounted dimensions are measured first
+    // (cycle-guarded via `visiting`).
+    let mountInsets: { left: number; right: number; top: number; bottom: number } | undefined;
+    const hostMounts = mountsByParent.get(region.id);
+    if (hostMounts && hostMounts.length > 0) {
+      const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+      const declaredPad = contain
+        ? resolver.resolveNumericToken(contain.paddingToken, style.padding)
+        : style.padding;
+
+      let maxInLeft = 0;
+      let maxInRight = 0;
+      let maxInTop = 0;
+      let maxInBottom = 0;
+      for (const m of hostMounts) {
+        const dims = getChildDimensions(m.entityId);
+        const dx = m.offset?.dx ?? 0;
+        const dy = m.offset?.dy ?? 0;
+        if (m.position === "left") {
+          maxInLeft = Math.max(maxInLeft, Math.max(0, dims.width / 2 + dx));
+        } else if (m.position === "right") {
+          maxInRight = Math.max(maxInRight, Math.max(0, dims.width / 2 - dx));
+        } else if (m.position === "top") {
+          maxInTop = Math.max(maxInTop, Math.max(0, dims.height / 2 + dy));
+        } else {
+          maxInBottom = Math.max(maxInBottom, Math.max(0, dims.height / 2 - dy));
+        }
+      }
+
+      const extraLeft = Math.max(0, maxInLeft + spaceXs - declaredPad);
+      const extraRight = Math.max(0, maxInRight + spaceXs - declaredPad);
+      const extraTop = Math.max(0, maxInTop + spaceXs - declaredPad);
+      const extraBottom = Math.max(0, maxInBottom + spaceXs - declaredPad);
+
+      if (extraLeft + extraRight + extraTop + extraBottom > 0) {
+        width += extraLeft + extraRight;
+        height += extraTop + extraBottom;
+        mountInsets = {
+          left: extraLeft,
+          right: extraRight,
+          top: extraTop,
+          bottom: extraBottom,
+        };
+      }
+    }
+
     visiting.delete(region.id);
 
     const measured: MeasuredRegion = {
@@ -823,6 +889,7 @@ export function runPass1Measure(
       ...(contain ? { containConstraint: contain } : {}),
       ...(headerBandHeight > 0 ? { headerBandHeight } : {}),
       ...(headerMinWidth > 0 ? { headerMinWidth } : {}),
+      ...(mountInsets ? { mountInsets } : {}),
     };
     regions.set(region.id, measured);
     return measured;
