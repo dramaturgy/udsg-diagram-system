@@ -1957,7 +1957,7 @@ Pick up the first session whose sections are still `status: TODO`. Every session
 
 ## Milestone-21 — `v1.3.5` Orthogonal Route Quality (Bend Minimization, Mounted-Port Attachment & Border Clearance) | status: PLAN
 
-**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit)
+**Commit:** `e1e6a0d` (Plan refinement) · `bfb8a1a` (M21 §3/§5 guardrails) · `a0efb03` (`architecture-note.md` §6.4 sync scope) · `bffbb61` (Session 1: `§0` + `§1`) · `df1d7f0` (Session 1 doc-drift audit) · `85148f0` (Session 2: `§2`) · `d5a3003` (Session 2 doc-drift audit) · `21e5f57` (Session 3: `§3`)
 
 **Origin:** the `##### Session 3 Insight — The Engine Still Defaults to Unnecessary Bend Complexity` (and `##### Session 4 Insight — The \`class-model\` Golden`) under Milestone-18.
 
@@ -2099,7 +2099,9 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 - **Pre-fix failure verification:** with `pass4-routing.ts` stashed to its `v1.3.4` state, tests (a)/(b) fail (`runsAlongBorder` true / `SEGMENT_ON_BORDER`) and the exit-aligned gap (e) collapses to a straight border-hugging run (`SEGMENT_ON_BORDER path_out,reg_wall_rtop`), confirming genuine regressions; after the fix all **6/6** pass.
 - **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **36 files / 322 tests** (baseline 35 / 316; +1 file, +6 tests) · `npm run test:schema` **21 tests** · `npm run test:golden` **12 fixtures** (all byte-identical — `git diff --stat -- examples/` empty). All versions stay `v1.3.4`; no `examples/` edits. A follow-up doc-drift audit synced the border-clear exit-stub / A* channel behaviour into `docs/architecture-note.md` §6 item 4 (*Routing Order, Obstacles & Polyline Hygiene*) and `references/udsg-spec.md` (*Auto-port selection & route cost*), corrected the stale `16px` exit/entry-stub figure to `48px` (`MIN_ORTHOGONAL_CLEARANCE_PX`), and renamed the internal `coordOnRawObstacleBorder` helper to `coordOnObstacleBorder` (its argument is the region-only border set). The remaining `§7` solver-semantics sync (non-`polar` face-overlap lanes, crossing-aware slots, bend-aware auto-port, atomic shared-face re-homing) stays pending.
 
-#### 3. Non-`polar` Face-Overlap Straight Lanes & Obstacle Shifting (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 3] | status: TODO
+#### 3. Non-`polar` Face-Overlap Straight Lanes & Obstacle Shifting (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 3] | status: DONE
+
+**Commit:** `21e5f57` (implementation + tests)
 
 - **Non-`polar` face-overlap straight-lane alignment (`Work Item 1`):**
   - In `routeOrthogonalPath`, widen the opposing-cardinal straight-lane fast-path beyond `COLLINEAR_SNAP_THRESHOLD_PX` (`16px`) for **all non-`polar` fields** without `pathAxialCoords` locks whenever the two attachment faces' cross-axis intervals overlap (`overlapLo <= overlapHi`).
@@ -2111,6 +2113,24 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
   - Non-`polar` face-overlap `> 16px` chain/package scene (reproducing `stress-package` multi-Z elimination) + `polar` `ring` `connector.async` regression check (unaffected).
   - Target-outside face-overlap scene (reproducing `stress-oauth-object` `4 → 0`) and dual-outside both-endpoints-reprojected scene (reproducing `stress-k8s-deployment` `6 → 0`).
   - Region-obstacle-shifted straight lane past a border-mounted tab (reproducing `class-model`'s note + composition `0`-bend lanes), plus a `nonInflatedObstacleBounds` `BORDER_EPS` regression check ensuring shifted straight lanes never trigger `SEGMENT_ON_BORDER`.
+
+**Delivered:**
+- `routeOrthogonalPath` now enters the opposing-cardinal fast-path for **any** overlapping face pair in a non-`polar` field without a Pass-2 axial lock (`widenHorizontalLane` / `widenVerticalLane`), not just endpoints whose cross gap is `<= 16px`. An explicit `endpoint.t` pins its own cross coordinate (only the un-pinned endpoint is re-projected; both-pinned requires exact alignment), and the `diamond`/`circle`/`ellipse` vertex guardrail is skipped when either endpoint is pinned so it never clobbers an explicit `t`.
+- `shiftStraightLane` gained a `borderObstacles` argument and now runs whenever the default straight lane is `!clear` on `inflatedObstacles` (labels are already merged into `obstacles` by the caller, so the separate `labelObstacleBounds` param / `laneBlockedByLabel` gate was removed). Each candidate lane is rejected if it intersects an inflated obstacle **or** runs collinear with a raw `Region` / `nonInflatedObstacleBounds` border within `ROUTE_BORDER_EPS` (`SEGMENT_ON_BORDER`); the A* channel router is the fallback when no clear lane exists.
+- `packages/solver/__tests__/face-overlap-lanes.test.ts` — **7 canonical tests**: (a) `>16px` package-chain multi-Z elimination (two `2 → 0` lanes, `warnings: []`); (b) `polar` `ring` `connector.async` satellite callouts stay multi-bend (`>= 2`) with arc ring connectors untouched (`warnings: []`); (c) target-outside re-projection (`s1` centre inside / `t1` centre outside the overlap, 2 paths `0` bends); (d) dual-outside re-projection (neither centre inside the overlap, 3 paths `0` bends); (e) border-mounted-tab obstacle shift (`note → node` lane shifted clear of the raw tab, composition `0` bends, no `SEGMENT_ON_BORDER`); (f) `nonInflatedObstacleBounds` `BORDER_EPS` safety (mounted port + blocker, shifted `0`-bend lane clear of the raw host); (g) byte-identical re-solve.
+- **Existing test updates (behaviour changes, not weakened):** `geometry-routing-determinism.test.ts` (two blocker cases) and `label-avoidance-diagnostics.test.ts` (one blocked vertical-label case) encoded the *old* label-only gate — a region-blocked straight lane now re-selects a clear 0-bend lane (or measures label clearance against the path's own shifted stroke) instead of detouring through A*. Assertions were tightened to require the 0-bend shifted lane / exact clearance and `warnings: []`.
+- **Verification gate:** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **37 files / 329 tests** (baseline 36 / 322; +1 file, +7 tests) — **6 failed** (4 committed-golden route diffs + 2 `§3`→`§4` `PATH_CROSSING` fallout, see below) · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **12 fixtures, 4 diffs** (8 byte-identical). All versions stay `v1.3.4`; no `examples/`, `skills/universal-diagram/`, or `docs/architecture-note.md` edits.
+- **Committed-golden route diffs (Session 7 reconciliation; `examples/` untouched):**
+
+  | golden | bends before → after | changed paths (`before → after`) |
+  | :--- | :--- | :--- |
+  | `class-model` | 7 → 1 | `path_note_note_pkce_to_oauth_client` 4 → 0 (tab-shifted lane), `path_rel_owns` 2 → 0 |
+  | `uml-usecase` | 10 → 2 | `path_browse_to_pay` 2 → 0, `path_checkout_to_pay` 2 → 0, `path_customer_to_browse` 2 → 0, `path_customer_to_checkout` 2 → 0 |
+  | `uml-activity` | 16 → 4 | `path_check_to_ship`, `path_delivered_to_done`, `path_fork1_to_invoice`, `path_fork1_to_notify`, `path_invoice_to_join1`, `path_notify_to_join1` (each 2 → 0) |
+  | `uml-state` | 5 → 3 | `path_check_to_processing` 2 → 0 |
+
+  **Byte-identical (unaffected, 8):** `auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `uml-communication`, `uml-timing`. (`org-chart`'s six `>16px` fan-ins stay `2` bends because their overlap lanes are region-blocked by `reg_tier_leads` / `reg_tier_directors`; `self-improving-loop` is `polar` and excluded.)
+- **Non-golden `§3`→`§4` fallout (Session 4 resolves):** `packages/compiler/__tests__/usecase.macro.test.ts` and `packages/renderer/__tests__/skill-recipes.test.ts` now report one `PATH_CROSSING` between `path_checkout_to_browse` and `path_customer_to_browse` — both attach to `browse`'s shared `left` face, so straightening `path_customer_to_browse` (7.35px overlap) crosses `path_checkout_to_browse`'s region-blocked detour. This is exactly the `§4` *Crossing-Aware Shared-Face Slot Ordering* target (`PLAN.md` §4: "preventing new `PATH_CROSSING` warnings"); `§3` deliberately does not implement crossing-aware ordering. The two tests were **not** modified or weakened.
 
 #### 4. Crossing-Aware Shared-Face Slot Ordering (`packages/solver/pass4-routing.ts`, `packages/solver/__tests__/`) [Session 4] | status: TODO
 
