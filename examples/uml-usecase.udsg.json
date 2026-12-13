@@ -114,6 +114,23 @@
           "usecaseId": "pay"
         }
       },
+      "reg_uc_express_checkout": {
+        "id": "reg_uc_express_checkout",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "ellipse"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "usecase",
+          "role": "usecase",
+          "usecaseId": "express_checkout"
+        }
+      },
       "reg_system": {
         "id": "reg_system",
         "kind": "region",
@@ -184,6 +201,33 @@
           "relationshipId": "customer_to_checkout",
           "from": "customer",
           "to": "checkout",
+          "kind": "association"
+        }
+      },
+      "path_customer_to_express_checkout": {
+        "id": "path_customer_to_express_checkout",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_actor_customer"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_uc_express_checkout"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "usecase",
+          "relationshipId": "customer_to_express_checkout",
+          "from": "customer",
+          "to": "express_checkout",
           "kind": "association"
         }
       },
@@ -274,8 +318,8 @@
           "kind": "extend"
         }
       },
-      "path_browse_to_pay": {
-        "id": "path_browse_to_pay",
+      "path_express_checkout_to_checkout": {
+        "id": "path_express_checkout_to_checkout",
         "kind": "path",
         "zIndex": 5,
         "semanticRole": "connector.sync",
@@ -283,21 +327,22 @@
         "curveType": "orthogonal",
         "start": {
           "targetIds": [
-            "reg_uc_browse"
+            "reg_uc_express_checkout"
           ]
         },
         "end": {
           "targetIds": [
-            "reg_uc_pay"
-          ]
+            "reg_uc_checkout"
+          ],
+          "port": "top"
         },
         "startMarker": "none",
         "endMarker": "triangle_hollow",
         "meta": {
           "sourceMacro": "usecase",
-          "relationshipId": "browse_to_pay",
-          "from": "browse",
-          "to": "pay",
+          "relationshipId": "express_checkout_to_checkout",
+          "from": "express_checkout",
+          "to": "checkout",
           "kind": "generalization"
         }
       }
@@ -390,6 +435,18 @@
         "content": {
           "contentType": "text",
           "text": "Pay",
+          "align": "center"
+        }
+      },
+      "glyph_uc_express_checkout": {
+        "id": "glyph_uc_express_checkout",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Express Checkout",
           "align": "center"
         }
       },
@@ -497,13 +554,26 @@
         "gapToken": "space.xs"
       },
       {
+        "id": "cst_contain_uc_express_checkout",
+        "type": "contain",
+        "parentRegionId": "reg_uc_express_checkout",
+        "childIds": [
+          "glyph_uc_express_checkout"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
         "id": "cst_contain_system",
         "type": "contain",
         "parentRegionId": "reg_system",
         "childIds": [
           "reg_uc_browse",
           "reg_uc_checkout",
-          "reg_uc_pay"
+          "reg_uc_pay",
+          "reg_uc_express_checkout"
         ],
         "layout": "free",
         "align": "start",

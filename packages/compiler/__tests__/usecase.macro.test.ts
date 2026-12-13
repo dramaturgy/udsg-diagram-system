@@ -35,14 +35,16 @@ const CANONICAL: UseCaseMacroInput = {
     { id: "browse", label: "Browse Catalog" },
     { id: "checkout", label: "Checkout" },
     { id: "pay", label: "Pay" },
+    { id: "express_checkout", label: "Express Checkout" },
   ],
   relationships: [
     { from: "customer", to: "browse", kind: "association" },
     { from: "customer", to: "checkout", kind: "association" },
+    { from: "customer", to: "express_checkout", kind: "association" },
     { from: "checkout", to: "pay", kind: "include" },
     { from: "pay", to: "payment_gateway", kind: "association" },
     { from: "checkout", to: "browse", kind: "extend" },
-    { id: "gen", from: "browse", to: "pay", kind: "generalization" },
+    { id: "gen", from: "express_checkout", to: "checkout", kind: "generalization", toPort: "top" },
   ],
 };
 
@@ -92,7 +94,7 @@ describe("Use Case Macro Compiler (Milestone-19 §1)", () => {
     });
 
     // Use cases render as ellipses with a centered label.
-    for (const ucId of ["browse", "checkout", "pay"]) {
+    for (const ucId of ["browse", "checkout", "pay", "express_checkout"]) {
       expect(graph.entities.regions[`reg_uc_${ucId}`]?.definition).toEqual({
         mode: "parametric",
         shape: "ellipse",
@@ -113,7 +115,7 @@ describe("Use Case Macro Compiler (Milestone-19 §1)", () => {
     ).toMatchObject({
       type: "contain",
       parentRegionId: "reg_system",
-      childIds: ["reg_uc_browse", "reg_uc_checkout", "reg_uc_pay"],
+      childIds: ["reg_uc_browse", "reg_uc_checkout", "reg_uc_pay", "reg_uc_express_checkout"],
       layout: "free",
     });
     expect(graph.entities.glyphs.glyph_system?.content).toMatchObject({
@@ -246,7 +248,7 @@ describe("Use Case Macro Compiler (Milestone-19 §1)", () => {
 
     // The system boundary encloses every use case.
     const sys = solved.regions.reg_system!.bounds;
-    for (const ucId of ["browse", "checkout", "pay"]) {
+    for (const ucId of ["browse", "checkout", "pay", "express_checkout"]) {
       const uc = solved.regions[`reg_uc_${ucId}`]!.bounds;
       expect(uc.x).toBeGreaterThanOrEqual(sys.x - 0.01);
       expect(uc.y).toBeGreaterThanOrEqual(sys.y - 0.01);
@@ -265,7 +267,7 @@ describe("Use Case Macro Compiler (Milestone-19 §1)", () => {
     }
 
     // Use cases inside the boundary never overlap each other.
-    const usecaseBoxes = ["browse", "checkout", "pay"].map(
+    const usecaseBoxes = ["browse", "checkout", "pay", "express_checkout"].map(
       (id) => solved.regions[`reg_uc_${id}`]!.bounds
     );
     for (let i = 0; i < usecaseBoxes.length; i += 1) {

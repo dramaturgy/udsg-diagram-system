@@ -406,15 +406,17 @@ Composes UML **use case** diagrams: actors render as transparent icon stacks (a 
   "usecases": [
     { "id": "browse", "label": "Browse Catalog" },
     { "id": "checkout", "label": "Checkout" },
-    { "id": "pay", "label": "Pay" }
+    { "id": "pay", "label": "Pay" },
+    { "id": "express_checkout", "label": "Express Checkout" }
   ],
   "relationships": [
     { "from": "customer", "to": "browse", "kind": "association" },
     { "from": "customer", "to": "checkout", "kind": "association" },
+    { "from": "customer", "to": "express_checkout", "kind": "association" },
     { "from": "checkout", "to": "pay", "kind": "include" },
     { "from": "pay", "to": "payment_gateway", "kind": "association" },
     { "from": "checkout", "to": "browse", "kind": "extend" },
-    { "from": "browse", "to": "pay", "kind": "generalization" }
+    { "from": "express_checkout", "to": "checkout", "kind": "generalization", "toPort": "top" }
   ]
 }
 ```
