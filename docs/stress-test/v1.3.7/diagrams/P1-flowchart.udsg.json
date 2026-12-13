@@ -1,0 +1,225 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_N1": {
+        "id": "reg_N1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "N1"
+        }
+      },
+      "reg_N2": {
+        "id": "reg_N2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "N2"
+        }
+      },
+      "reg_N3": {
+        "id": "reg_N3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "N3"
+        }
+      }
+    },
+    "paths": {
+      "path_N1_to_N2": {
+        "id": "path_N1_to_N2",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_N1"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_N2"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "N1",
+          "to": "N2"
+        }
+      },
+      "path_N1_to_N3": {
+        "id": "path_N1_to_N3",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_N1"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_N3"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "N1",
+          "to": "N3"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_N1": {
+        "id": "glyph_N1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Primary Processor",
+          "align": "center"
+        }
+      },
+      "glyph_N2": {
+        "id": "glyph_N2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Log",
+          "align": "center",
+          "maxWidth": 70
+        }
+      },
+      "glyph_N3": {
+        "id": "glyph_N3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Cache",
+          "align": "center",
+          "maxWidth": 150
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_N1",
+        "type": "contain",
+        "parentRegionId": "reg_N1",
+        "childIds": [
+          "glyph_N1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_N2",
+        "type": "contain",
+        "parentRegionId": "reg_N2",
+        "childIds": [
+          "glyph_N2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_N3",
+        "type": "contain",
+        "parentRegionId": "reg_N3",
+        "childIds": [
+          "glyph_N3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_align_N2_N1",
+        "type": "align",
+        "entityIds": [
+          "reg_N1",
+          "reg_N2"
+        ],
+        "axis": "x",
+        "mode": "center"
+      },
+      {
+        "id": "cst_offset_N3",
+        "type": "offset",
+        "entityId": "reg_N3",
+        "referenceEntityId": "reg_N2",
+        "delta": {
+          "dx": 26,
+          "dy": 0
+        }
+      }
+    ]
+  }
+}

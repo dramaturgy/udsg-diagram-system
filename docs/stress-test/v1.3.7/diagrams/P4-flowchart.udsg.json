@@ -1,0 +1,331 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_start": {
+        "id": "reg_start",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "start"
+        }
+      },
+      "reg_check": {
+        "id": "reg_check",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "diamond"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "check"
+        }
+      },
+      "reg_proceed": {
+        "id": "reg_proceed",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "proceed"
+        }
+      },
+      "reg_backorder": {
+        "id": "reg_backorder",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.status.warning",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "backorder"
+        }
+      }
+    },
+    "paths": {
+      "path_start_to_check": {
+        "id": "path_start_to_check",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_start"
+          ],
+          "port": "auto"
+        },
+        "end": {
+          "targetIds": [
+            "reg_check"
+          ],
+          "port": "auto"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "start",
+          "to": "check"
+        }
+      },
+      "path_check_to_backorder": {
+        "id": "path_check_to_backorder",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_check"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_backorder"
+          ],
+          "port": "auto"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "check",
+          "to": "backorder"
+        }
+      },
+      "path_check_to_proceed": {
+        "id": "path_check_to_proceed",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_check"
+          ],
+          "port": "bottom"
+        },
+        "end": {
+          "targetIds": [
+            "reg_proceed"
+          ],
+          "port": "top"
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "check",
+          "to": "proceed"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_start": {
+        "id": "glyph_start",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Order Received",
+          "align": "center"
+        }
+      },
+      "glyph_check": {
+        "id": "glyph_check",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "In Stock?",
+          "align": "center"
+        }
+      },
+      "glyph_proceed": {
+        "id": "glyph_proceed",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Proceed to Fulfillment",
+          "align": "center"
+        }
+      },
+      "glyph_backorder": {
+        "id": "glyph_backorder",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Create Backorder",
+          "align": "center"
+        }
+      },
+      "glyph_edge_start_to_check": {
+        "id": "glyph_edge_start_to_check",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "new order",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_backorder": {
+        "id": "glyph_edge_check_to_backorder",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "no / out of stock",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_proceed": {
+        "id": "glyph_edge_check_to_proceed",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "yes / in stock",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_start",
+        "type": "contain",
+        "parentRegionId": "reg_start",
+        "childIds": [
+          "glyph_start"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_check",
+        "type": "contain",
+        "parentRegionId": "reg_check",
+        "childIds": [
+          "glyph_check"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_proceed",
+        "type": "contain",
+        "parentRegionId": "reg_proceed",
+        "childIds": [
+          "glyph_proceed"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_backorder",
+        "type": "contain",
+        "parentRegionId": "reg_backorder",
+        "childIds": [
+          "glyph_backorder"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_anchor_edge_start_to_check",
+        "type": "anchor",
+        "entityId": "glyph_edge_start_to_check",
+        "targetId": "path_start_to_check",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_check_to_backorder",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_backorder",
+        "targetId": "path_check_to_backorder",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_check_to_proceed",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_proceed",
+        "targetId": "path_check_to_proceed",
+        "position": 0.5
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 253.15 326.4" width="253.15" height="326.4">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="253.15" height="326.4" fill="#F8FAFC"/>
+  <rect id="reg_state_processing" x="32" y="128.8" width="189.15" height="165.6" rx="16" ry="16" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <path id="path_idle_to_processing" d="M 126.58 80.8 L 126.58 128.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <rect id="reg_state_idle" x="97.47" y="32" width="58.21" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_state_validate" x="80" y="197.6" width="93.15" height="48.8" rx="16" ry="16" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_state_idle" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="126.58" y="61.3">Idle</tspan></text>
+  <text id="glyph_state_processing" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="126.57" y="158.1">Processing</tspan></text>
+  <text id="glyph_state_validate" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="126.58" y="226.9">Validate</tspan></text>
+</svg>

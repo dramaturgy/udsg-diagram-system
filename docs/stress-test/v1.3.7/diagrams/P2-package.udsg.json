@@ -1,0 +1,458 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "structure"
+        }
+      }
+    },
+    "regions": {
+      "reg_node_CoreService": {
+        "id": "reg_node_CoreService",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "CoreService",
+          "kind": "class"
+        }
+      },
+      "reg_node_CoreStore": {
+        "id": "reg_node_CoreStore",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "CoreStore",
+          "kind": "class"
+        }
+      },
+      "reg_node_pkg_internal": {
+        "id": "reg_node_pkg_internal",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "strokeDash": "{primitives.border.dash.solid}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "pkg_internal",
+          "kind": "package",
+          "role": "container"
+        }
+      },
+      "reg_pkg_tab_pkg_internal": {
+        "id": "reg_pkg_tab_pkg_internal",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "package_tab",
+          "nodeId": "pkg_internal"
+        }
+      },
+      "reg_node_pkg_core": {
+        "id": "reg_node_pkg_core",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "strokeDash": "{primitives.border.dash.solid}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "pkg_core",
+          "kind": "package",
+          "role": "container"
+        }
+      },
+      "reg_pkg_tab_pkg_core": {
+        "id": "reg_pkg_tab_pkg_core",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "package_tab",
+          "nodeId": "pkg_core"
+        }
+      },
+      "reg_port_pkg_core_api": {
+        "id": "reg_port_pkg_core_api",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {},
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "port",
+          "nodeId": "pkg_core",
+          "portId": "api"
+        }
+      },
+      "reg_node_pkg_ui": {
+        "id": "reg_node_pkg_ui",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}",
+          "strokeDash": "{primitives.border.dash.solid}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "pkg_ui",
+          "kind": "package"
+        }
+      },
+      "reg_pkg_tab_pkg_ui": {
+        "id": "reg_pkg_tab_pkg_ui",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "package_tab",
+          "nodeId": "pkg_ui"
+        }
+      }
+    },
+    "paths": {},
+    "glyphs": {
+      "glyph_node_CoreService": {
+        "id": "glyph_node_CoreService",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "CoreService",
+          "align": "center"
+        }
+      },
+      "glyph_node_CoreStore": {
+        "id": "glyph_node_CoreStore",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "CoreStore",
+          "align": "center"
+        }
+      },
+      "glyph_node_pkg_internal": {
+        "id": "glyph_node_pkg_internal",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "pkg_internal",
+          "align": "center"
+        }
+      },
+      "glyph_node_pkg_core": {
+        "id": "glyph_node_pkg_core",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "pkg_core",
+          "align": "center"
+        }
+      },
+      "glyph_port_pkg_core_api": {
+        "id": "glyph_port_pkg_core_api",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "api",
+          "align": "center"
+        }
+      },
+      "glyph_node_pkg_ui": {
+        "id": "glyph_node_pkg_ui",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "pkg_ui",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_node_CoreService",
+        "type": "contain",
+        "parentRegionId": "reg_node_CoreService",
+        "childIds": [
+          "glyph_node_CoreService"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_node_CoreStore",
+        "type": "contain",
+        "parentRegionId": "reg_node_CoreStore",
+        "childIds": [
+          "glyph_node_CoreStore"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_container_pkg_internal",
+        "type": "contain",
+        "parentRegionId": "reg_node_pkg_internal",
+        "childIds": [
+          "reg_node_CoreService",
+          "reg_node_CoreStore"
+        ],
+        "layout": "free",
+        "align": "start",
+        "paddingToken": "space.xl",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pkg_tab_pkg_internal",
+        "type": "contain",
+        "parentRegionId": "reg_pkg_tab_pkg_internal",
+        "childIds": [
+          "glyph_node_pkg_internal"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_pkg_tab_pkg_internal",
+        "type": "mount",
+        "entityId": "reg_pkg_tab_pkg_internal",
+        "parentRegionId": "reg_node_pkg_internal",
+        "position": "top",
+        "at": 0.5
+      },
+      {
+        "id": "cst_enclose_pkg_tab_pkg_internal",
+        "type": "enclose",
+        "entityId": "reg_pkg_tab_pkg_internal",
+        "targetId": "reg_node_pkg_internal",
+        "axis": "x"
+      },
+      {
+        "id": "cst_contain_container_pkg_core",
+        "type": "contain",
+        "parentRegionId": "reg_node_pkg_core",
+        "childIds": [
+          "reg_node_pkg_internal"
+        ],
+        "layout": "free",
+        "align": "start",
+        "paddingToken": "space.xl",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pkg_tab_pkg_core",
+        "type": "contain",
+        "parentRegionId": "reg_pkg_tab_pkg_core",
+        "childIds": [
+          "glyph_node_pkg_core"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_pkg_tab_pkg_core",
+        "type": "mount",
+        "entityId": "reg_pkg_tab_pkg_core",
+        "parentRegionId": "reg_node_pkg_core",
+        "position": "top",
+        "at": 0.5
+      },
+      {
+        "id": "cst_enclose_pkg_tab_pkg_core",
+        "type": "enclose",
+        "entityId": "reg_pkg_tab_pkg_core",
+        "targetId": "reg_node_pkg_core",
+        "axis": "x"
+      },
+      {
+        "id": "cst_contain_port_pkg_core_api",
+        "type": "contain",
+        "parentRegionId": "reg_port_pkg_core_api",
+        "childIds": [
+          "glyph_port_pkg_core_api"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_port_pkg_core_api",
+        "type": "mount",
+        "entityId": "reg_port_pkg_core_api",
+        "parentRegionId": "reg_node_pkg_core",
+        "position": "left",
+        "at": 0.5
+      },
+      {
+        "id": "cst_contain_pkg_tab_pkg_ui",
+        "type": "contain",
+        "parentRegionId": "reg_pkg_tab_pkg_ui",
+        "childIds": [
+          "glyph_node_pkg_ui"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_pkg_tab_pkg_ui",
+        "type": "mount",
+        "entityId": "reg_pkg_tab_pkg_ui",
+        "parentRegionId": "reg_node_pkg_ui",
+        "position": "top",
+        "at": 0.5
+      },
+      {
+        "id": "cst_enclose_pkg_tab_pkg_ui",
+        "type": "enclose",
+        "entityId": "reg_pkg_tab_pkg_ui",
+        "targetId": "reg_node_pkg_ui",
+        "axis": "x"
+      },
+      {
+        "id": "cst_offset_ui",
+        "type": "offset",
+        "entityId": "reg_node_pkg_ui",
+        "referenceEntityId": "reg_node_pkg_core",
+        "delta": {
+          "dx": 0,
+          "dy": 285
+        }
+      },
+      {
+        "id": "cst_align_pkg",
+        "type": "align",
+        "entityIds": [
+          "reg_node_pkg_ui",
+          "reg_node_pkg_core"
+        ],
+        "axis": "x",
+        "mode": "center"
+      }
+    ]
+  }
+}
