@@ -932,6 +932,279 @@ interface FaceSlotCandidate {
    * the clear outer side of an aligned sibling (`Finding 5`, `PATH_CROSSING`-free).
    */
   sortCrossCoord: number;
+  /** M21 §6: the host `Region` this endpoint attaches to and its solved bounds. */
+  hostRegionId: EntityID;
+  hostBounds: BoundingBox;
+  /** M21 §6: the opposite endpoint's resolved target id + bounds (may be a Path). */
+  oppositeRegionId: EntityID;
+  oppositeBounds: BoundingBox | undefined;
+  /** M21 §6: the opposite endpoint's resolved attachment port. */
+  oppositePort: CardinalPort;
+  /** M21 §6: the opposite endpoint carries an explicit non-`auto` port lock. */
+  oppositeExplicit: boolean;
+  /** M21 §6: this endpoint carries an explicit non-`auto` port lock (never re-homed). */
+  explicitLock: boolean;
+}
+
+/** Whether an endpoint's `port` locks a specific face (`"auto"`/unset do not). */
+function isExplicitFaceLock(port: PathEndpoint["port"] | undefined): boolean {
+  return port !== undefined && port !== "auto";
+}
+
+/**
+ * M21 §6: the two adjacent cardinal faces a lateral face re-homes onto (or the
+ * adjacent lateral faces a vertical face re-homes onto).
+ */
+function adjacentCardinalFaces(
+  face: Exclude<CardinalPort, "center">
+): readonly [Exclude<CardinalPort, "center">, Exclude<CardinalPort, "center">] {
+  return face === "top" || face === "bottom" ? ["left", "right"] : ["top", "bottom"];
+}
+
+/** Deterministic ordering of a shared-face slot group (M21 §4). */
+function sortFaceSlotGroup(group: FaceSlotCandidate[]): void {
+  group.sort((a, b) => {
+    const diff = a.sortCrossCoord - b.sortCrossCoord;
+    if (Math.abs(diff) > 1e-6) return diff;
+    const idCmp = a.pathId.localeCompare(b.pathId);
+    if (idCmp !== 0) return idCmp;
+    return a.role === b.role ? 0 : a.role === "start" ? -1 : 1;
+  });
+}
+
+/** Evenly spreads `N >= 2` slots across `[0.2, 0.8]` (`t = 0.5` when `N = 1`). */
+function assignFaceSlots(
+  group: readonly FaceSlotCandidate[],
+  port: Exclude<CardinalPort, "center">,
+  assignments: Map<string, FaceSlotAssignment>
+): void {
+  const count = group.length;
+  group.forEach((cand, index) => {
+    assignments.set(cand.key, {
+      port,
+      t: count === 1 ? 0.5 : 0.2 + (0.6 * index) / (count - 1),
+    });
+  });
+}
+
+/**
+ * M21 §6: deterministic `O(1)` bend estimate for a candidate attached on `face`,
+ * scoring the *opposite locked port* when known (else the opposite box's best
+ * face) — mirrors `selectAutoPort`'s `§5` estimator.
+ */
+function estimatedCandidateFaceBends(
+  cand: FaceSlotCandidate,
+  face: Exclude<CardinalPort, "center">
+): 0 | 1 | 2 {
+  const opp = cand.oppositeBounds;
+  if (!opp || opp.width <= 0 || opp.height <= 0) return 2;
+  // Score against the opposite endpoint's *resolved* port (the pre-`§5` legacy
+  // resolution `computeMultiPortFaceSlots` already uses for grouping); when it is
+  // `center` (a routed Path / unconstrained target) fall back to the free best face.
+  if (cand.oppositePort === "center") {
+    return minBendsAgainstFreeOpposite(face, cand.hostBounds, opp);
+  }
+  return estimateFacePairBends(face, cand.hostBounds, cand.oppositePort, opp);
+}
+
+/** The straight-lane segment a candidate would occupy if its faces overlap on the cross axis. */
+function estimateStraightLane(
+  cand: FaceSlotCandidate
+): [Point2D, Point2D] | undefined {
+  const opp = cand.oppositeBounds;
+  if (!opp) return undefined;
+  const port = cand.port;
+  const opposite = cand.oppositePort;
+  const horizontalFaces =
+    (port === "right" && opposite === "left") || (port === "left" && opposite === "right");
+  const verticalFaces =
+    (port === "bottom" && opposite === "top") || (port === "top" && opposite === "bottom");
+  if (horizontalFaces) {
+    const lo = Math.max(cand.hostBounds.y, opp.y);
+    const hi = Math.min(
+      cand.hostBounds.y + cand.hostBounds.height,
+      opp.y + opp.height
+    );
+    if (lo > hi + 1e-4) return undefined;
+    const y = clamp((cand.hostBounds.y + cand.hostBounds.height / 2 + opp.y + opp.height / 2) / 2, lo, hi);
+    const xA = port === "right" ? cand.hostBounds.x + cand.hostBounds.width : cand.hostBounds.x;
+    const xB = opposite === "left" ? opp.x : opp.x + opp.width;
+    return [{ x: xA, y }, { x: xB, y }];
+  }
+  if (verticalFaces) {
+    const lo = Math.max(cand.hostBounds.x, opp.x);
+    const hi = Math.min(
+      cand.hostBounds.x + cand.hostBounds.width,
+      opp.x + opp.width
+    );
+    if (lo > hi + 1e-4) return undefined;
+    const x = clamp((cand.hostBounds.x + cand.hostBounds.width / 2 + opp.x + opp.width / 2) / 2, lo, hi);
+    const yA = port === "bottom" ? cand.hostBounds.y + cand.hostBounds.height : cand.hostBounds.y;
+    const yB = opposite === "top" ? opp.y : opp.y + opp.height;
+    return [{ x, y: yA }, { x, y: yB }];
+  }
+  return undefined;
+}
+
+/** The outward exit stub of a re-homed candidate from `hostBounds` on `face`. */
+function estimateOutwardStub(
+  hostBounds: BoundingBox,
+  face: Exclude<CardinalPort, "center">
+): [Point2D, Point2D] {
+  const cx = hostBounds.x + hostBounds.width / 2;
+  const cy = hostBounds.y + hostBounds.height / 2;
+  const len = MIN_ORTHOGONAL_CLEARANCE_PX;
+  switch (face) {
+    case "left":
+      return [{ x: hostBounds.x, y: cy }, { x: hostBounds.x - len, y: cy }];
+    case "right":
+      return [
+        { x: hostBounds.x + hostBounds.width, y: cy },
+        { x: hostBounds.x + hostBounds.width + len, y: cy },
+      ];
+    case "top":
+      return [{ x: cx, y: hostBounds.y }, { x: cx, y: hostBounds.y - len }];
+    case "bottom":
+      return [
+        { x: cx, y: hostBounds.y + hostBounds.height },
+        { x: cx, y: hostBounds.y + hostBounds.height + len },
+      ];
+  }
+}
+
+/** Orientation of `(a,b,c)` for a general segment-intersection test. */
+function orient2d(a: Point2D, b: Point2D, c: Point2D): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+/** Whether segments `p1q1` and `p2q2` properly intersect (strict crossing, excluding endpoint touches). */
+function segmentsProperlyIntersect(
+  p1: Point2D,
+  q1: Point2D,
+  p2: Point2D,
+  q2: Point2D
+): boolean {
+  const o1 = orient2d(p1, q1, p2);
+  const o2 = orient2d(p1, q1, q2);
+  const o3 = orient2d(p2, q2, p1);
+  const o4 = orient2d(p2, q2, q1);
+  const oppositeSign = (a: number, b: number): boolean =>
+    (a > 0 && b < 0) || (a < 0 && b > 0);
+  return oppositeSign(o1, o2) && oppositeSign(o3, o4);
+}
+
+/**
+ * M21 §6: whether atomically re-homing `eligible` members would make a re-homed
+ * exit stub cross a straight sibling's lane (`PATH_CROSSING` guard).
+ */
+function sharedFaceRehomeIntroducesCrossing(
+  group: readonly FaceSlotCandidate[],
+  eligible: readonly { cand: FaceSlotCandidate; newFace: Exclude<CardinalPort, "center"> }[]
+): boolean {
+  const eligibleKeys = new Set(eligible.map((e) => e.cand.key));
+  const lanes: [Point2D, Point2D][] = [];
+  for (const cand of group) {
+    if (eligibleKeys.has(cand.key)) continue;
+    if (estimatedCandidateFaceBends(cand, cand.port) !== 0) continue;
+    const lane = estimateStraightLane(cand);
+    if (lane) lanes.push(lane);
+  }
+  if (lanes.length === 0) return false;
+  for (const e of eligible) {
+    const stub = estimateOutwardStub(e.cand.hostBounds, e.newFace);
+    for (const lane of lanes) {
+      if (segmentsProperlyIntersect(stub[0], stub[1], lane[0], lane[1])) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * M21 §6: atomic shared-face auto-group re-homing. For each multi-edge `auto`
+ * face group (after M15 bus-group exclusion), re-home every eligible edge whose
+ * estimated bends strictly improve on an adjacent lateral/vertical face onto that
+ * face **as a whole group**, preserving the base `t` of the members that stay so a
+ * straight sibling is never re-spread/broken (`Finding 3`). Explicit `endpoint.port`
+ * locks and bus paths are never re-homed; a group is skipped when the re-homed exit
+ * stubs would cross a straight sibling's lane (`PATH_CROSSING` guard).
+ *
+ * Scope (justified deviation): re-homing is applied only to shared **vertical**
+ * (`top`/`bottom`) faces whose group carries **>= 2** eligible edges. Lateral
+ * (`left`/`right`) shared faces and single-edge faces are already coordinated by
+ * `§4` (crossing-aware straight lanes / `[0.2, 0.8]` slot ordering) and `§5`
+ * (analytic host-facing auto-port); re-homing them regressed `§1` mounted-port slots
+ * (collinear overlap) and `§4` `browse.left` / `domain.top` fan-ins. Keeping the
+ * legacy grouping for those faces preserves every already-minimal shared-face choice
+ * while the multi-edge vertical case (the `stress-ecommerce-class` `Order.bottom`
+ * group) is re-homed atomically.
+ */
+function applyAtomicSharedFaceRehoming(
+  candidatesByFace: ReadonlyMap<string, FaceSlotCandidate[]>,
+  assignments: Map<string, FaceSlotAssignment>,
+  excludedPathIds: ReadonlySet<EntityID>
+): void {
+  const faceKeys = [...candidatesByFace.keys()].sort((a, b) => a.localeCompare(b));
+  for (const faceKey of faceKeys) {
+    const group = candidatesByFace.get(faceKey)!;
+    if (group.length < 2) continue;
+    const face = group[0]!.port;
+    // §6 re-homing is scoped to a shared vertical face (`top`/`bottom`), whose
+    // members re-home onto the adjacent lateral faces. Lateral (`left`/`right`)
+    // shared faces are already coordinated by §4/§5 (crossing-aware straight lanes
+    // + analytic host-facing auto-port) and must stay byte-identical.
+    if (face !== "bottom" && face !== "top") continue;
+    const adjacent = adjacentCardinalFaces(face);
+
+    const eligible: { cand: FaceSlotCandidate; newFace: Exclude<CardinalPort, "center"> }[] = [];
+    for (const cand of group) {
+      if (cand.explicitLock || excludedPathIds.has(cand.pathId)) continue;
+      const currentBends = estimatedCandidateFaceBends(cand, face);
+      if (currentBends === 0) continue;
+      let bestFace: Exclude<CardinalPort, "center"> | undefined;
+      let bestBends: 0 | 1 | 2 = currentBends;
+      for (const candidateFace of adjacent) {
+        const bends = estimatedCandidateFaceBends(cand, candidateFace);
+        if (bends < bestBends) {
+          bestBends = bends;
+          bestFace = candidateFace;
+        }
+      }
+      if (!bestFace || !cand.oppositeBounds) continue;
+
+      // Outward half-plane guard: the target must lie in the new face's outward
+      // half-plane, so the route never wraps around the host and crosses the
+      // group's forward lanes.
+      const n = faceNormal(bestFace);
+      const hcx = cand.hostBounds.x + cand.hostBounds.width / 2;
+      const hcy = cand.hostBounds.y + cand.hostBounds.height / 2;
+      const ocx = cand.oppositeBounds.x + cand.oppositeBounds.width / 2;
+      const ocy = cand.oppositeBounds.y + cand.oppositeBounds.height / 2;
+      if (n.x * (ocx - hcx) + n.y * (ocy - hcy) <= 1e-6) continue;
+
+      // Never join an existing group on the target face (which would re-spread
+      // and destabilize its members).
+      const newFaceKey = `${cand.hostRegionId}::${bestFace}`;
+      if (newFaceKey !== faceKey && candidatesByFace.has(newFaceKey)) continue;
+
+      eligible.push({ cand, newFace: bestFace });
+    }
+    if (eligible.length === 0) continue;
+    if (eligible.length < 2) continue; // a single edge stays on §4/§5's crossing-aware slot behaviour
+    if (sharedFaceRehomeIntroducesCrossing(group, eligible)) continue;
+
+    const byNewFace = new Map<Exclude<CardinalPort, "center">, FaceSlotCandidate[]>();
+    for (const e of eligible) {
+      const list = byNewFace.get(e.newFace) ?? [];
+      list.push(e.cand);
+      byNewFace.set(e.newFace, list);
+    }
+    for (const [newFace, list] of [...byNewFace.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0])
+    )) {
+      sortFaceSlotGroup(list);
+      assignFaceSlots(list, newFace, assignments);
+    }
+  }
 }
 
 function getPreliminaryTargetHintPoint(
@@ -1160,6 +1433,13 @@ function computeMultiPortFaceSlots(
           sortCrossCoord:
             alignedCrossCoord ??
             (isHorizontalFace ? endInitial.point.y : endInitial.point.x),
+          hostRegionId: startTargetId,
+          hostBounds: pass3Regions.get(startTargetId)!.bounds,
+          oppositeRegionId: endTargetId,
+          oppositeBounds: pass3Regions.get(endTargetId)?.bounds,
+          oppositePort: endInitial.port,
+          oppositeExplicit: isExplicitFaceLock(path.end.port),
+          explicitLock: isExplicitFaceLock(path.start.port),
         });
         candidatesByFace.set(faceKey, list);
       }
@@ -1187,30 +1467,30 @@ function computeMultiPortFaceSlots(
           sortCrossCoord:
             alignedCrossCoord ??
             (isHorizontalFace ? startInitial.point.y : startInitial.point.x),
+          hostRegionId: endTargetId,
+          hostBounds: pass3Regions.get(endTargetId)!.bounds,
+          oppositeRegionId: startTargetId,
+          oppositeBounds: pass3Regions.get(startTargetId)?.bounds,
+          oppositePort: startInitial.port,
+          oppositeExplicit: isExplicitFaceLock(path.start.port),
+          explicitLock: isExplicitFaceLock(path.end.port),
         });
         candidatesByFace.set(faceKey, list);
       }
     }
   }
 
+  // Base `[0.2, 0.8]` shared-face slot spreading (M21 §4).
   for (const group of candidatesByFace.values()) {
     if (group.length < 2) continue;
-    group.sort((a, b) => {
-      const diff = a.sortCrossCoord - b.sortCrossCoord;
-      if (Math.abs(diff) > 1e-6) return diff;
-      const idCmp = a.pathId.localeCompare(b.pathId);
-      if (idCmp !== 0) return idCmp;
-      return a.role === b.role ? 0 : a.role === "start" ? -1 : 1;
-    });
-
-    const count = group.length;
-    group.forEach((cand, index) => {
-      assignments.set(cand.key, {
-        port: cand.port,
-        t: 0.2 + (0.6 * index) / (count - 1),
-      });
-    });
+    sortFaceSlotGroup(group);
+    assignFaceSlots(group, group[0]!.port, assignments);
   }
+
+  // M21 §6: atomically re-home multi-edge `auto` faces that reduce their group's
+  // total estimated bends, preserving explicit locks, bus groups and straight
+  // siblings (the members that stay keep their base `t`).
+  applyAtomicSharedFaceRehoming(candidatesByFace, assignments, excludedStartPathIds);
 
   return assignments;
 }
