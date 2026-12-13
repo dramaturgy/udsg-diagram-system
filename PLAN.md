@@ -2502,6 +2502,8 @@ Implement Milestone-23 across **five self-contained, single-mechanism sessions**
 
 **Gate (`v1.3.6`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **42 files / 385 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` clean — all **12** goldens byte-identical).
 
+**Drift audit (post-§2, commit `0dcb36e`):** Verified versions (all `v1.3.6`), macro & `LayoutWarningCode` enumerations, `udsg.schema.json`, MCP/CLI surfaces, `.claude-plugin/plugin.json`, `opencode.json`, `README.md`, and the `examples/` goldens are all consistent with the built `dist/`; the plugin bundle re-builds byte-identically. Refreshed two stale `pass2-fields.ts` docstrings (`evaluateFieldAlignments` + the Pass-2 entry summary) that under-described `topological` `AlignConstraint` support. The `§5`-scoped doc sync (`skills/universal-diagram/references/udsg-spec.md` §4.B.7, `docs/architecture-note.md` §6 item 2, and the `v1.3.7` headers) remains intentionally deferred to Session 5.
+
 - **Pass A `AlignConstraint` evaluation (`solveTopologicalField` — after `evaluateFieldIntervals` & `evaluateFieldOffsets`, before `wrapFreeGroupContainers`):**
   - Collect `fieldRegionIdSet` (`new Set(fieldRegions.map(r => r.id))`) and partition field `AlignConstraint`s (`entityIds` resolving within `field.id`):
     - Pass A handles `AlignConstraint`s whose resolved movable entities contain **no** `freeGroupIds` (leaving `freeGroupId` wrappers for `§3` Pass B).
