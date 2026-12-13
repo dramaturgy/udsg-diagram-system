@@ -289,12 +289,14 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       expect(skillMd).toContain(warningCode);
     }
 
-    // (i) Documents resolved solver semantics (offset anchor, port precedence, t, route cost, align/column)
+    // (i) Documents resolved solver semantics (offset anchor, port precedence, t, face selection vs. routing cost, align/column)
     expect(skillMd).toContain("OffsetConstraint");
     expect(skillMd).toMatch(/top-left → top-left/);
     expect(skillMd).toContain("PathEndpoint.t");
     expect(skillMd).toContain('diamond cardinal ports pin to the sharp vertex at `t = 0.5`');
-    expect(skillMd).toMatch(/Manhattan distance \+ 24px per bend/);
+    // auto-port face selection (bend-aware estimator) is distinct from the H/V channel A* routing cost
+    expect(skillMd).toMatch(/face selection[^\n]*lowest-bend face/i);
+    expect(skillMd).toMatch(/routing cost[^\n]*Manhattan distance \+ 24px per bend/);
     expect(skillMd).toMatch(/10px border clearance/);
     expect(skillMd).toMatch(/is additive/i);
     expect(skillMd).toContain("AlignConstraint");
@@ -308,7 +310,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.4", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.3.5", () => {
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
@@ -317,7 +319,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.4`");
+      expect(doc).toContain("`v1.3.5`");
     }
   });
 
@@ -406,8 +408,9 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(specMd).toContain(
       "diamond cardinal ports stay pinned to the sharp rhombus vertices at `t = 0.5`"
     );
-    // (d) Auto-port selection cost heuristic (bends, Manhattan distance, border clearance)
+    // (d) Auto-port selection (analytic face-pair bend estimator) vs. H/V channel A* routing cost
     expect(specMd).toMatch(/Auto-port selection & route cost/);
+    expect(specMd).toMatch(/analytic face-pair bend estimator/);
     expect(specMd).toMatch(
       /Manhattan distance \+ a 24px penalty per direction change/
     );
