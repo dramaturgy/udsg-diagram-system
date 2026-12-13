@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit) · `4a11212` (Session 4: `§4`) · `6963c89` (Session 4 doc-drift audit)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2362,7 +2362,7 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 #### 4. Dagre Outward-Overhang Extent Padding (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 4] | status: DONE
 
-**Commit:** `4a11212` (implementation + tests)
+**Commit:** `4a11212` (implementation + tests) · `6963c89` (doc-drift audit)
 
 **Delivered:** `solveTopologicalField` (`packages/solver/pass2-fields.ts`) now indexes every `MountConstraint` by host and computes each Dagre node's per-side **outward** port overhang via the existing `outwardMountOverhang` helper (the mirror of Pass-1's inward reserve and §2's free-wrapper fold). Every regular Dagre node is registered with `width: dagreW + outLeft + outRight`, `height: measured.height + outTop + outBottom`, and each `free`-container cluster carries its outward overhang on its declared Dagre node size (nominal for layout — Dagre derives a compound cluster's footprint from its child nodes). When initializing `regionBounds` from the solved Dagre center, the measured body is shifted back by `(outLeft - outRight) / 2` on `x` and `(outTop - outBottom) / 2` on `y` so the host border — and therefore each straddling port — stays exactly where `evaluateFieldMounts` pins it while `ranksep`/`nodesep` keeps a full `>= 48px` clear lane. No changes to diagnostics, docs, or version (`v1.3.5` retained).
 
