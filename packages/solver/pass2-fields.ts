@@ -894,12 +894,14 @@ function solveLongestPathDAG(
 }
 
 /**
- * Max outward mount overhang per face for a host `Region` (Milestone-22 §2). A
- * mounted `Region` (`MountConstraint.entityId`) straddles its host edge and
+ * Max outward mount overhang per face for a host `Region` (Milestone-22 §2, §4).
+ * A mounted `Region` (`MountConstraint.entityId`) straddles its host edge and
  * extends `mountSize/2 ± offset` outward — the mirror of Pass-1's reserved
- * inward intrusion. The `free` wrapper expands each child's box by these
- * overhangs so child ports are enclosed inside the container instead of
- * spilling past its border or over a sibling.
+ * inward intrusion. Two Pass-2 consumers use it: `wrapFreeGroupContainers` (§2)
+ * expands each child's box by these overhangs so child ports are enclosed inside
+ * the container instead of spilling past its border or over a sibling, and
+ * `solveTopologicalField` (§4) adds them to a Dagre node's declared extent so
+ * `ranksep`/`nodesep` keeps a `>= 48px` lane around a straddling port.
  */
 function outwardMountOverhang(
   regionId: EntityID,
@@ -1264,9 +1266,11 @@ function solveTopologicalField(
     const measured = pass1.regions.get(region.id)!;
     // §4: reserve the host's per-side outward port overhang in its Dagre
     // footprint so `ranksep`/`nodesep` keeps `>= 48px` between opposing ports.
-    // `free` containers are compound clusters whose Dagre size is derived from
-    // their children, so the inflated size is carried for symmetry but the
-    // outward reserve is realized through `extraGroupPad` / wrapper expansion.
+    // A `free` container is a compound cluster: Dagre derives its footprint from
+    // its child nodes, so the declared cluster size is not used for layout (its
+    // border ports clear adjacent ranks via the §2 wrapper expansion plus the
+    // `extraGroupPad` group spacing). The overhang is still carried so the
+    // reservation stays uniform across node kinds.
     const overhang = outwardOverhangOf(region.id);
     overhangByRegion.set(region.id, overhang);
     if (freeGroupIds.has(region.id)) {

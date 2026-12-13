@@ -525,7 +525,8 @@ describe("Milestone-22 §3 — same-edge multi-mount span & spacing", () => {
 // `height + outTop + outBottom`) and shifts the measured body back by
 // `(outLeft - outRight) / 2` / `(outTop - outBottom) / 2` so the host border —
 // and therefore each straddling port — stays put while Dagre keeps a full
-// `48px` clear lane. `free` containers carry the inflated footprint too.
+// `48px` clear lane. `free` containers carry the inflated footprint too (their
+// compound-cluster Dagre size is child-derived, so it is nominal for layout).
 // ============================================================================
 
 /** Finding 6 (TB): a labeled `bottom` port feeding the next rank. */
