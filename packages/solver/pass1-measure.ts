@@ -956,9 +956,10 @@ export function runPass1Measure(
     // can re-apply the reserve by the same amount — a `stack_v`/`stack_h`/`grid`
     // host shifts its contained-child inner box per-side (`positionContainedChildren`),
     // a `free` host expands its four edges per-side (`wrapFreeGroupContainers`), so
-    // content stays put and the host expands just enough to clear the port.
-    // Perpendicular faces are never bloated. Mounted dimensions are measured first
-    // (cycle-guarded via `visiting`).
+    // content stays put and the host expands just enough to clear the port. This
+    // per-side reserve never bloats a perpendicular face — only the §3 same-edge
+    // span floor below extends a face's *length*. Mounted dimensions are measured
+    // first (cycle-guarded via `visiting`).
     let mountInsets: { left: number; right: number; top: number; bottom: number } | undefined;
     let minMountWidth = 0;
     let minMountHeight = 0;

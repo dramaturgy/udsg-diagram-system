@@ -3687,6 +3687,8 @@ function positionContainedChildren(
  * child (those were skipped by the per-field `evaluateFieldMounts`) and
  * translates any contained descendants of the mounted Region by the same
  * `(dx, dy)` so ports mounted on contained children track their final positions.
+ * Coincident/nearly-equal `at` clusters on one face are spread here exactly as in
+ * `evaluateFieldMounts` (§3).
  */
 function repositionContainedParentMounts(
   sceneGraph: UniversalDiagramSceneGraph,
