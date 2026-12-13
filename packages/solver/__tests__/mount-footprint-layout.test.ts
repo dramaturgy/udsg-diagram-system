@@ -16,8 +16,9 @@ import {
 // `evaluateFieldMounts` straddles every mounted `Region` on its host edge
 // *after* Pass-1 containment sizing. A wide labeled `left`/`right` port therefore
 // intrudes `mountW/2 ± offset` inward over the host's own header/name content
-// (Finding 6A) with zero `LABEL_OVERLAP` warnings (the detector only checks
-// Path-anchored labels). §1 reserves that per-side inward intrusion in Pass 1
+// (Finding 6A) with zero `LABEL_OVERLAP` warnings (the detector only inspected
+// Path-anchored labels until §5 added the scoped mounted-port/host-glyph check).
+// §1 reserves that per-side inward intrusion in Pass 1
 // (`MeasuredRegion.mountInsets`, growing the host outward by
 // `max(0, inward + space.xs - declaredPad)` on the intruded faces) and shifts the
 // `stack_v` / `stack_h` / `grid` contained-child inner box back by the same

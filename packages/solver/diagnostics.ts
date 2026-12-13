@@ -966,9 +966,10 @@ export function detectMountedPortGlyphOverlaps(
 
 /**
  * Computes solver-level layout warnings after Pass 4 has routed all Paths and placed
- * all anchored Glyphs. Label-collision warnings (`LABEL_OVERLAP`, `LABEL_ON_HAIRLINE`)
- * are emitted inside Pass 4 where the avoidance context is still available; this
- * function covers the remaining path-geometry diagnostics.
+ * all anchored Glyphs. Anchored-label collision warnings (`LABEL_OVERLAP`,
+ * `LABEL_ON_HAIRLINE`) are emitted inside Pass 4 where the avoidance context is still
+ * available; this function covers the remaining path-geometry diagnostics plus the
+ * mounted-port/host-glyph `LABEL_OVERLAP` check (which needs no Pass-4 context).
  */
 export function detectPostLayoutWarnings(
   sceneGraph: UniversalDiagramSceneGraph,
