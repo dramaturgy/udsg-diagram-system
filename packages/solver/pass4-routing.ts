@@ -606,6 +606,190 @@ function softFaceAvoidT(
   return undefined;
 }
 
+/** A cardinal (non-`center`) attachment face. */
+type CardinalFace = Exclude<CardinalPort, "center">;
+
+/** The four cardinal faces in a fixed deterministic order (for stable tie-breaks). */
+const CARDINAL_FACES: readonly CardinalFace[] = ["top", "bottom", "left", "right"];
+
+/** Outward unit normal of a cardinal face. */
+function faceNormal(face: CardinalFace): Point2D {
+  switch (face) {
+    case "left":
+      return { x: -1, y: 0 };
+    case "right":
+      return { x: 1, y: 0 };
+    case "top":
+      return { x: 0, y: -1 };
+    case "bottom":
+      return { x: 0, y: 1 };
+  }
+}
+
+function faceIsHorizontal(face: CardinalFace): boolean {
+  return face === "left" || face === "right";
+}
+
+/** Cross-axis attachment interval of a face (`y` span for lateral faces, `x` span otherwise). */
+function faceCrossInterval(face: CardinalFace, b: BoundingBox): [number, number] {
+  return faceIsHorizontal(face) ? [b.y, b.y + b.height] : [b.x, b.x + b.width];
+}
+
+/** Whether two cross-axis intervals overlap (touching counts, mirroring the §3 lane test). */
+function crossIntervalsOverlap(
+  a: [number, number],
+  b: [number, number],
+  eps = 1e-4
+): boolean {
+  return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) >= -eps;
+}
+
+/**
+ * M21 §5: whether an orthogonal face pair (one horizontal, one vertical) forms an
+ * L-quadrant match — a single-bend route that exits the horizontal face, turns once,
+ * and enters the vertical face from outside without crossing either box.
+ */
+function orthogonalLMatch(
+  faceA: CardinalFace,
+  boxA: BoundingBox,
+  faceB: CardinalFace,
+  boxB: BoundingBox
+): boolean {
+  const aHorizontal = faceIsHorizontal(faceA);
+  const hFace = aHorizontal ? faceA : faceB;
+  const hBox = aHorizontal ? boxA : boxB;
+  const vFace = aHorizontal ? faceB : faceA;
+  const vBox = aHorizontal ? boxB : boxA;
+
+  // The horizontal run sits at the horizontal face's cross coordinate; it must clear
+  // the vertical face's box on the approach side (`top` ⇒ above, `bottom` ⇒ below).
+  const clearsVertically =
+    vFace === "top"
+      ? hBox.y <= vBox.y + 1e-4
+      : hBox.y + hBox.height >= vBox.y + vBox.height - 1e-4;
+  if (!clearsVertically) return false;
+
+  // A turning `x` must exist inside the vertical face's span, outward from the
+  // horizontal face, so the L never doubles back.
+  const hx = hFace === "right" ? hBox.x + hBox.width : hBox.x;
+  return hFace === "right"
+    ? vBox.x + vBox.width >= hx - 1e-4
+    : vBox.x <= hx + 1e-4;
+}
+
+/**
+ * M21 §5: deterministic `O(1)` analytic orthogonal bend estimate between two
+ * attachment faces:
+ *   - `0` = opposing faces (`right↔left` / `top↔bottom`) that point at each other
+ *     with a clear cross-axis overlap (straight lane);
+ *   - `1` = orthogonal faces forming an L-quadrant match (single bend);
+ *   - `2` = detour (same-direction parallel, reversed opposing, or non-matching L).
+ */
+function estimateFacePairBends(
+  faceA: CardinalFace,
+  boxA: BoundingBox,
+  faceB: CardinalFace,
+  boxB: BoundingBox
+): 0 | 1 | 2 {
+  const aHorizontal = faceIsHorizontal(faceA);
+  const bHorizontal = faceIsHorizontal(faceB);
+
+  if (aHorizontal === bHorizontal) {
+    if (faceA !== oppositeCardinalPort(faceB)) return 2;
+    const forward = aHorizontal
+      ? faceA === "right"
+        ? boxA.x + boxA.width <= boxB.x + 1e-4
+        : boxA.x >= boxB.x + boxB.width - 1e-4
+      : faceA === "bottom"
+        ? boxA.y + boxA.height <= boxB.y + 1e-4
+        : boxA.y >= boxB.y + boxB.height - 1e-4;
+    if (
+      forward &&
+      crossIntervalsOverlap(faceCrossInterval(faceA, boxA), faceCrossInterval(faceB, boxB))
+    ) {
+      return 0;
+    }
+    return 2;
+  }
+
+  return orthogonalLMatch(faceA, boxA, faceB, boxB) ? 1 : 2;
+}
+
+/** Lowest bend estimate for `face` against a free opposite box (its best face). */
+function minBendsAgainstFreeOpposite(
+  face: CardinalFace,
+  b: BoundingBox,
+  oppositeBox: BoundingBox
+): 0 | 1 | 2 {
+  let min: 0 | 1 | 2 = 2;
+  for (const g of CARDINAL_FACES) {
+    const bends = estimateFacePairBends(face, b, g, oppositeBox);
+    if (bends < min) min = bends;
+  }
+  return min;
+}
+
+/**
+ * M21 §5: deterministic bend-aware auto-port selection, replacing the pure
+ * `|dx| / width` vs. `|dy| / height` tie-breaker. Prefers the host-facing face when
+ * the boxes overlap perpendicularly (wide/short `folded_corner` notes), selects the
+ * lower-bend lateral/vertical entry on anisotropic diagonal targets (wide/short
+ * `PaymentGateway`), and scores candidate faces against an already-locked opposite
+ * port so a `right -> top` 1-bend L strictly beats a `right -> left` 2-bend Z on a
+ * below-right disjoint-`y` target (`class-model` `path_rel_implements`).
+ *
+ * The pre-§5 `normX`/`normY` heuristic is retained as the tie-breaker among
+ * equal-bend faces, so every port choice that is already minimal is preserved. When
+ * no opposite box is available (e.g. a routed-Path opposite endpoint) the legacy
+ * heuristic is used unchanged.
+ */
+function selectAutoPort(
+  b: BoundingBox,
+  centroid: Point2D,
+  oppositeHint: Point2D,
+  opposite?: { port?: CardinalPort; bounds?: BoundingBox }
+): CardinalPort {
+  const dx = oppositeHint.x - centroid.x;
+  const dy = oppositeHint.y - centroid.y;
+  const normX = Math.abs(dx) / Math.max(16, b.width);
+  const normY = Math.abs(dy) / Math.max(16, b.height);
+  const legacyPort: CardinalFace =
+    normX > normY ? (dx >= 0 ? "right" : "left") : dy >= 0 ? "bottom" : "top";
+
+  const oppositeBox = opposite?.bounds;
+  if (!oppositeBox || oppositeBox.width <= 0 || oppositeBox.height <= 0) {
+    return legacyPort;
+  }
+
+  const oppositePort =
+    opposite?.port && opposite.port !== "center" ? opposite.port : undefined;
+  const bendsFor = (face: CardinalFace): 0 | 1 | 2 =>
+    oppositePort
+      ? estimateFacePairBends(face, b, oppositePort, oppositeBox)
+      : minBendsAgainstFreeOpposite(face, b, oppositeBox);
+
+  let bestBends: 0 | 1 | 2 = 2;
+  for (const face of CARDINAL_FACES) {
+    const bends = bendsFor(face);
+    if (bends < bestBends) bestBends = bends;
+  }
+
+  const candidates = CARDINAL_FACES.filter((face) => bendsFor(face) === bestBends);
+  if (candidates.includes(legacyPort)) return legacyPort;
+
+  let chosen = candidates[0]!;
+  let bestAlign = -Infinity;
+  for (const face of candidates) {
+    const n = faceNormal(face);
+    const align = n.x * dx + n.y * dy;
+    if (align > bestAlign) {
+      bestAlign = align;
+      chosen = face;
+    }
+  }
+  return chosen;
+}
+
 function resolveEndpointPointAndPort(
   endpoint: PathEndpoint,
   resolvedTargetId: EntityID,
@@ -618,7 +802,8 @@ function resolveEndpointPointAndPort(
   softAvoid?: {
     boundsByHost: ReadonlyMap<EntityID, readonly BoundingBox[]>;
     clearance: number;
-  }
+  },
+  opposite?: { port?: CardinalPort; bounds?: BoundingBox }
 ): { point: Point2D; port: CardinalPort } {
   const reg = pass3Regions.get(resolvedTargetId);
   if (reg) {
@@ -641,15 +826,9 @@ function resolveEndpointPointAndPort(
       else if (oppositeHint.y > reg.centroid.y + 1e-3) port = "bottom";
       else port = "bottom";
     } else {
-      const dx = oppositeHint.x - reg.centroid.x;
-      const dy = oppositeHint.y - reg.centroid.y;
-      const normX = Math.abs(dx) / Math.max(16, b.width);
-      const normY = Math.abs(dy) / Math.max(16, b.height);
-      if (normX > normY) {
-        port = dx >= 0 ? "right" : "left";
-      } else {
-        port = dy >= 0 ? "bottom" : "top";
-      }
+      // M21 §5: bend-aware analytic auto-port selection (with the pre-§5
+      // `normX`/`normY` heuristic retained as the equal-bend tie-breaker).
+      port = selectAutoPort(b, reg.centroid, oppositeHint, opposite);
     }
 
     if (port === "center" || (b.width <= 0 && b.height <= 0)) {
@@ -3964,7 +4143,11 @@ function computeSharedTrunkGroups(
       endHint,
       axial,
       pass3.regions,
-      emptyPaths
+      emptyPaths,
+      undefined,
+      undefined,
+      undefined,
+      { bounds: pass3.regions.get(endTargetId)?.bounds }
     );
     const endAttach = resolveEndpointPointAndPort(
       path.end,
@@ -3972,7 +4155,14 @@ function computeSharedTrunkGroups(
       startAttach.point,
       axial,
       pass3.regions,
-      emptyPaths
+      emptyPaths,
+      undefined,
+      undefined,
+      undefined,
+      {
+        port: startAttach.port,
+        bounds: pass3.regions.get(startTargetId)?.bounds,
+      }
     );
 
     if (pass3.regions.has(startTargetId) && startAttach.port !== "center") {
@@ -4467,7 +4657,8 @@ export function runPass4Routing(
       routedPaths,
       mountStartPort ?? arcStartOverride ?? startSlot?.port,
       startSlot?.t,
-      softAvoid
+      softAvoid,
+      { bounds: pass3.regions.get(endTargetId)?.bounds }
     );
     const mountEndPort =
       !path.end.port || path.end.port === "auto"
@@ -4487,7 +4678,11 @@ export function runPass4Routing(
       routedPaths,
       mountEndPort ?? arcEndOverride ?? endSlot?.port,
       endSlot?.t,
-      softAvoid
+      softAvoid,
+      {
+        port: startAttach.port,
+        bounds: pass3.regions.get(startTargetId)?.bounds,
+      }
     );
 
     const startPt = startAttach.point;
