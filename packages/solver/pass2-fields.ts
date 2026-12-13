@@ -566,10 +566,12 @@ function evaluateFieldEncloses(
 }
 
 /**
- * Evaluates `AlignConstraint`s after `TrackConstraint` / `DistributeConstraint`
- * placement by snapping each group's target Regions to the `entityIds[0]`
- * reference anchor along `axis` (`"start"`, `"center"`, or `"end"`), preserving
- * axes already bound by an `IntervalConstraint` (Guardrail #2).
+ * Evaluates `AlignConstraint`s by snapping each group's movable Regions to the
+ * `entityIds[0]` reference anchor along `axis` (`"start"`, `"center"`, or
+ * `"end"`), preserving axes already bound by an `IntervalConstraint`
+ * (Guardrail #2). Invoked after `track` / `distribute` / `interval` / `offset`
+ * placement in `solveTrackField`, `solveCartesianField`, and
+ * `solveTopologicalField`.
  *
  * When the anchor entity is not resolvable (or is otherwise unsolvable here),
  * the movable group's union bounding span becomes the fallback reference.
@@ -3874,7 +3876,8 @@ function repositionContainedParentMounts(
 /**
  * Pass 2 — Field & Spatial Constraint Solve:
  * Solves `topological`, `track`, `cartesian`, and `polar` Fields, evaluates
- * `TrackConstraint`, `DistributeConstraint`, `IntervalConstraint`, and `OffsetConstraint`
+ * `TrackConstraint`, `DistributeConstraint`, `IntervalConstraint`, `OffsetConstraint`,
+ * `HierarchyConstraint`, `AlignConstraint`, `MountConstraint`, and `EncloseConstraint`
  * (preserving interval-locked axes), and places `ContainConstraint` children.
  *
  * All `AnchorConstraint`s are strictly deferred to Pass 4 (after Pass 3 materializes
