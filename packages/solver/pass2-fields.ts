@@ -1072,6 +1072,223 @@ function wrapFreeGroupContainers(
   }
 }
 
+interface MountOverhangBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * Milestone-23 §4 — guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+ *
+ * Even though Dagre's Brandes–Köpf pass aligns most simple `1 ↔ 1` pairs, M22's
+ * asymmetric `(outLeft - outRight) / 2` body compensation, `free` container
+ * expansions, or multi-branch skews can still leave a `1 ↔ 1` cross-rank pair with
+ * disjoint cross-axis intervals (`crossOverlap <= 0`), forcing Pass 4 into `1–2`
+ * bend Z-routes (Finding B). This helper snaps the *target* `v` of an eligible
+ * cross-rank `1 ↔ 1` edge onto its *source* `u` along the field's `crossAxis`,
+ * bounded by `K = 4` deterministic ID-sorted passes so multi-hop `u -> v -> w`
+ * chains propagate cleanly, and only when the shift keeps `>= baseNodeSep`
+ * clearance from same-rank peers (each expanded by its M22 outward port overhang).
+ *
+ * Eligibility (Decision #2 — *disjoint-face auto* only):
+ * - `outDeg(u) === 1 && inDeg(v) === 1`, counting `fieldPaths` excluding self-loops.
+ * - Excludes paths with an explicit perpendicular `start.port` / `end.port` lock
+ *   (Decision #3 — keep perpendicular L-routes), an explicit `start.t` / `end.t`,
+ *   or `waypoints?.length > 0`; and any edge whose raw endpoint targets a mounted
+ *   sub-`Region` (so `pu@0.9 -> pv@0.1` never drags host cards).
+ * - `u` and `v` must live in `field.id`, be top-level Dagre nodes (not
+ *   `freeGroupIds` / `nonFreeContainedRegionIds` / `mountedEntityIds` /
+ *   `bridgeNodeIds`), not be `intervalLockedAxes`-locked on `crossAxis`, share the
+ *   same `free` container parent (or both be top-level), and have `v` unbound by an
+ *   explicit `AlignConstraint` on `crossAxis`.
+ * - `u` / `v` rank intervals must be strictly separated (`<= 0`) and their
+ *   cross-axis intervals disjoint (`<= 0`) — already-overlapping faces stay
+ *   untouched.
+ *
+ * Pure, synchronous, byte-deterministic, zero input mutation (only solved
+ * `regionBounds` is adjusted, exactly like the surrounding Pass-2 passes).
+ */
+function straightenTopologicalChains(
+  field: Field,
+  fieldRegions: readonly Region[],
+  fieldPaths: readonly Path[],
+  regionBounds: Map<EntityID, BoundingBox>,
+  intervalLockedAxes: ReadonlyMap<EntityID, Set<"x" | "y">>,
+  mountedEntityIds: ReadonlySet<EntityID>,
+  freeGroupIds: ReadonlySet<EntityID>,
+  nonFreeContainedRegionIds: ReadonlySet<EntityID>,
+  bridgeNodeIds: ReadonlySet<EntityID>,
+  mountParentOf: ReadonlyMap<EntityID, EntityID>,
+  freeParentOf: ReadonlyMap<EntityID, EntityID>,
+  outwardOverhangOf: (id: EntityID) => MountOverhangBox,
+  alignLockedCross: ReadonlySet<EntityID>,
+  baseNodeSep: number,
+  spaceXs: number
+): void {
+  const direction = field.direction ?? "TB";
+  const rankAxis: "x" | "y" =
+    direction === "LR" || direction === "RL" ? "x" : "y";
+  const crossAxis: "x" | "y" = rankAxis === "x" ? "y" : "x";
+
+  const centerOf = (box: BoundingBox, axis: "x" | "y"): number =>
+    axis === "x" ? box.x + box.width / 2 : box.y + box.height / 2;
+  const endOf = (box: BoundingBox, axis: "x" | "y"): number =>
+    axis === "x" ? box.x + box.width : box.y + box.height;
+  // Signed interval overlap along `axis` (`> 0` overlap, `<= 0` gap of `-overlap`).
+  const axisOverlap = (
+    a: BoundingBox,
+    b: BoundingBox,
+    axis: "x" | "y"
+  ): number => Math.min(endOf(a, axis), endOf(b, axis)) - Math.max(a[axis], b[axis]);
+
+  const resolveTarget = (id: EntityID): EntityID => {
+    let cursor = id;
+    const seen = new Set<EntityID>();
+    while (mountParentOf.has(cursor) && !seen.has(cursor)) {
+      seen.add(cursor);
+      cursor = mountParentOf.get(cursor)!;
+    }
+    return cursor;
+  };
+
+  // Eligible candidate edge set: `1 ↔ 1` chain edges only. Explicit port/t locks
+  // (Decision #3), waypoints, self-loops, and mounted-port-targeted edges are
+  // excluded so they never influence degree counts nor get straightened.
+  interface ChainEdge {
+    pathId: EntityID;
+    u: EntityID;
+    v: EntityID;
+  }
+  const edges: ChainEdge[] = [];
+  for (const path of fieldPaths) {
+    const startPort = path.start.port;
+    const endPort = path.end.port;
+    if (
+      (startPort !== undefined && startPort !== "auto") ||
+      (endPort !== undefined && endPort !== "auto")
+    ) {
+      continue;
+    }
+    if (path.start.t !== undefined || path.end.t !== undefined) continue;
+    if (path.waypoints && path.waypoints.length > 0) continue;
+    const rawStart = path.start.targetIds[0];
+    const rawEnd = path.end.targetIds[0];
+    if (rawStart === undefined || rawEnd === undefined) continue;
+    if (mountedEntityIds.has(rawStart) || mountedEntityIds.has(rawEnd)) continue;
+    const u = resolveTarget(rawStart);
+    const v = resolveTarget(rawEnd);
+    if (u === v) continue; // self-loop never inflates degree counts
+    edges.push({ pathId: path.id, u, v });
+  }
+  if (edges.length === 0) return;
+
+  const outDeg = new Map<EntityID, number>();
+  const inDeg = new Map<EntityID, number>();
+  for (const e of edges) {
+    outDeg.set(e.u, (outDeg.get(e.u) ?? 0) + 1);
+    inDeg.set(e.v, (inDeg.get(e.v) ?? 0) + 1);
+  }
+
+  // Memoized outward port overhang (M22) per region.
+  const overhangCache = new Map<EntityID, MountOverhangBox>();
+  const overhangOf = (id: EntityID): MountOverhangBox => {
+    let over = overhangCache.get(id);
+    if (!over) {
+      over = outwardOverhangOf(id);
+      overhangCache.set(id, over);
+    }
+    return over;
+  };
+  const expandedBox = (id: EntityID): BoundingBox | undefined => {
+    const box = regionBounds.get(id);
+    if (!box) return undefined;
+    const over = overhangOf(id);
+    return {
+      x: box.x - over.left,
+      y: box.y - over.top,
+      width: box.width + over.left + over.right,
+      height: box.height + over.top + over.bottom,
+    };
+  };
+
+  const isEligible = (edge: ChainEdge): boolean => {
+    const { u, v } = edge;
+    if ((outDeg.get(u) ?? 0) !== 1 || (inDeg.get(v) ?? 0) !== 1) return false;
+    if (freeGroupIds.has(u) || freeGroupIds.has(v)) return false;
+    if (nonFreeContainedRegionIds.has(u) || nonFreeContainedRegionIds.has(v))
+      return false;
+    if (mountedEntityIds.has(u) || mountedEntityIds.has(v)) return false;
+    if (bridgeNodeIds.has(u) || bridgeNodeIds.has(v)) return false;
+    if (
+      intervalLockedAxes.get(u)?.has(crossAxis) ||
+      intervalLockedAxes.get(v)?.has(crossAxis)
+    ) {
+      return false;
+    }
+    if (alignLockedCross.has(v)) return false;
+    if (freeParentOf.get(u) !== freeParentOf.get(v)) return false;
+    const bu = regionBounds.get(u);
+    const bv = regionBounds.get(v);
+    if (!bu || !bv) return false;
+    if (axisOverlap(bu, bv, rankAxis) > 0) return false;
+    if (axisOverlap(bu, bv, crossAxis) > 0) return false;
+    return true;
+  };
+
+  // M22-inclusive clearance: reject a shift that would bring `v`'s overhang-expanded
+  // footprint within `< baseNodeSep` of a same-rank peer's expanded footprint.
+  const isShiftClear = (vId: EntityID, shift: number): boolean => {
+    const base = regionBounds.get(vId);
+    if (!base) return false;
+    const over = overhangOf(vId);
+    const shifted: BoundingBox = {
+      x: base.x - over.left,
+      y: base.y - over.top,
+      width: base.width + over.left + over.right,
+      height: base.height + over.top + over.bottom,
+    };
+    shifted[crossAxis] += shift;
+    for (const peer of fieldRegions) {
+      const p = peer.id;
+      if (p === vId) continue;
+      if (
+        nonFreeContainedRegionIds.has(p) ||
+        mountedEntityIds.has(p) ||
+        freeGroupIds.has(p)
+      ) {
+        continue;
+      }
+      const pBox = expandedBox(p);
+      if (!pBox) continue;
+      // Only same-rank neighbours (within `space.xs` along the rank axis) interact.
+      if (axisOverlap(pBox, shifted, rankAxis) <= -spaceXs) continue;
+      if (axisOverlap(pBox, shifted, crossAxis) > -baseNodeSep) return false;
+    }
+    return true;
+  };
+
+  const K = 4;
+  const sortedEdges = [...edges].sort((a, b) =>
+    a.pathId.localeCompare(b.pathId)
+  );
+  for (let pass = 0; pass < K; pass++) {
+    let changed = false;
+    for (const edge of sortedEdges) {
+      if (!isEligible(edge)) continue;
+      const bu = regionBounds.get(edge.u)!;
+      const bv = regionBounds.get(edge.v)!;
+      const shift = centerOf(bu, crossAxis) - centerOf(bv, crossAxis);
+      if (shift === 0) continue;
+      if (!isShiftClear(edge.v, shift)) continue;
+      bv[crossAxis] += shift;
+      changed = true;
+    }
+    if (!changed) break;
+  }
+}
+
 // ============================================================================
 // MODE 1: TOPOLOGICAL FIELD SOLVER (@dagrejs/dagre)
 // ============================================================================
@@ -1592,6 +1809,57 @@ function solveTopologicalField(
         ...freeGroupIds,
         ...outOfFieldIds,
       ])
+    );
+  }
+
+  // §4 (M23): guarded disjoint-face `1 ↔ 1` cross-rank straightening. Runs after
+  // the authoritative Pass-A `AlignConstraint` snap (so it never fights an explicit
+  // align) and before `wrapFreeGroupContainers` (so wrappers/mounts/encloses adapt
+  // to the straightened geometry). Eligible `1 ↔ 1` cross-rank pairs whose faces
+  // are disjoint snap their target center onto their source center along the field
+  // `crossAxis`, bounded by M22 outward-port-overhang peer clearance.
+  {
+    const spaceXs = resolver.resolveNumericToken("space.xs", 4);
+    const bridgeNodeIds = new Set<EntityID>(bridgeNodeInfo.keys());
+    // Parent `free` container of each contained `Region` (direct children only);
+    // used to forbid straightening an edge that straddles a container boundary.
+    const freeParentOf = new Map<EntityID, EntityID>();
+    for (const fc of freeContainers) {
+      for (const cid of fc.childIds) {
+        if (
+          sceneGraph.entities.regions[cid]?.fieldId === field.id &&
+          !freeParentOf.has(cid)
+        ) {
+          freeParentOf.set(cid, fc.parentRegionId);
+        }
+      }
+    }
+    // Targets already bound on `crossAxis` by an explicit `AlignConstraint` are
+    // authoritative and must never be re-shifted here.
+    const rankAxisIsX =
+      field.direction === "LR" || field.direction === "RL";
+    const crossAxis: "x" | "y" = rankAxisIsX ? "y" : "x";
+    const alignLockedCross = new Set<EntityID>();
+    for (const c of fieldAligns) {
+      if (c.axis !== crossAxis) continue;
+      for (const id of c.entityIds) alignLockedCross.add(id);
+    }
+    straightenTopologicalChains(
+      field,
+      fieldRegions,
+      fieldPaths,
+      regionBounds,
+      intervalLockedAxes,
+      mountedEntityIds,
+      freeGroupIds,
+      nonFreeContainedRegionIds,
+      bridgeNodeIds,
+      mountParentOf,
+      freeParentOf,
+      outwardOverhangOf,
+      alignLockedCross,
+      baseNodeSep,
+      spaceXs
     );
   }
 

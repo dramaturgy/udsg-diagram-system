@@ -764,3 +764,433 @@ describe("4-Pass Solver — topological free-wrapper AlignConstraint (Milestone-
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 });
+
+/**
+ * Milestone-23 §4 — guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+ *
+ * Even though Dagre aligns most simple `1 ↔ 1` pairs, M22's asymmetric
+ * `(outLeft - outRight) / 2` body compensation can leave a cross-rank `1 ↔ 1`
+ * pair with disjoint cross-axis intervals (`crossOverlap <= 0`), forcing Pass 4
+ * into a `1–2` bend Z-route (Finding B). These tests pin the guarded
+ * straightening, the M22 outward-port-overhang peer clearance, and the
+ * Decision #2 / #3 guardrails (perpendicular port locks, mounted-port-targeted
+ * edges, explicit `AlignConstraint` locks, `free`-container boundaries).
+ */
+
+/** A wide straddling port `Region` (its M22 overhang decouples the inflated center). */
+function widePort(id: string): Region {
+  return paramRegion(id, 160, 24, { semanticRole: "entity.accent" });
+}
+
+/** `orthPath` with an explicit `start.port` lock. */
+function orthPathFromPort(
+  id: string,
+  from: string,
+  to: string,
+  port: "top" | "bottom" | "left" | "right"
+): Path {
+  const base = orthPath(id, from, to);
+  return { ...base, start: { ...base.start, port } };
+}
+
+/** `u -> v` (`60×48`) with opposing wide mounted ports causing M22 skew (Finding B). */
+function findingBScene(
+  direction: "TB" | "LR",
+  withPathLock = false
+): UniversalDiagramSceneGraph {
+  const path = orthPath("p_uv", "u", "v");
+  return scene(
+    rootField(direction),
+    {
+      u: paramRegion("u", 60, 48),
+      v: paramRegion("v", 60, 48),
+      port_u: widePort("port_u"),
+      port_v: widePort("port_v"),
+    },
+    { p_uv: withPathLock ? { ...path, start: { ...path.start, port: "right" } } : path },
+    [
+      {
+        id: "m_u",
+        type: "mount",
+        entityId: "port_u",
+        parentRegionId: "u",
+        position: "left",
+        at: 0.5,
+        offset: { dx: -40, dy: 0 },
+      },
+      {
+        id: "m_v",
+        type: "mount",
+        entityId: "port_v",
+        parentRegionId: "v",
+        position: "right",
+        at: 0.5,
+        offset: { dx: 40, dy: 0 },
+      },
+    ]
+  );
+}
+
+describe("4-Pass Solver — topological 1↔1 chain straightening (Milestone-23 §4)", () => {
+  for (const direction of ["TB", "LR"] as const) {
+    it(`straightens a disjoint-face 1↔1 pair skewed by M22 asymmetric ports (${direction}) — Finding B`, () => {
+      const solved = solve(findingBScene(direction));
+      const u = boxOf(solved, "u");
+      const v = boxOf(solved, "v");
+      const crossAxis = direction === "LR" ? "y" : "x";
+
+      expect(center(v, crossAxis)).toBeCloseTo(center(u, crossAxis), 2);
+      expect(solved.paths.p_uv.bendCount).toBe(0);
+      expect(solved.warnings).toEqual([]);
+    });
+  }
+
+  it("propagates straightening across a multi-hop 1↔1 chain u → v → w", () => {
+    const solved = solve(
+      scene(
+        rootField("TB"),
+        {
+          u: paramRegion("u", 60, 48),
+          v: paramRegion("v", 60, 48),
+          w: paramRegion("w", 60, 48),
+          port_u: widePort("port_u"),
+          port_v: widePort("port_v"),
+          port_w: widePort("port_w"),
+        },
+        // Adversarial id order: the `v → w` edge sorts before `u → v`, so the shift
+        // must propagate over more than one deterministic pass.
+        { p_a: orthPath("p_a", "v", "w"), p_b: orthPath("p_b", "u", "v") },
+        [
+          {
+            id: "m_u",
+            type: "mount",
+            entityId: "port_u",
+            parentRegionId: "u",
+            position: "left",
+            at: 0.5,
+            offset: { dx: -40, dy: 0 },
+          },
+          {
+            id: "m_v",
+            type: "mount",
+            entityId: "port_v",
+            parentRegionId: "v",
+            position: "right",
+            at: 0.5,
+            offset: { dx: 40, dy: 0 },
+          },
+          {
+            id: "m_w",
+            type: "mount",
+            entityId: "port_w",
+            parentRegionId: "w",
+            position: "left",
+            at: 0.5,
+            offset: { dx: -40, dy: 0 },
+          },
+        ]
+      )
+    );
+
+    const ux = center(boxOf(solved, "u"), "x");
+    expect(center(boxOf(solved, "v"), "x")).toBeCloseTo(ux, 2);
+    expect(center(boxOf(solved, "w"), "x")).toBeCloseTo(ux, 2);
+    expect(solved.paths.p_a.bendCount).toBe(0);
+    expect(solved.paths.p_b.bendCount).toBe(0);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("rejects the shift when a same-rank peer sits within < baseNodeSep (M22 overhang guard)", () => {
+    // Two `1 ↔ 1` chains: `a → c` (candidate) and `b → d` (the same-rank peer of
+    // `c`). Straightening `c` onto `a` would bring `c`'s wide right port within
+    // `< 48px` of `d`, so the guarded shift is rejected.
+    const build = (withPeer: boolean): UniversalDiagramSceneGraph => {
+      const regions: Record<string, Region> = {
+        a: paramRegion("a", 60, 48),
+        c: paramRegion("c", 60, 48),
+        port_a: widePort("port_a"),
+        port_c: widePort("port_c"),
+      };
+      const paths: Record<string, Path> = { p_ac: orthPath("p_ac", "a", "c") };
+      if (withPeer) {
+        regions.b = paramRegion("b", 60, 48);
+        regions.d = paramRegion("d", 60, 48);
+        paths.p_bd = orthPath("p_bd", "b", "d");
+      }
+      return scene(rootField("TB"), regions, paths, [
+        {
+          id: "m_a",
+          type: "mount",
+          entityId: "port_a",
+          parentRegionId: "a",
+          position: "left",
+          at: 0.5,
+          offset: { dx: -40, dy: 0 },
+        },
+        {
+          id: "m_c",
+          type: "mount",
+          entityId: "port_c",
+          parentRegionId: "c",
+          position: "right",
+          at: 0.5,
+          offset: { dx: 40, dy: 0 },
+        },
+      ]);
+    };
+
+    const blocked = solve(build(true));
+    const clear = solve(build(false));
+
+    // Guard: the peer blocks the shift — `c` stays off `a`'s column, clean warning-free.
+    expect(center(boxOf(blocked, "c"), "x")).not.toBeCloseTo(
+      center(boxOf(blocked, "a"), "x"),
+      2
+    );
+    expect(blocked.paths.p_ac.bendCount).toBeGreaterThanOrEqual(1);
+    expect(blocked.warnings).toEqual([]);
+
+    // Control: without the peer the same edge straightens.
+    expect(center(boxOf(clear, "c"), "x")).toBeCloseTo(
+      center(boxOf(clear, "a"), "x"),
+      2
+    );
+    expect(clear.paths.p_ac.bendCount).toBe(0);
+    expect(clear.warnings).toEqual([]);
+  });
+
+  it('keeps a perpendicular `fromPort: "right"` side branch a 1-bend L-route (Decision #3)', () => {
+    const build = (locked: boolean): UniversalDiagramSceneGraph =>
+      scene(
+        rootField("TB"),
+        {
+          a: paramRegion("a", 60, 48),
+          c: paramRegion("c", 60, 48),
+          port_c: widePort("port_c"),
+        },
+        {
+          p_ac: locked
+            ? orthPathFromPort("p_ac", "a", "c", "right")
+            : orthPath("p_ac", "a", "c"),
+        },
+        [
+          {
+            id: "m_c",
+            type: "mount",
+            entityId: "port_c",
+            parentRegionId: "c",
+            position: "left",
+            at: 0.5,
+            offset: { dx: -80, dy: 0 },
+          },
+        ]
+      );
+
+    // The explicit perpendicular port lock excludes the edge from straightening, so
+    // the idiomatic branching L-route is preserved ...
+    const locked = solve(build(true));
+    expect(locked.paths.p_ac.bendCount).toBe(1);
+    expect(locked.paths.p_ac.startPort).toBe("right");
+    expect(locked.warnings).toEqual([]);
+
+    // ... whereas the otherwise-identical auto edge collapses to a straight run.
+    const auto = solve(build(false));
+    expect(auto.paths.p_ac.bendCount).toBe(0);
+    expect(auto.warnings).toEqual([]);
+  });
+
+  it("leaves already-overlapping 1↔1 faces untouched (`bends === 0`)", () => {
+    const solved = solve(
+      scene(
+        rootField("TB"),
+        { u: paramRegion("u", 120, 50), v: paramRegion("v", 120, 50) },
+        { p_uv: orthPath("p_uv", "u", "v") },
+        []
+      )
+    );
+
+    const u = boxOf(solved, "u");
+    const v = boxOf(solved, "v");
+    // Dagre already aligned the faces (cross-axis overlap > 0) — never re-shifted.
+    expect(center(v, "x")).toBeCloseTo(center(u, "x"), 2);
+    expect(solved.paths.p_uv.bendCount).toBe(0);
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("never drags host cards for a mounted-port-targeted edge", () => {
+    const solved = solve(
+      scene(
+        rootField("TB"),
+        {
+          u: paramRegion("u", 60, 48),
+          v: paramRegion("v", 60, 48),
+          port_u: widePort("port_u"),
+          port_v: widePort("port_v"),
+        },
+        { p_m: orthPath("p_m", "port_u", "port_v") },
+        [
+          {
+            id: "m_u",
+            type: "mount",
+            entityId: "port_u",
+            parentRegionId: "u",
+            position: "left",
+            at: 0.5,
+            offset: { dx: -40, dy: 0 },
+          },
+          {
+            id: "m_v",
+            type: "mount",
+            entityId: "port_v",
+            parentRegionId: "v",
+            position: "right",
+            at: 0.5,
+            offset: { dx: 40, dy: 0 },
+          },
+        ]
+      )
+    );
+
+    // The raw endpoints are the mounted ports, so the edge is skipped and the hosts
+    // keep their disjoint M22-skewed columns.
+    expect(center(boxOf(solved, "u"), "x")).not.toBeCloseTo(
+      center(boxOf(solved, "v"), "x"),
+      2
+    );
+    expect(solved.warnings).toEqual([]);
+  });
+
+  it("never overrides a target locked on the cross axis by an explicit AlignConstraint", () => {
+    const build = (withAlign: boolean): UniversalDiagramSceneGraph => {
+      const constraints: SpatialConstraint[] = [
+        {
+          id: "m_u",
+          type: "mount",
+          entityId: "port_u",
+          parentRegionId: "u",
+          position: "left",
+          at: 0.5,
+          offset: { dx: -40, dy: 0 },
+        },
+        {
+          id: "m_v",
+          type: "mount",
+          entityId: "port_v",
+          parentRegionId: "v",
+          position: "right",
+          at: 0.5,
+          offset: { dx: 40, dy: 0 },
+        },
+      ];
+      if (withAlign) {
+        constraints.push({
+          id: "c_align",
+          type: "align",
+          entityIds: ["c", "v"],
+          axis: "x",
+          mode: "center",
+        });
+      }
+      return scene(
+        rootField("TB"),
+        {
+          u: paramRegion("u", 60, 48),
+          v: paramRegion("v", 60, 48),
+          c: paramRegion("c", 60, 48),
+          port_u: widePort("port_u"),
+          port_v: widePort("port_v"),
+        },
+        { p_uv: orthPath("p_uv", "u", "v") },
+        constraints
+      );
+    };
+
+    const solved = solve(build(true));
+    const noAlign = solve(build(false));
+
+    // With the lock, `v` snaps authoritatively to `c` (not to `u`) …
+    expect(center(boxOf(solved, "v"), "x")).toBeCloseTo(
+      center(boxOf(solved, "c"), "x"),
+      2
+    );
+    expect(center(boxOf(solved, "v"), "x")).not.toBeCloseTo(
+      center(boxOf(solved, "u"), "x"),
+      2
+    );
+    expect(solved.warnings).toEqual([]);
+
+    // … whereas without the lock the straightening aligns `v` onto `u`.
+    expect(center(boxOf(noAlign, "v"), "x")).toBeCloseTo(
+      center(boxOf(noAlign, "u"), "x"),
+      2
+    );
+  });
+
+  it("never straightens an edge straddling a `free`-container boundary", () => {
+    const build = (withContainer: boolean): UniversalDiagramSceneGraph => {
+      const regions: Record<string, Region> = {
+        u: paramRegion("u", 60, 48),
+        v: paramRegion("v", 60, 48),
+        port_u: widePort("port_u"),
+        port_v: widePort("port_v"),
+      };
+      const constraints: SpatialConstraint[] = [
+        {
+          id: "m_u",
+          type: "mount",
+          entityId: "port_u",
+          parentRegionId: "u",
+          position: "left",
+          at: 0.5,
+          offset: { dx: -40, dy: 0 },
+        },
+        {
+          id: "m_v",
+          type: "mount",
+          entityId: "port_v",
+          parentRegionId: "v",
+          position: "right",
+          at: 0.5,
+          offset: { dx: 40, dy: 0 },
+        },
+      ];
+      if (withContainer) {
+        regions.pkg = zoneRegion("pkg");
+        constraints.unshift({
+          id: "c_pkg",
+          type: "contain",
+          parentRegionId: "pkg",
+          childIds: ["v"],
+          layout: "free",
+          align: "start",
+          paddingToken: "space.lg",
+          gapToken: "space.md",
+        });
+      }
+      return scene(rootField("TB"), regions, { p_uv: orthPath("p_uv", "u", "v") }, constraints);
+    };
+
+    const topLevel = solve(build(false));
+    const boundary = solve(build(true));
+
+    // Top-level: the pair straightens.
+    expect(center(boxOf(topLevel, "v"), "x")).toBeCloseTo(
+      center(boxOf(topLevel, "u"), "x"),
+      2
+    );
+
+    // `v` inside a `free` container: the cross-boundary edge is skipped.
+    expect(center(boxOf(boundary, "v"), "x")).not.toBeCloseTo(
+      center(boxOf(boundary, "u"), "x"),
+      2
+    );
+    expect(boundary.paths.p_uv.bendCount).toBeGreaterThanOrEqual(1);
+    expect(boundary.warnings).toEqual([]);
+  });
+
+  it("is byte-identical across repeated solves (Finding B)", () => {
+    const a = solve(findingBScene("TB"));
+    const b = solve(findingBScene("TB"));
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});
