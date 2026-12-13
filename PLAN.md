@@ -2296,48 +2296,51 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ---
 
-## Milestone-23 — `v1.3.7` External Quality & Discoverability (Visual QA Playbook, Reference Gallery & Reproduction Eval) | status: PLAN
+## Milestone-23 — `v1.3.7` External Usage Quality & Discoverability (Reproducible Optimal Use, Shipped Knowledge & Objective Measurement) | status: PLAN
 
-> **Stub.** Reserved but intentionally thin — its exact scope, gallery targets, and eval rubric depend on the layout `## Milestone-22` produces (M22 may still move nodes/goldens, which would churn reference PNGs and the eval baseline). Extend against the built `v1.3.6` packages **after M22 lands** before implementing. This milestone is **not** connector/routing- or layout-level: it changes the *distributed skill artifact*, the *MCP/CLI contract*, and adds a *measurement harness* — it does **not** change the 4-pass solver.
+> **Stub.** Reserved but intentionally thin — its exact scope, shipped references, and measurement rubric depend on the layout `## Milestone-22` produces (M22 may still move nodes/goldens, which would churn shipped reference images and any measured baseline). Extend against the built `v1.3.6` packages **after M22 lands** before implementing. **Framing:** this milestone treats *“correct and optimal use of the engine”* as a **first-class external contract**, not internal art. It owns the *external-facing quality surface* — the distributed skill artifact, the MCP/CLI contract, and an objective measurement harness — and does **not** change the 4-pass solver or any layout/routing pass. Its knowledge base is explicitly **open-ended**: today's known gaps are a *seed*, not the scope.
 
-**Origin:** the 2026-12-13 external-usability review that followed the M21 §7 golden reconciliation. Regenerating `examples/uml-usecase.*` required three judgment calls that live **only** inside this repository: (1) adding `"toPort": "top"` so the `generalization` would not be collinear with the `include` connector; (2) adding a `customer → express_checkout` association to stabilise the Dagre LR ranking; (3) replacing the semantically-invalid `browse → pay` generalization with a real is-a (`express_checkout → checkout`). An out-of-repo user/agent has none of that context (see the fixture fix commit `f71fe40`).
+**Origin:** the 2026-12-13 external-usability review that followed the M21 §7 golden reconciliation and the `uml-usecase` fixture fix (`f71fe40`). That fix relied on three judgment calls — add `"toPort": "top"` to separate a `generalization` from a collinear `include`; add a `customer → express_checkout` association to stabilise the Dagre LR ranking; replace a semantically-invalid `browse → pay` generalization with a real is-a — **all reachable only because they were made from inside this repository.** Those three are one *instance* of a general gap, not its definition: the same class of tacit knowledge decides quality across *every* diagram family, and only a fraction of it is known today.
 
-**Why:** the shipped surface teaches *primitives* and *warning codes* well, but not *when/why to steer* or *how to judge an already-warning-free render*:
-- `packages/opencode-plugin/build.mjs` copies only `skills/universal-diagram/` (`SKILL.md` + 4 references + `scripts/validate-and-render.sh`) and `fonts/` — the `examples/` goldens, the canonical test scenes, and every `PLAN.md` finding **never ship**.
-- The only machine feedback is schema validation, `warnings[]`, and `buildLayoutSummary` (`packages/mcp-server/tools/shared.ts`: `regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`), plus a base64 PNG for vision.
-- **`warnings: []` is necessary but not sufficient:** all three defects above are invisible to `warnings[]`, so an agent optimising for a green warning list ships the flawed diagram.
-- The docs list `fromPort`/`toPort` as options but never state the *failure modes* they resolve; recipes show steer lines verbatim without the "why", so the knowledge does not transfer to differently-shaped diagrams.
+**Why (generic):** an out-of-repo user/agent is bounded by what the **shipped artifact** teaches plus what the **machine feedback** reports — and both under-specify “optimal”:
+- **Knowledge gap.** The skill ships primitives, schemas, and `warnings[]` remedies, but not the *quality heuristics* (when/why to steer; how to recognise and resolve **non-warning** defects) or *modelling-validity* rules. Recipes show literal values without the rationale, so they do not transfer to novel diagrams.
+- **Feedback gap.** `warnings[]` catches *correctness*, not *quality*: entire defect classes pass with `warnings: []`. `buildLayoutSummary` reports AABBs/ports/bends only.
+- **Reference gap.** `packages/opencode-plugin/build.mjs` ships only `skills/universal-diagram/` + `fonts/`; the `examples/` goldens, canonical test scenes, and every `PLAN.md` finding stay in-repo, so no “what good looks like” corpus reaches users.
+- **No measurement.** There is currently no way to score whether an external agent reproduces the internal quality bar, or to *discover* the next improvement — so the gap is neither visible nor systematically closeable.
 
-**Scope (candidate):** `skills/universal-diagram/` (a new `references/quality-playbook.md`, `SKILL.md` checklist hooks, recipe "why" annotations, version headers), `packages/opencode-plugin/build.mjs` (ship a curated gallery), a gallery source dir (e.g. `skills/universal-diagram/examples/`), a **non-gating** reproduction-eval harness (documented methodology + harness-agnostic rubric checker), `examples/` (only if new gallery fixtures are authored), and `PLAN.md`. **Deferred to a separate milestone (`M24`):** new objective quality *telemetry* in the MCP `layout` summary (collinear pass-through / near-parallel bundle / arrow-entry-at-vertex) — the real fix to the feedback-loop blind spot, but it touches `diagnostics.ts`/telemetry, carries false-positive risk, and can churn goldens.
+The `uml-usecase`/`toPort` episode appears below only as **illustrative evidence** that the gap is real and reaches even a first-party, sourced fixture.
 
-**Pre-Verified Findings (shipped surface inventory + the invisible defects; re-confirm against built `v1.3.6`):**
+**Scope (candidate):** the external-facing quality surface — `skills/universal-diagram/` (a **generic, extensible** quality/usage knowledge base — *not* a single-topic playbook — plus `SKILL.md` checklist hooks, rationale annotations, and headers), `packages/opencode-plugin/build.mjs` + a shipped reference corpus, an **objective, harness-agnostic, non-gating** measurement harness (rubric + methodology), `examples/` (only if new reference fixtures are authored), and `PLAN.md`. **Deferred to `M24`:** objective quality *telemetry* in `buildLayoutSummary` / `diagnostics.ts` (collinear pass-through, near-parallel bundles, arrow-entry-at-vertex, …) — the machine-feedback half of the feedback gap, but it touches `diagnostics.ts`/telemetry, carries false-positive risk, and can churn goldens.
+
+**Pre-Verified Findings (surface inventory + illustrative evidence; re-confirm against built `v1.3.6`):**
 
 1. **Shipped surface (verified).** `packages/opencode-plugin/build.mjs` copies only `packages/renderer/fonts/` and `skills/universal-diagram/`; `find skills/universal-diagram -type f` = `SKILL.md`, `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`, `scripts/validate-and-render.sh` — **no examples, gallery, or golden**.
 2. **Telemetry carries no quality signal.** `buildLayoutSummary` returns `{ regions, glyphs, paths: { startPort, endPort, bendCount } }` only — no collinearity, clipping, or arrow-placement information.
-3. **Three quality defects escaped `warnings[]`** on the `uml-usecase` case: a collinear pass-through (the `generalization` and `include` laid on one `y` through `Checkout`), the Dagre ranking instability, and the semantically-invalid generalization — all with `warnings: []`.
+3. **Illustrative evidence — three quality defects escaped `warnings[]`** on the `uml-usecase` case: a collinear pass-through (the `generalization` and `include` laid on one `y` through `Checkout`), the Dagre ranking instability, and the semantically-invalid generalization — all with `warnings: []`. **This is one observed instance of a defect set that is a priori open-ended across diagram families and modelling concerns; it must not bound the work.**
 4. **Tacit-knowledge concentration.** The M21 §7 `toPort` / ranking / modelling-validity decisions exist only in `examples/uml-usecase.*` and committed tests, none of which ship; a differently-shaped use-case request gets no transferable rule.
 
-**Candidate work items:**
-1. **Visual QA Playbook** (`references/quality-playbook.md`): a defect → declarative-fix catalogue for **non-warning** issues (collinear pass-through; pointed-shape shoulder/vertex grazing; near-parallel bundled connectors; fan-in crowding a small node; actor-association floating / ranking; unsolicited chrome) plus a UML/modelling-validity guide (`generalization` = real is-a; `include` = mandatory vs `extend` = optional; `association` = actor↔use-case only). Documents *why/when* to reach for `port`/`fromPort`/`toPort`/`endpoint.t`/`AlignConstraint`/`column`/`direction`.
-2. **Recipe "why" annotations + `SKILL.md` checklist:** one-line rationale next to each steer (e.g. `toPort: "top"`), and add the non-warning defect classes to the *Pre-Delivery Verification Checklist*.
-3. **Reference gallery:** a curated set of copy-ready macro JSON + target PNGs shipped with the skill, with an index and per-entry "what to look for" notes; bundle parity enforced by `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`.
-4. **Reproduction eval (non-gating):** a fresh agent given *only* the shipped skill + MCP tools the same prompt, scored by a rubric checker derived from the playbook — observational, **never** a `npm test` gate (LLM nondeterminism would violate the repo's byte-determinism ethos).
-5. **(Deferred → M24)** objective quality telemetry in `buildLayoutSummary` / `diagnostics.ts`.
+**Candidate work items (generic; deliberately extensible):**
+1. **Generic, extensible quality/usage knowledge base** (e.g. `references/quality-playbook.md`): an *open-ended, class-indexed* body of “how to reach the quality bar” — **defect-class → declarative remedy**, **modelling-validity rules**, and **workflow guidance** — spanning **all** diagram families and both *quality* and *model-correctness* dimensions (not merely port steering). Seeded with the known entries; structured so the measurement harness (item 4) can add more. The `toPort`/collinear/ranking/validity case is **entry #1, not the topic**.
+2. **Rationale capture (transfer, not literals).** Recipes/checklists state *why* a choice is made, so the knowledge generalises to differently-shaped diagrams.
+3. **Shipped reference corpus (“what good looks like”).** A curated set of copy-ready macro JSON + target images shipped with the skill, with an index and per-entry “what to look for” notes; bundle parity enforced by `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`.
+4. **Objective measurement — reproduction eval + rubric (non-gating).** Serves two purposes: (i) *score* whether an out-of-repo agent reproduces the internal quality bar, and (ii) *discover* the next known-unknown improvements and feed item 1. Harness-agnostic; observational, **never** a `npm test` gate (LLM nondeterminism would violate the repo's byte-determinism ethos).
+5. **(Deferred → M24)** machine-feedback telemetry in `buildLayoutSummary` / `diagnostics.ts`.
 
 **Session sketch (to confirm after M22):**
-1. `§1` Visual QA Playbook + `SKILL.md` checklist hooks (docs-only, golden-neutral; skill-recipes + bundle parity).
-2. `§2` Recipe "why" annotations (docs-only).
-3. `§3` Reference gallery + bundle wiring (new assets; PNG-reviewed).
-4. `§4` Reproduction-eval rubric checker + methodology (non-gating).
+1. `§1` Generic quality/usage knowledge base + `SKILL.md` checklist hooks (docs-only, golden-neutral; skill-recipes + bundle parity).
+2. `§2` Rationale annotations across the recipes (docs-only).
+3. `§3` Shipped reference corpus + bundle wiring (new assets; image-reviewed).
+4. `§4` Reproduction-eval rubric + methodology (non-gating).
 5. `§5` `v1.3.6 → v1.3.7` release + re-bundle + bookkeeping.
 
 **Blocking decisions (settle before implementing):**
-1. **Sequencing:** the gallery/eval must target a **frozen** layout — run M23 after M22, or defer gallery/eval generation to a final session on the frozen `v1.3.6` state.
+1. **Sequencing:** the reference corpus/eval must target a **frozen** layout — run M23 after M22, or defer corpus/eval generation to a final session on the frozen `v1.3.6` state.
 2. **Determinism:** the reproduction eval is observational only; every gating suite stays deterministic and byte-identical.
-3. **Harness coupling:** ship a harness-agnostic rubric checker + methodology; the fresh-agent run itself is an external/manual step.
-4. **Telemetry scope:** objective quality hints are **out** of M23 (→ M24).
+3. **Harness coupling:** ship a harness-agnostic rubric + methodology; the fresh-agent run itself is an external/manual step.
+4. **Open-ended scope management:** bound the knowledge capture without capping it — drive the backlog from eval-discovered gaps and ship the knowledge base incrementally, so M23 delivers a *growing* surface rather than a closed list.
+5. **Telemetry scope:** objective quality hints are **out** of M23 (→ M24).
 
-**Acceptance (to refine after M22):** (a) an out-of-repo agent, given *only* the distributed skill + MCP tools, can produce a `warnings: []` diagram **and** self-check (or be checked against) the non-warning quality rubric without repo access; (b) the reference gallery ships inside `packages/opencode-plugin/` and stays byte-parity with its canonical source (`plugin-bundle.test.ts`); (c) the reproduction eval is documented, harness-agnostic, and **non-gating**; (d) determinism preserved across all gating suites; full gate green; marked `DONE` with commit hash and exact counts.
+**Acceptance (to refine after M22):** (a) an out-of-repo agent, given *only* the distributed skill + MCP tools, reproduces the internal quality bar across a **representative spread of diagram families/requests** — not merely `warnings: []`, but the non-warning quality rubric — without repo access; (b) the engine's quality/usage knowledge is **shipped and extensible** (a documented, class-indexed knowledge base + reference corpus), not tacit; (c) reproducibility is **objectively measurable** via a documented, harness-agnostic, **non-gating** harness that also surfaces new improvements; (d) determinism preserved across all gating suites; full gate green; marked `DONE` with commit hash and exact counts.
 
 ---
 
