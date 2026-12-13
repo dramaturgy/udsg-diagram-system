@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`) · `0bbbaf2` (Session 2 doc-drift audit) · `72f687d` (Session 3: `§3`) · `0d809b2` (Session 3 doc-drift audit)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2345,7 +2345,7 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 #### 3. Same-Edge Multi-Mount Span & Spacing (`packages/solver/pass1-measure.ts`, `packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 3] | status: DONE
 
-**Commit:** `72f687d` (implementation + tests)
+**Commit:** `72f687d` (implementation + tests) · `0d809b2` (doc-drift audit)
 
 **Delivered:** `runPass1Measure` (`packages/solver/pass1-measure.ts`) now groups each host's `MountConstraint`s by `position` and, when `>= 2` share a face, computes the minimum host edge length that keeps sibling ports `REGION_OVERLAP`-free (`computeMinMountFaceLength`): distinct `at` fractions must satisfy `L >= (span_i/2 + span_j/2 + clearance - Δoffset) / |Δat|` per adjacent pair plus end margins (`(spaceXs + span/2 ± offset) / at`), while each coincident/nearly-equal cluster (`MOUNT_AT_EPS = 1e-6`) reserves only its combined span `sum(span) + (n-1)·clearance + 2·spaceXs`. The floor is stored on `MeasuredRegion` as `minMountHeight` (`left`/`right` faces) / `minMountWidth` (`top`/`bottom` faces) and folded into the host `width`/`height`. `evaluateFieldMounts` and `repositionContainedParentMounts` (`pass2-fields.ts`) deterministically spread coincident clusters via `resolveSameEdgeMountAts` (symmetrically about the cluster mean, clamped to the face), and `wrapFreeGroupContainers` re-applies the `minMountWidth`/`minMountHeight` floor after recomputing a `free` container's box. No changes to Dagre overhang (`§4`), diagnostics, docs, or version (`v1.3.5` retained).
 
