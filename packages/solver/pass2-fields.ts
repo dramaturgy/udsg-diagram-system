@@ -899,14 +899,17 @@ function solveLongestPathDAG(
 }
 
 /**
- * Max outward mount overhang per face for a host `Region` (Milestone-22 §2, §4).
- * A mounted `Region` (`MountConstraint.entityId`) straddles its host edge and
- * extends `mountSize/2 ± offset` outward — the mirror of Pass-1's reserved
- * inward intrusion. Two Pass-2 consumers use it: `wrapFreeGroupContainers` (§2)
- * expands each child's box by these overhangs so child ports are enclosed inside
- * the container instead of spilling past its border or over a sibling, and
- * `solveTopologicalField` (§4) adds them to a Dagre node's declared extent so
- * `ranksep`/`nodesep` keeps a `>= 48px` lane around a straddling port.
+ * Max outward mount overhang per face for a host `Region` (Milestone-22 §2, §4;
+ * reused by Milestone-23 §4). A mounted `Region` (`MountConstraint.entityId`)
+ * straddles its host edge and extends `mountSize/2 ± offset` outward — the mirror
+ * of Pass-1's reserved inward intrusion. Three Pass-2 consumers use it:
+ * `wrapFreeGroupContainers` (§2) expands each child's box by these overhangs so
+ * child ports are enclosed inside the container instead of spilling past its
+ * border or over a sibling; `solveTopologicalField` (M22 §4) adds them to a Dagre
+ * node's declared extent so `ranksep`/`nodesep` keeps a `>= 48px` lane around a
+ * straddling port; and `straightenTopologicalChains` (M23 §4) expands each
+ * same-rank peer by its own overhang when requiring `>= 48px` cross-axis clearance
+ * for a disjoint-face `1 ↔ 1` straightening shift.
  */
 function outwardMountOverhang(
   regionId: EntityID,
@@ -1094,10 +1097,11 @@ interface MountOverhangBox {
  *
  * Eligibility (Decision #2 — *disjoint-face auto* only):
  * - `outDeg(u) === 1 && inDeg(v) === 1`, counting `fieldPaths` excluding self-loops.
- * - Excludes paths with an explicit perpendicular `start.port` / `end.port` lock
- *   (Decision #3 — keep perpendicular L-routes), an explicit `start.t` / `end.t`,
- *   or `waypoints?.length > 0`; and any edge whose raw endpoint targets a mounted
- *   sub-`Region` (so `pu@0.9 -> pv@0.1` never drags host cards).
+ * - Excludes paths with an explicit non-`auto` `start.port` / `end.port` lock
+ *   (Decision #3 — preserve manually-pinned / perpendicular L-routes), an explicit
+ *   `start.t` / `end.t`, or `waypoints?.length > 0`; and any edge whose raw
+ *   endpoint targets a mounted sub-`Region` (so `pu@0.9 -> pv@0.1` never drags host
+ *   cards).
  * - `u` and `v` must live in `field.id`, be top-level Dagre nodes (not
  *   `freeGroupIds` / `nonFreeContainedRegionIds` / `mountedEntityIds` /
  *   `bridgeNodeIds`), not be `intervalLockedAxes`-locked on `crossAxis`, share the
@@ -4256,6 +4260,10 @@ function repositionContainedParentMounts(
  * `TrackConstraint`, `DistributeConstraint`, `IntervalConstraint`, `OffsetConstraint`,
  * `HierarchyConstraint`, `AlignConstraint`, `MountConstraint`, and `EncloseConstraint`
  * (preserving interval-locked axes), and places `ContainConstraint` children.
+ *
+ * In `topological` fields it additionally evaluates `AlignConstraint` (Pass A before
+ * / Pass B after `wrapFreeGroupContainers`) and straightens eligible disjoint-face
+ * `1 ↔ 1` cross-rank chains (`straightenTopologicalChains`, M23 §4).
  *
  * All `AnchorConstraint`s are strictly deferred to Pass 4 (after Pass 3 materializes
  * `derived` `BooleanGeometry` Regions).
