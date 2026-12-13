@@ -2266,7 +2266,7 @@ Implement Milestone-21 across **seven self-contained, single-mechanism sessions*
 
 ## Milestone-22 — `v1.3.6` Mounted-Port Footprint Reservation & Spacing (`MountConstraint` Pass-1/Pass-2 Geometry) | status: PLAN
 
-**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit)
+**Commit:** `d4f943d` (Plan refinement) · `ef28d77` (Session 1: `§1`) · `f58b07c` (Session 1 doc-drift audit) · `1a94b2d` (Session 2: `§2`)
 
 **Origin:** `M21 Confirmed Decision #1` (`PLAN.md` line 1970) and M21 Findings 6, 6A, and 9 — Pass-1/Pass-2 layout-level `MountConstraint` geometry explicitly transferred out of M21 so M21 stayed 100% connector/routing-level.
 
@@ -2328,7 +2328,17 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 - **Pass 2 (`pass2-fields.ts` `positionContainedChildren`):** Shrink `rawInner` per-side by `mountInsets` (`x += extraLeft`, `y += extraTop`, `width -= extraLeft + extraRight`, `height -= extraTop + extraBottom`) so `stack_v`/`stack_h`/`grid` headers clear wide `left`/`right` named ports while `class-model` (`12.4 + 4 <= 32`) and `component` `12×6` tabs (`6 + 4 <= 16`) stay byte-identical.
 - **Tests (`packages/solver/__tests__/mount-footprint-layout.test.ts`):** Finding 6A scenes (`component` with centered wide `left`/`right` ports + `part` with right port) — zero port-glyph/region overlap with host header glyphs; `class-model` and `component` decorative tabs unchanged.
 
-#### 2. `free`-Container Mount Wrapping (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 2] | status: TODO
+#### 2. `free`-Container Mount Wrapping (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/`) [Session 2] | status: DONE
+
+**Commit:** `1a94b2d` (implementation + tests)
+
+**Delivered:** `wrapFreeGroupContainers` (`packages/solver/pass2-fields.ts`) now takes the `sceneGraph`, indexes `MountConstraint`s by host, and folds each member Region's **outward** port overhang (`left = w/2 - dx`, `right = w/2 + dx`, `top = h/2 - dy`, `bottom = h/2 + dy`, clamped `>= 0`) into the wrapper bounds so child ports stay enclosed. The `free` container's four edges then expand individually by `pad + mountInsets` (`= max(pad, parentMountInwardOnFace + space.xs)`, reusing Pass-1's per-side `mountInsets`) so a border port's inward intrusion clears the interior members and their ports. Child boxes keep their true geometry — only the wrapper grows; `evaluateFieldMounts` / `evaluateFieldEncloses` still run afterward unchanged. No changes to same-edge multi-mount sizing (`§3`), Dagre overhang (`§4`), diagnostics, docs, or version (`v1.3.5` retained).
+
+**Probe:** `/tmp/opencode/m22-s2-probe.mjs` (read-only, against built `v1.3.5` `packages/*/dist/`) re-confirms Finding 9 pre-fix (`REGION_OVERLAP:reg_node_pid_loop,reg_port_flight_controller_motor_out`, `~299.68px²`, `motor_out` inward `42.73` vs container `mountInsets.right = 22.73`); post-fix the warning clears, `motor_out` clears `pid_loop` by `4px`, and all **12** goldens + **19** skill recipes stay at `0` warnings.
+
+**Tests (`packages/solver/__tests__/mount-footprint-layout.test.ts`, +3 tests, 8 total in file):** Finding 9 (`flight_controller` + `motor_out` + `sensor_fusion.pose_out` + `pid_loop`) — `warnings: []` and zero `REGION_OVERLAP` for `containerPort ↔ part` and `containerPort ↔ partPort` (2 tests, **failing pre-fix**), the container expanding on the mounted face so the border port and child port stay enclosed, and byte-identical determinism across re-solves.
+
+**Gate (`v1.3.5`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **41 files / 354 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅. Same-edge multi-mount span (`§3`), Dagre outward-overhang padding (`§4`), the `§5` diagnostics/docs sweep, and the `v1.3.6` version bump remain pending.
 
 - **`wrapFreeGroupContainers` (`pass2-fields.ts`):** When computing child bounds `[minX, maxX, minY, maxY]` inside a `free` container, expand each child region's box by its **own** outward mount overhangs (using the child's `MountConstraint`s) so child ports are enclosed inside the container. Then expand the container's four edges individually by `max(pad, parentMountInwardOnFace + spaceXs)` (`left/right/top/bottom`) so container border ports never collide with interior `part`s or child ports (`REGION_OVERLAP`-free). Re-evaluate `evaluateFieldMounts` and `evaluateFieldEncloses` afterward as today.
 - **Tests (`mount-footprint-layout.test.ts`):** Finding 9 (`flight_controller` + `motor_out` + `sensor_fusion.pose_out` + `pid_loop`) — `warnings: []`, zero `REGION_OVERLAP` (`containerPort ↔ part` and `containerPort ↔ partPort`), deterministic byte-identical re-solves.
