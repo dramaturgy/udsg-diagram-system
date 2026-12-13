@@ -2424,6 +2424,8 @@ Implement Milestone-22 across **five self-contained, single-mechanism sessions**
 
 ## Milestone-23 — `v1.3.7` Alignment-Aware Topological Positioning (Layout-Level Bend Minimization) | status: DONE
 
+**Commit:** `7b7c8b3` (Plan refinement) · `789e890` (Session 1: `§1`) · `1f9d86c` (Session 2: `§2`) · `0dcb36e` (Session 2 doc-drift audit) · `ec36bc5` (Session 3: `§3`) · `cf40cb0` (Session 3 doc-drift audit) · `66a2ae3` (Session 4: `§4`) · `27c4f81` (Session 4 doc-drift audit) · `fc3fba4` (Session 5: `§5` + `v1.3.7` release)
+
 **Origin:** `##### Session 3 Insight` & `##### Session 4 Insight` under Milestone-18, plus the M21/M22 boundary (`M21 Confirmed Decision #1`): M21 (`pass4-routing.ts`) never moves nodes, and M22 (`v1.3.6`) handles `MountConstraint` footprint reservations without changing node alignment. Eliminating residual layout-induced disconnections and honoring declarative alignment in `topological` diagrams requires **Pass-2 positioning** (`solveTopologicalField`).
 
 **Why:**
