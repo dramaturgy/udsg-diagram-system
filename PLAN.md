@@ -2514,7 +2514,23 @@ Implement Milestone-23 across **five self-contained, single-mechanism sessions**
   - Child inside a `free` container (`zone.boundary` / `package`): aligning the child updates the `wrapFreeGroupContainers` wrapper bounds cleanly (`REGION_OVERLAP`-free).
   - Authoritative snap (overlapping placement still snaps and surfaces `REGION_OVERLAP`) + `intervalLockedAxes` + `nonFreeContainedRegionIds` guards + byte-identical determinism.
 
-#### 3. `free`-Container Wrapper `AlignConstraint` & Recursive Translation (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/topological-alignment.test.ts`) [Session 3] | status: TODO
+#### 3. `free`-Container Wrapper `AlignConstraint` & Recursive Translation (`packages/solver/pass2-fields.ts`, `packages/solver/__tests__/topological-alignment.test.ts`) [Session 3] | status: DONE
+
+**Commit:** `ec36bc5` (implementation + tests)
+
+**Probe:** `/tmp/opencode/m23-s3-probe.mjs` + `/tmp/opencode/m23-s3-probe3.mjs` (read-only, against built `v1.3.6` `packages/*/dist/`) confirm the `freeGroupId` wrapper align was a **silent no-op pre-§3** (Pass A explicitly filtered `freeGroupIds` out of `passAAligns` and added them to `skipRegionIds`):
+- Two `free` wrappers (TB, `x` center): `pkg_a.centerX = 216` vs. `pkg_b.centerX = 128` (**88px** ignored, `warnings: []`).
+- Nested `free` container + child `MountConstraint` port (TB, `x` center): `pkg_a.centerX = 225` vs. `pkg_b.centerX = 131` (**94px** ignored).
+- Mixed `[leaf, pkg]`: `pkg.centerX = 304` vs. `leaf.centerX = 92` (**212px**; wrapper unmoved).
+- Mixed `[pkg, leaf]`: `leaf.centerX = 92` vs. `pkg.centerX = 304` (**212px**; leaf unmoved).
+
+Post-§3 (same probes): wrappers snap (`pkg_a.centerX == pkg_b.centerX`; LR `y` case `centerY == centerY`), and the moved wrapper's whole subtree — nested `free` wrapper `inner_b`, its child `ib1`, the direct child `b1`, and the child-mounted `port_b1` — shifts by the **same** `(dx, dy)` (`94px` TB `x`; `32px` LR `y`), `warnings: []`; mixed `[leaf, pkg]`/`[pkg, leaf]` both align (`warnings: []`).
+
+**Delivered:** `solveTopologicalField` now evaluates **Pass B** — the remaining `fieldAligns` whose `entityIds` touch a `freeGroupId` — **after** `wrapFreeGroupContainers` and **before** `evaluateFieldMounts` / `evaluateFieldEncloses`. It snapshots each wrapper's pre-align `(x, y)`, runs `evaluateFieldAlignments(passBAligns, regionBounds, intervalLockedAxes, passBSkipIds)` with `passBSkipIds = {…nonFreeContainedRegionIds, …mountedEntityIds, …outOfFieldIds}` (freeGroupIds **not** skipped), then for every wrapper whose `(x, y)` changed recursively translates its contained `Region`/`Glyph` subtree by `(dx, dy)` (walking `ContainConstraint.childIds` over any parent in `field.id` across nested `free` wrappers, cycle-guarded). A nested wrapper that moved by its **own** align is skipped in the outer walk so its descendants are never double-shifted. Because `evaluateFieldMounts` / `evaluateFieldEncloses` (and later `positionContainedChildren` / `placeNestedFieldsTopDown`) run afterward, ports mounted on the wrapper or its translated children and `package` `EncloseConstraint` tabs follow automatically. Pure, synchronous, byte-deterministic, zero input mutation; no domain/ID-matching hacks. No macro, `patch-engine.ts`, golden, docs, or version changes (all versions stay `v1.3.6`).
+
+**Tests (`packages/solver/__tests__/topological-alignment.test.ts`, +7 tests, 19 total in the file):** two `free` wrappers × `TB`/`x` and `LR`/`y` (wrapper + nested wrapper + nested child + direct child + child `MountConstraint` port all shift by the wrapper's delta, anchor untouched, `warnings: []`); mixed `[leaf, pkg]` (wrapper + descendants move) and `[pkg, leaf]` (only the leaf moves); `intervalLockedAxes` guard (interval-owned `x` on a `free` wrapper is never overwritten); `nonFreeContainedRegionIds` / `mountedEntityIds` still skipped in a mixed Pass-B align (contained child stays centered, port re-pins on its translated host); cycle-safe byte-identical determinism across repeated solves.
+
+**Gate (`v1.3.6`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **42 files / 392 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` clean — all **12** goldens byte-identical).
 
 - **Pass B `AlignConstraint` evaluation (`solveTopologicalField` — after `wrapFreeGroupContainers`, before `evaluateFieldMounts` & `evaluateFieldEncloses`):**
   - Evaluate any remaining field `AlignConstraint` touching a `freeGroupId` wrapper (now that `wrapFreeGroupContainers` has materialized true wrapper bounds).
