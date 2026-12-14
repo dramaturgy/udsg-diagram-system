@@ -32,8 +32,8 @@ Generate diagrams by emitting **declarative semantic intent** — never raw `(x,
 ## 2. Collaborative Co-Design Workflow
 
 ### Stage 0 — Triage
-- **Direct build (skip Stage 1):** simple or fully-specified prompts (≤ ~6 nodes linear/tree, or exact lanes/participants/values/layout given) → go to **Stage 2**, then close with 2–3 concrete follow-up options.
-- **Co-design loop (start Stage 1):** swimlanes, multiple branches/rework loops, custom hybrid layouts, or underspecified structure/data.
+- **Direct build (skip Stage 1):** the request is fully-specified (all nodes/lanes/labels/values given) and small (≤ ~6 nodes) → go to **Stage 2**, then close with 2–3 concrete follow-up options.
+- **Co-design loop (start Stage 1):** swimlanes, multiple branches/rework loops, custom hybrid layouts, or an underspecified request.
 
 ### Stage 1 — Align on structure (before `create_diagram`)
 Fix a shared vocabulary of short IDs (`L1`..`Ln` containers/lanes, `N1`..`Nn` nodes/tiers/sets, `E1`..`En` connectors/flows) and reuse them in the Macro/UDSG JSON. Present:

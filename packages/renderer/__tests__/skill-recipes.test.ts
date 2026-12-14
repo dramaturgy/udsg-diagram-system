@@ -359,6 +359,13 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(refMap.indexOf("references/quality-playbook.md")).toBeLessThan(
       refMap.indexOf("references/clean-room-eval.md")
     );
+    // Stage 0 triage is objective: fully-specified (all given) + small → direct, else co-design
+    expect(skillMd).toMatch(
+      /Direct build \(skip Stage 1\):.*fully-specified \(all nodes\/lanes\/labels\/values given\) and small \(≤ ~6 nodes\)/i
+    );
+    expect(skillMd).toMatch(
+      /Co-design loop \(start Stage 1\):.*underspecified request/i
+    );
     expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
     expect(skillMd).toContain("*transient* reference position");
   });
