@@ -72,7 +72,7 @@ Every release touchpoint is synced together; `UniversalDiagramSceneGraph.version
 
 ### E — Milestone collapse
 
-`PLAN.md`'s **Current Baseline** now reads `v1.4.0` (commit `__RELEASE_COMMIT__`) with the `v1.4.0` gate counts; the whole Milestone-24 block was collapsed into a single **M24 row** in the **Completed Milestone Index** linking `m24-session-planning/` + all six session folders. `m24-session-planning/plan.md` is marked `status: DONE` with the per-session commits.
+`PLAN.md`'s **Current Baseline** now reads `v1.4.0` (commit `1c1801a`) with the `v1.4.0` gate counts; the whole Milestone-24 block was collapsed into a single **M24 row** in the **Completed Milestone Index** linking `m24-session-planning/` + all six session folders. `m24-session-planning/plan.md` is marked `status: DONE` with the per-session commits.
 
 ## 4. Corpus Promotion Gate (Decision 13)
 
@@ -86,7 +86,7 @@ Both are recorded in the scorecard and the session-5 insight; neither is a silen
 
 ## 5. Deviations (justified)
 
-1. **Two-commit bookkeeping.** The release commit (`__RELEASE_COMMIT__`) carries the version bump + hoist + collapse + this report; a follow-up `docs(PLAN)` commit (matching the M23/M24 convention) records the release commit hash against the baseline/index/session records. No semantic content differs between the two.
+1. **Two-commit bookkeeping.** The release commit (`1c1801a`) carries the version bump + hoist + collapse + this report; a follow-up `docs(PLAN)` commit (matching the M23/M24 convention) records the release commit hash against the baseline/index/session records. No semantic content differs between the two.
 2. **`m24-session-5/harness/run-slice.mjs` touched.** The S6 instruction to fix the S4 harness edge would leave its in-file workaround comment stale; the comment was re-worded to point at the now-fixed `probes.mjs` input (comment-only; no capture changes).
 3. **`plan.md` Session Records backfilled.** The per-session commits previously lived in the (now collapsed) `PLAN.md` block; they were preserved in `m24-session-planning/plan.md` §*Session Records* so no history is lost by the collapse.
 4. **Ban-list `v1.3.7` entries retained.** The playbook/rubric ban-lists still forbid the pre-release token as well as `v1.4.0` (both already present) — the ban-list is not a "version-header assertion", so it was left as-is.
@@ -120,7 +120,7 @@ Release session only: no solver/compiler/renderer/mcp-server behavior edits, no 
 
 ## 9. Commit
 
-- **Release:** `__RELEASE_COMMIT__` — `chore(release): M24 §6 — v1.4.0 release, docs hoist & milestone collapse`
-- **Bookkeeping:** `__BOOKKEEPING_COMMIT__` — `docs(PLAN): mark M24 §6 + Milestone-24 DONE — commit __RELEASE_COMMIT__`
+- **Release:** `1c1801a` — `chore(release): M24 §6 — v1.4.0 release, docs hoist & milestone collapse`
+- **Bookkeeping (this commit):** `docs(PLAN): mark M24 §6 + Milestone-24 DONE — commit 1c1801a` — records the release hash in `PLAN.md`, `m24-session-planning/plan.md`, and this report.
 
 **Session `DONE`** — gate: **42 files / 413 tests** · schema **21** · golden **12** (all byte-identical; `examples/` clean). M24 `DONE`; `v1.4.0` shipped.

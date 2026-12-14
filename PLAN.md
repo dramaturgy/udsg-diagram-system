@@ -9,7 +9,7 @@
 
 ## Current Baseline
 
-- **Latest Release:** `v1.4.0` (commit `__RELEASE_COMMIT__`) · **Scene Graph Schema Version:** `"1.0.0"`
+- **Latest Release:** `v1.4.0` (commit `1c1801a`) · **Scene Graph Schema Version:** `"1.0.0"`
 - **Verification Gate (`v1.4.0`):** `npm test` **42 files / 413 tests** · `npm run test:schema` **21 tests** · `npm run test:golden` **12 fixtures** (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `class-model`, `uml-usecase`, `uml-activity`, `uml-state`, `uml-communication`, `uml-timing`).
 - **Workflow (`AGENTS.md` §3):** Planning sessions write full specs/probes to `docs/milestone/m{NN}-session-planning/plan.md` and record **Confirmed Decisions + flexible Execution Split + Stop Conditions** here. Implementation sessions write full probe/`Delivered`/deviation/gate logs to `docs/milestone/m{NN}-session-{S}/report.md` and update session status here. On milestone `DONE`, hoist enduring invariants to `docs/architecture-note.md` and collapse the milestone into the index below.
 
@@ -42,7 +42,7 @@
 | **M21** | `v1.3.5` | Pass-4 orthogonal route quality (face-overlap lanes, bend-aware auto-port, atomic re-homing, mount port bias, border-clear stubs/A*) | `e1e6a0d` … `daa6257` | [`m21/`](docs/milestone/m21/README.md) |
 | **M22** | `v1.3.6` | Pass-1/Pass-2 `MountConstraint` footprint reservation, `free`-container wrapping, Dagre overhang padding & mounted-port `LABEL_OVERLAP` | `d4f943d` … `afa9a25` | [`m22/`](docs/milestone/m22/README.md) |
 | **M23** | `v1.3.7` | Same-`fieldId` `AlignConstraint` integrity, Pass A/B `topological` `AlignConstraint`, & guarded `1 ↔ 1` chain straightening | `7b7c8b3` … `fc3fba4` | [`m23-session-planning/`](docs/milestone/m23-session-planning/plan.md) · [`m23-session-5/`](docs/milestone/m23-session-5/report.md) |
-| **M24** | `v1.4.0` | External usage quality & discoverability: shipped knowledge base (`quality-playbook.md`, `clean-room-eval.md`, `corpus/`, `recipes/` split), gating 1:1 skill↔schema parity + out-of-tree MCP workflow, reproducible non-gating clean-room battery | `__RELEASE_COMMIT__` | [`m24-session-planning/`](docs/milestone/m24-session-planning/plan.md) · [`m24-session-1/`](docs/milestone/m24-session-1/report.md) · [`m24-session-2/`](docs/milestone/m24-session-2/report.md) · [`m24-session-3/`](docs/milestone/m24-session-3/report.md) · [`m24-session-4/`](docs/milestone/m24-session-4/report.md) · [`m24-session-5/`](docs/milestone/m24-session-5/report.md) · [`m24-session-6/`](docs/milestone/m24-session-6/report.md) |
+| **M24** | `v1.4.0` | External usage quality & discoverability: shipped knowledge base (`quality-playbook.md`, `clean-room-eval.md`, `corpus/`, `recipes/` split), gating 1:1 skill↔schema parity + out-of-tree MCP workflow, reproducible non-gating clean-room battery | `1c1801a` | [`m24-session-planning/`](docs/milestone/m24-session-planning/plan.md) · [`m24-session-1/`](docs/milestone/m24-session-1/report.md) · [`m24-session-2/`](docs/milestone/m24-session-2/report.md) · [`m24-session-3/`](docs/milestone/m24-session-3/report.md) · [`m24-session-4/`](docs/milestone/m24-session-4/report.md) · [`m24-session-5/`](docs/milestone/m24-session-5/report.md) · [`m24-session-6/`](docs/milestone/m24-session-6/report.md) |
 
 ---
 
