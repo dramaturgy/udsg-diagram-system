@@ -49,23 +49,24 @@
 
 ### Milestone-24 — `v1.3.8` External Usage Quality & Discoverability (Reproducible Optimal Use, Shipped Knowledge & Objective Measurement) | status: PLAN
 
-> **Stub (ready for `m24-session-planning`).** Extend and finalize against the built `v1.3.7` packages (`docs/milestone/m24-session-planning/plan.md`) before implementing. **Framing:** treats *“correct and optimal use of the engine”* as a **first-class external contract**, owning the *external-facing quality surface* — the distributed skill artifact, shipped references, and an objective non-gating measurement harness — without modifying the 4-pass solver or layout/routing passes. Its knowledge base is explicitly **open-ended**: today's known gaps are a *seed*, not the scope.
+> **Stub (ready for `m24-session-planning`).** Extend and finalize against the built `v1.3.7` packages before implementing. **Framing:** treats *“correct and optimal use of the engine”* as a **first-class external contract**, owning the *external-facing quality surface* — the distributed skill artifact, shipped references, and an objective non-gating measurement harness — without modifying the 4-pass solver or layout/routing passes. Its knowledge base is explicitly **open-ended**: today's known gaps are a *seed*, not the scope.
 
-- **Origin & Why:** Out-of-repo agents only see `skills/universal-diagram/` + `fonts/` + MCP `warnings[]` + `layout` AABBs/ports/bends. Quality defects that pass with `warnings: []` (e.g., collinear pass-throughs, Dagre ranking instabilities, semantically-invalid edges observed in the `uml-usecase` fix `f71fe40`) and non-transferable recipe literals currently rely on tacit in-repo knowledge, with no shipped “what good looks like” reference corpus or objective reproduction score.
+- **Origin & Why:** Out-of-repo agents only see `skills/universal-diagram/` + `fonts/` + MCP `warnings[]` + `layout` AABBs/ports/bends. Quality defects that pass with `warnings: []` (e.g., collinear pass-throughs, Dagre ranking instabilities, semantically-invalid edges observed in the `uml-usecase` fix `f71fe40`) and non-transferable recipe literals currently rely on tacit in-repo knowledge, with no shipped “what good looks like” reference corpus or objective reproduction score. Further seeded by the `v1.3.7` external stress-test (`docs/milestone/m23-session-5/stress-test-v1.3.7/insight-v1.3.7.md`), which exposed undocumented external-agent traps (`DistributeConstraint` silent no-op in `topological`, `OffsetConstraint` pre-align/pre-wrap ordering, `AlignConstraint` `entityIds[0]` inversion, and missing `structure` port-width ergonomics).
 - **Candidate Scope:**
-  1. Generic, extensible, class-indexed quality/usage knowledge base (`skills/universal-diagram/references/quality-playbook.md` + `SKILL.md` checklist hooks).
+  1. Generic, extensible, class-indexed quality/usage knowledge base (`skills/universal-diagram/references/quality-playbook.md` + `SKILL.md` checklist hooks), plus closing documented constraint-ordering/no-op gaps in `references/udsg-spec.md` and `references/macros-catalog.md`.
   2. Rationale annotations across recipes (transferable *why*, not just literals).
   3. Shipped reference corpus bundled in `packages/opencode-plugin/build.mjs` (enforced via `plugin-bundle.test.ts`).
-  4. Objective, harness-agnostic, **non-gating** reproduction-eval rubric & methodology.
-  5. *(Deferred → M25)* Machine-feedback quality telemetry in `buildLayoutSummary` / `diagnostics.ts`.
+  4. **Clean-room external-agent verification & rubric (non-gating):** Formalize the isolated `/tmp` clean-room harness (using **only** the built `packages/opencode-plugin/` MCP server + `skills/universal-diagram/`, zero repo access) alongside an objective, harness-agnostic reproduction-eval rubric & methodology to measure patch/turn efficiency and surface blind spots.
+  5. **Automated skill-to-schema parity tests:** Extend `skill-recipes.test.ts` and `plugin-bundle.test.ts` to enforce 1:1 coverage of schema macros/constraints/shapes/warning codes in shipped skill docs and exercise out-of-tree plugin MCP workflows (`create_diagram` → `layout` telemetry → `patch_diagram`).
+  6. *(Deferred → M25)* Eliminating silent constraint no-ops, macro ergonomics, and machine-feedback quality telemetry in `buildLayoutSummary` / `diagnostics.ts`.
 - **Blocking Decisions (settle in `m24-session-planning`):**
   1. Target the frozen `v1.3.7` layout before capturing the reference corpus/eval baseline.
   2. Keep the reproduction eval observational only (`npm test` / `test:golden` stay strictly deterministic).
-  3. Ship a harness-agnostic rubric + methodology (fresh-agent run remains external/manual).
+  3. Ship a harness-agnostic clean-room rubric + methodology (fresh-agent runs stay isolated from `packages/*`, `examples/`, and `docs/`).
   4. Bound knowledge capture via eval-discovered backlog growth rather than a closed list.
-  5. Keep machine-feedback telemetry out of M24 (deferred to M25).
-- **Acceptance Target:** An out-of-repo agent using only the distributed skill + MCP tools reproduces the internal quality bar across representative diagram families without repo access, backed by an extensible shipped knowledge base/corpus and an objective non-gating rubric, with all gating suites deterministic and green.
+  5. Keep solver/diagnostic/telemetry changes out of M24 (deferred to M25).
+- **Acceptance Target:** An out-of-repo agent using only the distributed skill + MCP tools reproduces the internal quality bar across representative diagram families without repo access, backed by an extensible shipped knowledge base/corpus, stronger automated skill-contract tests, and an objective non-gating clean-room rubric, with all gating suites deterministic and green.
 
 ### Backlog (`M25`+)
 
-- **Milestone-25 (Candidate):** Machine-feedback quality telemetry in `buildLayoutSummary` / `diagnostics.ts` (collinear pass-through, near-parallel bundles, arrow-entry-at-vertex hints) — deferred from M24 to avoid false-positive risk and golden churn during external-quality stabilization.
+- **Milestone-25 (Candidate — "Pit of Success" Telemetry, Silent No-Op Elimination & Macro Ergonomics):** Eliminate silent constraint no-ops and fragile blind spots via engine feedback (`buildLayoutSummary` / `diagnostics.ts` surfacing unsupported-field constraint warnings/hints, collinear pass-throughs, near-parallel bundles, arrow-entry-at-vertex hints), and expose missing macro-level ergonomics (such as `structure` port width/size options) so external agents don't burn patches on internal scene-graph workarounds — deferred from M24 to avoid false-positive risk and golden churn during external-quality stabilization.
