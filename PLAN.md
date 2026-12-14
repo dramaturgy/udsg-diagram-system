@@ -47,7 +47,7 @@
 
 ## Active & Planned Milestones
 
-### Milestone-24 — `v1.3.8` External Usage Quality & Discoverability (Reproducible Optimal Use, Shipped Knowledge & Objective Measurement) | status: PLAN
+### Milestone-24 — `v1.4.0` External Usage Quality & Discoverability (Reproducible Optimal Use, Shipped Knowledge & Objective Measurement) | status: PLAN
 
 > **Stub (ready for `m24-session-planning`).** Extend and finalize against the built `v1.3.7` packages before implementing. **Framing:** treats *“correct and optimal use of the engine”* as a **first-class external contract**, owning the *external-facing quality surface* — the distributed skill artifact, shipped references, and an objective non-gating measurement harness — without modifying the 4-pass solver or layout/routing passes. Its knowledge base is explicitly **open-ended**: today's known gaps are a *seed*, not the scope.
 
@@ -69,4 +69,4 @@
 
 ### Backlog (`M25`+)
 
-- **Milestone-25 (Candidate — "Pit of Success" Telemetry, Silent No-Op Elimination & Macro Ergonomics):** Eliminate silent constraint no-ops and fragile blind spots via engine feedback (`buildLayoutSummary` / `diagnostics.ts` surfacing unsupported-field constraint warnings/hints, collinear pass-throughs, near-parallel bundles, arrow-entry-at-vertex hints), and expose missing macro-level ergonomics (such as `structure` port width/size options) so external agents don't burn patches on internal scene-graph workarounds — deferred from M24 to avoid false-positive risk and golden churn during external-quality stabilization.
+- **Milestone-25 (`v1.4.x` Candidate — "Pit of Success" Telemetry, Silent No-Op Elimination & Macro Ergonomics):** Eliminate silent constraint no-ops and fragile blind spots via engine feedback (`buildLayoutSummary` / `diagnostics.ts` surfacing unsupported-field constraint warnings/hints, collinear pass-throughs, near-parallel bundles, arrow-entry-at-vertex hints), and expose missing macro-level ergonomics (such as `structure` port width/size options) so external agents don't burn patches on internal scene-graph workarounds — deferred from M24 (`v1.4.0`) to avoid false-positive risk and golden churn during external-quality stabilization.
