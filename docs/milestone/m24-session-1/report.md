@@ -45,7 +45,7 @@ Probe evidence corroborates the `constraint × field-mode` matrix; the matrix it
 ## 4. Delivered
 
 ### A — `skills/universal-diagram/references/quality-playbook.md` (NEW)
-Two-axis `Family × Concern` (`F1`–`F9` × `C1`–`C9`) trap index. Each entry is `Symptom → Cause (solver mechanism) → Fix (declarative) → Source (probe id) → Corpus pointer`. **Seeded from `P1`–`P7`: 6 of 81 cells** (`F1·C1`, `F1·C2`, `F1·C3`, `F1·C8`, `F3·C4`, `F4·C1`) across 7 entries; sparsity is explicit and unfilled cells are recorded as an explicit follow-up round (never a silent hole). Corpus pointers target the planned `references/corpus/<family>.*` artifacts (materialized `S3`).
+Two-axis `Family × Concern` (`F1`–`F9` × `C1`–`C9`) index of common pitfalls. Each entry is `Symptom → Cause → Fix → Reference → Worked example`. **7 documented cells** (`F1·C1`, `F1·C2`, `F1·C3`, `F1·C8`, `F3·C4`, `F4·C1`, `F7·C1`) across 9 entries; the doc states plainly that any other combination is *"not yet documented"* (gaps explicit, never a silent hole). Corpus pointers target the planned `references/corpus/<family>.*` artifacts. Written as a **pure external-user artifact** per `AGENTS.md` §5 (see §10): no release version in the headline, no probe ids, no internal repo paths/solver symbols, no session/milestone/process labels.
 
 ### B — `references/udsg-spec.md` §4.B (Gaps A & B)
 - **Field-mode applicability matrix** — all 10 constraints × 4 field modes, calling out the two headline silent no-ops: **`distribute` is never evaluated in `topological`** and **`align` is never evaluated in `polar`**.
@@ -74,6 +74,7 @@ Restructured (Invariants → Co-Design Workflow → Roles/Shapes/Idioms → Solv
 2. **`F1·C8` included as a seed cell** (`P7.2` topological ranking instability) — `P7` is a seed probe and `C8`'s own seed content explicitly names "ranking instability". No new taxonomy.
 3. **Candidate playbook entries added (code-inspection).** Per the session instruction, undocumented constraint/mode no-ops found beyond Gaps A–D were recorded (not fixed): `track` inert outside `track`/`polar`, `interval` not evaluated in `polar`, `hierarchy` not evaluated in `polar`/`topological`. They are flagged **"pending battery confirmation"** and **not** counted in the `6 of 81` probe-seeded total, so the sparsity statement stays honest (engine feedback stays deferred to M25).
 4. **No `SKILL.md` assertion re-pointing was *required*** — the rewrite deliberately kept the safety-critical literals; the lockstep obligation is discharged by (a) programmatic proof that all pinned anchors survive and (b) added/strengthened assertions.
+5. **Post-review `AGENTS.md` §5 cleanup (user-directed).** The first draft of `quality-playbook.md` leaked internal context — a release version in the headline (`v1.3.7`), `P1`–`P7` probe ids, `packages/solver/pass2-fields.ts`, solver function names, `S3`/`S5`/`M25`/battery/seed/"follow-up round" process labels, and "out-of-repo agent" framing. It was **rewritten as a pure external-user artifact** (see §10). My new `udsg-spec.md` §4.B section and the `SKILL.md` forward pointers were stripped of internal solver symbols and schedule wording too. Consequence: the playbook intentionally carries **no version header**, so it was dropped from the `v1.3.7` version-alignment test and a **stronger §5 regression guard** was added in its place. **`S6` must not add a version header to `quality-playbook.md` / `clean-room-eval.md`** (this supersedes the `m24-session-planning/plan.md` S6 note "quality-playbook.md + clean-room-eval.md → v1.4.0").
 
 ## 6. Doc-Drift Audit
 
@@ -84,13 +85,17 @@ Restructured (Invariants → Co-Design Workflow → Roles/Shapes/Idioms → Solv
 - **Sync-touchpoints:** only the two intended test files + 3 skill docs changed; `AGENTS.md`/`docs/architecture-note.md` intentionally untouched (hoisting is `S6`).
 - **Bundled skill copy:** `npm run build` ran before `npm test`; `plugin-bundle.test.ts` byte-parity green for the new asset.
 
-## 7. Candidate Playbook Entries (recorded, not fixed — M25)
+## 7. Candidate Playbook Entries → recorded as shipped entries
 
-| Candidate | Concern | Evidence |
+The three undocumented constraint/mode no-ops found via code inspection beyond Gaps A–D were **recorded as first-class playbook entries** (worded for external readers), not left as internal candidates:
+
+| Entry | Cell | Evidence |
 | :--- | :--- | :--- |
-| `track` is inert outside `track`/`polar` fields | `C1` | `solveTopologicalField`/`solveCartesianField` build no track assignments |
-| `interval` is not evaluated in `polar` fields | `C1` | `evaluateFieldIntervals` called only in topological/track/cartesian |
-| `hierarchy` is not evaluated in `polar`/`topological` fields | `C1` | `evaluateFieldHierarchies` called only in track/cartesian |
+| `track` has no effect outside `track`/`polar` fields | `F1·C1` | code: `solveTopologicalField`/`solveCartesianField` never build track-band assignments |
+| `interval` – no effect in `polar` fields | `F7·C1` | code: `evaluateFieldIntervals` not called in `solvePolarField` |
+| `hierarchy` – no effect in `polar`/`topological` fields | `F7·C1` | code: `evaluateFieldHierarchies` called only in track/cartesian |
+
+(Probe ids and solver symbols appear **only here in this in-repo report**; the shipped playbook carries none of them — see §10.)
 
 ## 8. Files Changed
 
@@ -106,3 +111,23 @@ Restructured (Invariants → Co-Design Workflow → Roles/Shapes/Idioms → Solv
 ## 9. Stop Conditions Honored
 
 No recipes annotated (`S2`), no corpus shipped (`S3`), no eval suite designed (`S4`), no battery run (`S5`), no version bump (`S6`). No `packages/solver|compiler|renderer`(runtime)`|mcp-server` edits. `examples/` untouched.
+
+## 10. `AGENTS.md` §5 External-User Contract Pass (post-review)
+
+`quality-playbook.md` is a **distributed** skill reference: an out-of-repo user sees only `skills/universal-diagram/` + the MCP tools, with **zero** access to `packages/*`, `docs/`, or the milestone process. The first draft violated §5 by exposing development-only context. Fixed:
+
+| Leak (removed) | Replacement (external-safe) |
+| :--- | :--- |
+| Headline `Trap Index (v1.3.7)` | No version in the title (release version is unknown to the reader) |
+| `external stress-test battery`, `eval-discovered trap`, `out-of-repo agent can read it` | Plain purpose statement (the reader *is* the user) |
+| `v1.3.7` seed (`P1`–`P7`), `6 of 81 cells`, `follow-up round` | `Coverage so far:` list + "not yet documented" statement |
+| `Source: P1.3 (re-confirmed P2.4)` (probe ids) | `Reference:` → the shipped doc section (§4.B / §5 / macro catalog) |
+| `packages/solver/pass2-fields.ts`, `solveTopologicalField`, `evaluateFieldIntervals`, `evaluateFieldHierarchies`, `straightenTopologicalChains`, `wrapFreeGroupContainers` | Mechanism described in prose ("a layered layout engine…", "free-container wrapping") |
+| `S3`/`S5`/`M25`, `materialized in a later session`, "code-inspection; pending battery confirmation", "deferred to a later milestone" | Removed; the entries are stated as plain, current guidance |
+| `Dagre`, `ReferentialIntegrityError`, `assertReferentialIntegrity`, `byte-identical`, `Pass-4` | "layered layout engine", "a referential-integrity error", "no effect" |
+
+Also stripped: the new `udsg-spec.md` §4.B steps' `evaluateField*` parentheticals and the `SKILL.md` "(shipped in a later session)" pointers.
+
+**Net test change (lockstep, not weakened):** the playbook left the version-alignment list (it intentionally has no version) and was replaced by a **stronger §5 guard** asserting the shipped playbook contains **none** of 32 banned identifiers (versions, repo paths, solver symbols, probe ids, process/schedule labels). All other pinned assertions were re-pointed to the new external-safe wording.
+
+**Flagged for a later session (out of S1 scope):** the pre-existing `udsg-spec.md` / `macros-catalog.md` / `udsg-recipes.md` still contain some solver-internal vocabulary (e.g. `Dagre`, `wrapFreeGroupContainers`, `MountConstraint`) that predates M24; a broader §5 sweep of all shipped references may be warranted but was not requested here.

@@ -1,16 +1,14 @@
-# UDSG Quality Playbook — `Family × Concern` Trap Index (`v1.3.7`)
+# UDSG Quality Playbook — Common Pitfalls by Diagram Family & Concern
 
-This reference indexes **documented-but-easily-missed traps** that survive `warnings: []` (or surface as a warning whose root cause is elsewhere). It is **open-ended**: the taxonomy is a fixed `Family × Concern` grid, but the entries are filled from the external stress-test battery, one entry per eval-discovered trap. An out-of-repo agent can read it to avoid the same dead ends without engine access.
+A companion to `SKILL.md` and `references/udsg-spec.md`: a catalogue of **documented pitfalls that can produce an unintended layout even though the scene graph validates and solves cleanly** (often with `warnings: []`). Each entry is keyed by **diagram family × cross-cutting concern**, so you can look up the families you are drawing and the concerns you are wrestling with.
 
-> **Entry shape:** `Symptom → Cause (solver mechanism) → Fix (declarative) → Source (probe id) → Corpus pointer`.
+> **Entry shape:** `Symptom → Cause → Fix → Reference → Worked example`.
 >
-> **Sparsity is explicit (by design).** The `v1.3.7` seed (`P1`–`P7`) fills only **6 of 81** cells; every unfilled cell is an explicit **follow-up round**, never a silent hole. Do not read an absent cell as "no trap".
->
-> **Related references:** `references/corpus/` (canonical `warnings: []` scene graphs, materialized in a later session), `references/clean-room-eval.md` (harness-agnostic reproduction rubric + the tiered battery that fills the grid, materialized later), `references/udsg-spec.md` (constraint semantics), `references/macros-catalog.md` (macro schemas).
+> **This catalogue grows over time.** Only the combinations listed under *Coverage so far* are documented. A combination with **no** entry is **not yet documented** — treat it as unknown, not as safe. When you hit an undocumented pitfall, work from `references/udsg-spec.md` (constraint semantics) and `references/macros-catalog.md` (macro schemas).
 
 ---
 
-## Axis 1 — Diagram family (`family/*`)
+## Diagram families (`family/*`)
 
 | Key | Family | Built-in macro / composition |
 | :--- | :--- | :--- |
@@ -24,84 +22,92 @@ This reference indexes **documented-but-easily-missed traps** that survive `warn
 | `F8` | Quantitative / set | venn, sankey, matrix, pyramid |
 | `F9` | Raw atomic compositions | no-macro primitives + the 2 operators |
 
-## Axis 2 — Cross-cutting concern (`concern/*`)
+## Cross-cutting concerns (`concern/*`)
 
 | Key | Concern |
 | :--- | :--- |
-| `C1` | Constraint semantics & per-mode applicability (silent no-ops; the `constraint × field-mode` matrix) |
-| `C2` | Evaluation order & interaction (offset/align/wrap transient-reference hazard; interval-locked axes; Pass-A/B ordering) |
+| `C1` | Constraint applicability (silent no-ops; the `constraint × field-mode` matrix) |
+| `C2` | Evaluation order & interaction (offset before align/wrap; interval-locked axes; Pass A/B ordering) |
 | `C3` | Routing & the 10 warning codes (per-code remedy + collateral chains) |
 | `C4` | Macro ergonomics & selection (which macro; `structure` port width; `column`; fragment rules) |
 | `C5` | Theming & tokens (`semanticRole` choice, `tokenOverrides`, `switch_theme`, `inspect_tokens`) |
 | `C6` | Patch & iteration discipline (sidecar RFC 6902 shapes, batching, integrity-error recovery) |
 | `C7` | Scale, density & text (dense graphs, label wrapping/clipping, `maxWidth`, rotated headers) |
-| `C8` | Quality bar & visual composition (warnings-free defects: collinear pass-throughs, ranking instability, arrow-at-vertex) → ties to `references/corpus/` |
-| `C9` | Discoverability / closed-surface (selecting the right primitive/constraint/shape; the 1:1 parity surface) |
+| `C8` | Quality bar & visual composition (warnings-free defects: collinear pass-throughs, ranking instability, arrow-at-vertex) |
+| `C9` | Discoverability (selecting the right primitive / constraint / shape) |
 
-**Seeded cells (6 of 81):** `F1·C1`, `F1·C2`, `F1·C3`, `F1·C8`, `F3·C4`, `F4·C1`. All other cells are unfilled and tracked as an explicit follow-up round.
-
-**Candidate entries (code-inspection; pending battery confirmation).** The cells below are **not** counted in the 6-of-81 probe-seeded total — they were recorded from `v1.3.7` solver code inspection while authoring this reference and are reserved for confirmation by the battery (`S5`). They are the additional constraint/per-mode silent no-ops found beyond the seeded traps:
-
-- **`F1·C1` — `track` is inert outside `track` / `polar` fields.** A `TrackConstraint` pins an entity to a `tracks[]` band; `cartesian` and `topological` fields expose no track bands, so an authored `track` there is a silent no-op. (Code: `solveTopologicalField` / `solveCartesianField` never build track-band assignments; only `solveTrackField` / `solvePolarField` do.)
-- **`F1·C2` — `interval` is not evaluated in `polar` fields.** `evaluateFieldIntervals` runs only in `topological` / `track` / `cartesian`; a `polar` field silently ignores an authored `interval`. (See `references/udsg-spec.md` §4.B *Field-mode applicability*.)
-- **`F1·C2` — `hierarchy` is not evaluated in `polar` or `topological` fields.** `evaluateFieldHierarchies` runs only in `track` / `cartesian`, so a `HierarchyConstraint` authored in a `topological` tree field is a silent no-op (use the `tree` macro's `track` field instead).
-
-All three land squarely in `C1` (per-mode applicability); none is a `v1.3.7` engine defect — they are recorded here so an out-of-repo agent is never surprised, and the engine feedback is deferred to a later milestone.
+**Coverage so far:** `F1·C1`, `F1·C2`, `F1·C3`, `F1·C8`, `F3·C4`, `F4·C1`, `F7·C1`. Every other `family × concern` combination is not yet documented here.
 
 ---
 
-## `F1·C1` — `distribute` is a silent no-op in `topological` fields
+## `F1·C1` — `distribute` has no effect in a `topological` flow field
 
-- **Symptom:** An authored `DistributeConstraint` (`axis: "x" | "y" | "angular"`, `gapToken`, `monotonic`) has **no effect** in a `mode: "topological"` field — geometry is byte-identical with or without it, and **no warning** is emitted.
-- **Cause (solver):** `solveTopologicalField` never dissects `DistributeConstraint`s; distributes are filtered and evaluated only in `solveTrackField` / `solveCartesianField` / `solvePolarField` (`packages/solver/pass2-fields.ts`). Dagre owns cross-rank placement in `topological`.
-- **Fix (declarative):** For topological flow, steer with `Path` edges + `AlignConstraint`; or switch to a `track` field, where `distribute` is honored. In the `flowchart` macro, set `lanes[]` (→ `track`) and use per-node `column`.
-- **Source:** `P1.3` (re-confirmed `P2.4`).
-- **Corpus:** → `references/corpus/swimlane.*` (track) / `references/corpus/flowchart.*` (topological).
+- **Symptom:** Adding a `distribute` constraint (any `axis`, `gapToken`, or `monotonic`) to a `mode: "topological"` field changes nothing — the entities keep their laid-out positions, and **no warning** is raised.
+- **Cause:** A `topological` field is ranked by a layered layout engine, and `distribute` spacing is only applied in `track`, `polar`, and `cartesian` fields. In `topological` there are no spacing bands for it to act on, so it is ignored.
+- **Fix:** Express spacing through the graph itself (`Path` edges + `align`), or switch to a `track` field, where `distribute` *is* honored. In the `flowchart` macro, set `lanes[]` (which switches to `track`) and use per-node `column`.
+- **Reference:** `references/udsg-spec.md` §4.B (*Field-mode applicability*).
+- **Worked example:** `references/corpus/` — the swimlane (`track`) vs. flowchart (`topological`) pair.
 
-## `F1·C2` — `offset` resolves against a transient (pre-align / pre-wrap) reference position
+## `F1·C1` — `track` has no effect outside a `track` / `polar` field
 
-- **Symptom:** `offset(entityId = referenceEntityId + { dx, dy })` yields a delta that drifts from the authored `{ dx, dy }` (e.g. an authored `(0, +285)` is observed as `(−16, +237.6)`); the literal is secretly tuned to the reference's pre-align / pre-wrap placement.
-- **Cause (solver):** `topological` evaluation runs `interval` → `offset` → `align` [Pass A] → `straightenTopologicalChains` → `wrapFreeGroupContainers` → `align` [Pass B] → `mount` → `enclose`. `OffsetConstraint` (top-left → top-left) is evaluated **before** any alignment or `free`-container wrapping moves the reference, so a later align/wrap shifts the reference's top-left while the offset target stays put.
-- **Fix (declarative):** Do not depend on a stable relative delta that spans a subsequent align/wrap. Establish the rank relationship from the graph (`edges`, `contain`, `track`, `HierarchyConstraint`) instead of hand-tuned offsets, or re-apply the offset after the geometry settles. See `references/udsg-spec.md` §4.B (*`topological` evaluation order*).
-- **Source:** `P1.4`; `P2.3`.
-- **Corpus:** → `references/corpus/class-model.*`.
+- **Symptom:** A `track` constraint authored in a `cartesian` or `topological` field has no effect and raises no warning.
+- **Cause:** A `track` constraint pins an entity to a track band from the field's `tracks[]`. Only `track` and `polar` fields define track bands; `cartesian` and `topological` have no bands to pin to.
+- **Fix:** Use a `track` field (swimlanes / matrices) or a `polar` field (radial / angular tracks) when you need `track`; otherwise position with `contain`, `align`, `hierarchy`, or `offset`.
+- **Reference:** `references/udsg-spec.md` §3.A (`Field.tracks`) and §4.B.
+- **Worked example:** `references/corpus/` — the swimlane and radar examples.
 
-## `F1·C3` — an authored `align` can *cause* `REGION_OVERLAP` (+ collateral routing warnings)
+## `F1·C2` — `offset` is measured before later alignment and wrapping
 
-- **Symptom:** After adding an `AlignConstraint`, two same-rank peers land on the same cross coordinate → `REGION_OVERLAP`. The forced stack then sends both connectors down a shared trunk → collateral `PATH_COLLINEAR_OVERLAP`, with `bendCount` rising (e.g. `0 → 2`).
-- **Cause (solver):** An explicit `AlignConstraint` is **authoritative** — it always snaps and is never silently dropped. When Dagre centers an anchor over a sibling pair, aligning one sibling onto the anchor *must* collide; the overlap then perturbs Pass-4 routing.
-- **Fix (declarative):** Remove the *cause*, not the align. Establish a rank / containment relationship before aligning (a dependency edge, `contain`, or `track` lane), or add a separating `OffsetConstraint` **after** the align (the "offset below, then align" idiom). The explicit align must stay. See the extended `REGION_OVERLAP` remedy in `SKILL.md`.
-- **Source:** `P1.2`, `P1.5`; `P6.2`.
-- **Corpus:** → `references/corpus/flowchart.*`.
+- **Symptom:** An `offset` delta (for example `{ "dx": 0, "dy": 285 }`) places the entity at a different relative position than authored — the value behaves as if it were tuned to where the reference entity sat *earlier* in the solve, not where it ends up.
+- **Cause:** In a `topological` field, `offset` (top-left → top-left) is applied **before** `align`, before `free`-container wrapping, and before `mount` / `enclose` finalize geometry. A later `align` or wrap can move the reference's top-left *after* the offset target has already been placed, so the effective delta drifts.
+- **Fix:** Do not tune an offset against a reference that a later `align` or wrap will move. Establish the relationship from the graph (edges, `contain`, `track`, `hierarchy`) instead, or re-apply the offset once the geometry has settled.
+- **Reference:** `references/udsg-spec.md` §4.B (*`topological` evaluation order*).
+- **Worked example:** `references/corpus/` — the structure/class example.
 
-## `F1·C3` — a cross-lane swimlane edge hugs a lane divider → `SEGMENT_ON_BORDER`
+## `F1·C3` — an `align` constraint can *cause* `REGION_OVERLAP`
 
-- **Symptom:** A connector crossing from one `zone.lane` band to another runs along the divider hairline → `SEGMENT_ON_BORDER`.
-- **Cause (solver):** Pass-4 border-clear routing refuses lanes collinear with a `Region` border, but an exception branch launching from a lane-aligned node can still resolve its stub onto the shared divider (a `zone.lane` border).
-- **Fix (declarative):** Re-lock the connector's `fromPort` / `toPort` (or re-anchor the source node) so the route exits clear of the divider. In a `flowchart` `track` scene, prefer `column` ordering + explicit ports.
-- **Source:** `P7.3`.
-- **Corpus:** → `references/corpus/swimlane.*`.
+- **Symptom:** After adding an `align`, two cards that sat side by side land on the same cross coordinate → `REGION_OVERLAP`. Their connectors can then share a trunk → `PATH_COLLINEAR_OVERLAP`, with bend counts rising.
+- **Cause:** An `align` is **authoritative** — it always snaps and is never silently dropped. When the anchor is centered over a sibling pair, aligning a sibling onto the anchor *must* collide; the overlap then perturbs routing.
+- **Fix:** Remove the *cause*, not the align. Give the cards a rank / containment relationship first (a dependency edge, `contain`, or a `track` lane), or add a separating `offset` **after** the `align`. Keep the `align`.
+- **Reference:** the `REGION_OVERLAP` remedy in `SKILL.md` (Invariant 8).
+- **Worked example:** `references/corpus/` — the flowchart example.
 
-## `F1·C8` — topological Dagre ranking degrades with multiple back-edges
+## `F1·C3` — a swimlane cross-lane edge can hug a lane divider (`SEGMENT_ON_BORDER`)
 
-- **Symptom:** In a rework-heavy `topological` flowchart (≥ 2 cycles), the entry node can be mis-ranked into the middle and `PATH_COLLINEAR_OVERLAP` appears — with a "valid" scene graph and semantically-correct edge list.
-- **Cause (solver):** Dagre ranks over a cycle-broken DAG; multiple back-edges perturb the layer assignment. `straightenTopologicalChains` (see `references/udsg-spec.md` §4.B.7) only touches eligible disjoint-face `1 ↔ 1` cross-rank edges — it does **not** repair cycle-induced ranking.
-- **Fix (declarative):** For cyclic / rework-heavy processes prefer a `track` field (swimlanes) with `FlowchartNode.column` ordering, where explicit column tracks pin the flow order deterministically.
-- **Source:** `P7.2`.
-- **Corpus:** → `references/corpus/swimlane.*`.
+- **Symptom:** a connector that crosses from one lane to another runs along the shared divider → `SEGMENT_ON_BORDER`.
+- **Cause:** routing keeps clear of region borders, but an exception branch launched from a lane-aligned card can still resolve onto the divider (a `zone.lane` border).
+- **Fix:** set the connector's `fromPort` / `toPort` (or re-anchor the source card) so the route exits clear of the divider; in a swimlane use `column` ordering with explicit ports.
+- **Reference:** `references/udsg-spec.md` §5 (`SEGMENT_ON_BORDER`).
+- **Worked example:** `references/corpus/` — the swimlane example.
 
-## `F3·C4` — no macro-level `structure` port width; labeled ports size to their text
+## `F1·C8` — a rework-heavy flowchart can be ranked out of order
 
-- **Symptom:** A `structure` `ports[]` entry exposes no width/size option; a **labeled** port grows only to its text (≈ `37–46px` for `"left"` / `"right"`), so a port that must face a peer across a fixed `>= 48px` lane cannot be made wide from the macro.
-- **Cause (solver/macro):** `StructurePort` is `{ id, label?, position, at?, semanticRole? }` — there is no `width` / `size` field. A bare port is `12×12`; a labeled one is intrinsic.
-- **Fix (declarative):** Post-compile `patch_diagram` writing the port `definition.width` on `reg_port_<nodeId>_<portId>`, e.g. `[{ "op": "add", "path": "/entities/regions/reg_port_u_left/definition/width", "value": 160 }]`. See `references/macros-catalog.md` §5.
-- **Source:** `P3.4`.
-- **Corpus:** → `references/corpus/class-model.*`.
+- **Symptom:** a `topological` flowchart with several cycles (rework loops) can rank the entry step into the middle and raise `PATH_COLLINEAR_OVERLAP`, even though every edge is correct and the scene graph validates.
+- **Cause:** the ranking runs over a cycle-broken graph; multiple back-edges perturb the layer assignment. Automatic chain straightening only touches simple straight connections — it does **not** repair cycle-induced ranking.
+- **Fix:** for cyclic / rework-heavy processes prefer a `track` field (swimlanes) with `column` ordering, which pins the flow order explicitly.
+- **Reference:** `references/udsg-spec.md` §4.B (automatic `1 ↔ 1` straightening).
+- **Worked example:** `references/corpus/` — the swimlane example.
 
-## `F4·C1` — `AlignConstraint` requires one `fieldId`; cross-field is a hard rejection
+## `F3·C4` — the `structure` macro has no port width option
 
-- **Symptom:** Aligning a node in a parent `Field` with a node in a nested `Field` (e.g. a top-level `Idle` state with a composite-state child) is **rejected** with `ReferentialIntegrityError` — atomically (no sidecar write, no re-render), never a silent no-op or soft warning.
-- **Cause (solver/compiler):** `assertReferentialIntegrity` (and the solver) require every `entityIds[i]` to reference a `Region` in the **same `Field`** as `entityIds[0]`; alignment is a same-field operation (mirrors `mount`).
-- **Fix (declarative):** Keep both endpoints in one `Field`, align within the nested field, or move the node into the composite. A cross-hierarchy transition is expressed with a `Path`, not an `align`.
-- **Source:** `P5.1`, `P5.2`.
-- **Corpus:** → `references/corpus/uml-state.*`.
+- **Symptom:** a `structure` port exposes no width / size setting; a **labeled** port is only as wide as its text, so a port that must face a peer across a fixed lane cannot be widened from the macro.
+- **Cause:** the port definition is `{ id, label?, position, at?, semanticRole? }` — there is no `width` / `size`. A bare port is `12×12`; a labeled port sizes to its text.
+- **Fix:** after compiling, `patch_diagram` the port region's `definition.width`, for example `[{ "op": "add", "path": "/entities/regions/reg_port_u_left/definition/width", "value": 160 }]`.
+- **Reference:** `references/macros-catalog.md` §5 (`structure` → `ports[]`).
+- **Worked example:** `references/corpus/` — the class / component example.
+
+## `F4·C1` — `align` requires both entities in the same field
+
+- **Symptom:** aligning a state in the top field with a state nested inside a composite is **rejected** with a referential-integrity error that names both field ids, and nothing is written.
+- **Cause:** an `align` is a same-field operation — every target must reference a region in the same field as the first (the anchor). A cross-hierarchy relationship is a `Path`, not an `align`.
+- **Fix:** keep both entities in one field, align within the nested field, or move the entity into the composite. Align `Processing ↔ Idle` (both top-level), not `Idle ↔ <nested state>`.
+- **Reference:** `references/udsg-spec.md` §4.B (`align` → same-`fieldId` requirement).
+- **Worked example:** `references/corpus/` — the state machine example.
+
+## `F7·C1` — `interval` and `hierarchy` have no effect in a `polar` field
+
+- **Symptom:** An `interval` (which normally derives a spanned band) or a `hierarchy` (which centers a parent over its children) authored in a `mode: "polar"` field changes nothing and raises no warning.
+- **Cause:** neither is evaluated in `polar` fields — `interval` is applied in `topological`, `track`, and `cartesian`, and `hierarchy` in `track` and `cartesian`. `polar` placement is radial / angular instead.
+- **Fix:** for radial layouts position with `track` pins (radial + angular) and angular `distribute`; put an `interval`/`hierarchy` on the axis-oriented field they belong to (for example a `track` field behind a ring).
+- **Reference:** `references/udsg-spec.md` §4.B (*Field-mode applicability*).
+- **Worked example:** `references/corpus/` — the radar / ring example.

@@ -121,9 +121,9 @@ Load `references/semantic-roles.md` for full token definitions, `references/udsg
 - `references/udsg-spec.md` — the scene-graph spec: 4 primitives, 2 operators, field-mode/applicability matrix, warning table.
 - `references/udsg-recipes.md` — copy-ready non-macro `UniversalDiagramSceneGraph` JSON snippets.
 - `references/semantic-roles.md` — full token definitions and role selection.
-- `references/quality-playbook.md` — the `Family × Concern` trap index (open-ended; seeded by the external stress test).
-- `references/corpus/` — canonical `warnings: []` reference scene graphs + SVGs (shipped in a later session).
-- `references/clean-room-eval.md` — the harness-agnostic reproduction rubric + coverage battery (shipped in a later session).
+- `references/quality-playbook.md` — the `Family × Concern` catalogue of common pitfalls (start here when a layout looks off but `warnings: []`).
+- `references/corpus/` — canonical `warnings: []` reference scene graphs + SVGs (worked examples).
+- `references/clean-room-eval.md` — a harness-agnostic rubric + methodology for judging a diagram against the quality bar.
 
 ---
 

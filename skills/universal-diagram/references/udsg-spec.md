@@ -176,20 +176,20 @@ Strict `oneOf` discriminated by `"type"`:
 - `track` needs a track band to pin to (the field's `tracks[]` is only meaningful for `mode: "track"` / `"polar"`).
 - The two headline silent no-ops: **`distribute` is never evaluated in `topological`**, and **`align` is never evaluated in `polar`** (an `align` there leaves geometry untouched with no warning).
 
-**`topological` evaluation order (`solveTopologicalField`).** Within a `mode: "topological"` field the constraint pipeline runs in this exact order (steps marked **—** are inert in `topological`; the applicable ones are listed for reference so cross-field behavior is not assumed):
+**`topological` evaluation order.** Within a `mode: "topological"` field the constraint pipeline runs in this exact order (steps marked **—** are inert in `topological`; the applicable ones are listed for reference so cross-field behavior is not assumed):
 
 1. `track` / `distribute` placement — **— in `topological`** (no track band; `distribute` is skipped, see the matrix above).
-2. `interval` (`evaluateFieldIntervals`)
-3. `offset` (`evaluateFieldOffsets`, top-left → top-left)
-4. `hierarchy` — **— in `topological`** (evaluated only in `track` / `cartesian`)
-5. `align` **Pass A** (`evaluateFieldAlignments`: leaf nodes, `MountConstraint` hosts, and children inside `free` containers, immediately before wrapping)
-6. `straightenTopologicalChains` — guarded disjoint-face `1 ↔ 1` cross-rank straightening (see the *Automatic guarded `1 ↔ 1` straightening* note under `align` below)
-7. `wrapFreeGroupContainers` — materializes `free`-container wrapper bounds
-8. `align` **Pass B** (`evaluateFieldAlignments`: aligns touching a `free`-container wrapper, after wrapping and before `mount` / `enclose`; recursively translates the moved wrapper subtree)
-9. `mount` (`evaluateFieldMounts`)
-10. `enclose` (`evaluateFieldEncloses`)
+2. `interval` spans.
+3. `offset` (top-left → top-left).
+4. `hierarchy` — **— in `topological`** (evaluated only in `track` / `cartesian`).
+5. `align` **Pass A** — leaf nodes, `mount` hosts, and children inside `free` containers, immediately before wrapping.
+6. automatic `1 ↔ 1` chain straightening — guarded disjoint-face cross-rank straightening (see the *Automatic guarded `1 ↔ 1` straightening* note under `align` below).
+7. `free`-container wrapping — the `free`-wrapper bounds are materialized here.
+8. `align` **Pass B** — alignments touching a `free`-container wrapper, after wrapping and before `mount` / `enclose`.
+9. `mount`.
+10. `enclose`.
 
-> ⚠️ **Transient-reference warning.** Because `offset` (step 3) runs *before* both `align` passes and `wrapFreeGroupContainers`, an `offset` delta resolves against a **transient pre-align / pre-wrap reference position**. A subsequent align or `free`-container wrap can move the reference's top-left *after* the offset target was placed, so the observed relative delta drifts from the authored `{ dx, dy }`. Do not tune an offset against a reference that a later align/wrap moves — derive the relationship from the graph (`Path` edges / `contain` / `track` / `hierarchy`), or re-apply the offset once geometry settles.
+> ⚠️ **Transient-reference warning.** Because `offset` (step 3) runs *before* both `align` passes and `free`-container wrapping, an `offset` delta resolves against a **transient pre-align / pre-wrap reference position**. A subsequent align or `free`-container wrap can move the reference's top-left *after* the offset target was placed, so the observed relative delta drifts from the authored `{ dx, dy }`. Do not tune an offset against a reference that a later align/wrap moves — derive the relationship from the graph (`Path` edges / `contain` / `track` / `hierarchy`), or re-apply the offset once geometry settles.
 
 1. **`contain`** — Sizes `parentRegionId` around `childIds[]`:
    ```json

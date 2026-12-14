@@ -329,13 +329,15 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
   });
 
   it("keeps SKILL.md and every reference doc version header aligned on v1.3.7", () => {
+    // NOTE: references/quality-playbook.md is intentionally *not* version-stamped —
+    // it is a distributed user-facing reference and must carry no release/internal
+    // identifiers (its §5 cleanliness is asserted by the playbook test below).
     for (const relPath of [
       "SKILL.md",
       "references/udsg-spec.md",
       "references/macros-catalog.md",
       "references/udsg-recipes.md",
       "references/semantic-roles.md",
-      "references/quality-playbook.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
       expect(doc).toContain("`v1.3.7`");
@@ -522,10 +524,10 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
   // SKILL.md full-rewrite gap closures.
   // ---------------------------------------------------------------------------
 
-  it("ships the two-axis Family × Concern quality playbook (axis headers + P1–P7 seed markers + explicit sparsity)", () => {
+  it("ships the two-axis Family × Concern quality playbook (axis headers + entry shape + explicit coverage)", () => {
     const playbookMd = readFileSync(PLAYBOOK_MD_PATH, "utf8");
 
-    // Open-ended two-axis taxonomy: Family (`family/*`) × Concern (`concern/*`)
+    // Two-axis taxonomy: Family (`family/*`) × Concern (`concern/*`)
     expect(playbookMd).toContain("family/*");
     expect(playbookMd).toContain("concern/*");
     for (const family of ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9"]) {
@@ -535,42 +537,71 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       expect(playbookMd).toContain(`\`${concern}\``);
     }
 
-    // Every entry follows the Symptom → Cause → Fix → Source → Corpus shape
+    // Every entry follows the Symptom → Cause → Fix → Reference → Worked example shape
     expect(playbookMd).toContain(
-      "Symptom → Cause (solver mechanism) → Fix (declarative) → Source (probe id) → Corpus pointer"
+      "Symptom → Cause → Fix → Reference → Worked example"
     );
     for (const field of [
       "**Symptom:",
-      "**Cause (solver):",
-      "**Fix (declarative):",
-      "**Source:",
-      "**Corpus:",
+      "**Cause:",
+      "**Fix:",
+      "**Reference:",
+      "**Worked example:",
     ]) {
       expect(playbookMd).toContain(field);
     }
 
-    // Seeded `F·C` cells (P1–P7); sparsity is explicit (6 of 81), never a silent hole
-    for (const cell of ["F1·C1", "F1·C2", "F1·C3", "F1·C8", "F3·C4", "F4·C1"]) {
+    // Documented `F·C` combinations; coverage is explicit (absent ⇒ "not yet documented")
+    for (const cell of [
+      "F1·C1",
+      "F1·C2",
+      "F1·C3",
+      "F1·C8",
+      "F3·C4",
+      "F4·C1",
+      "F7·C1",
+    ]) {
       expect(playbookMd).toContain(cell);
     }
-    expect(playbookMd).toContain("6 of 81");
-    expect(playbookMd).toMatch(/follow-up round/i);
+    expect(playbookMd).toMatch(/not yet documented/i);
 
-    // Seed provenance: probe ids from the v1.3.7 external stress test (P1–P7)
-    for (const probe of [
-      "P1.3",
-      "P1.4",
-      "P1.5",
-      "P2.3",
-      "P2.4",
-      "P3.4",
-      "P5.1",
-      "P5.2",
-      "P6.2",
-      "P7.2",
-      "P7.3",
+    // AGENTS.md §5 external-user contract: the distributed reference must carry NO
+    // release versions, internal repo paths, solver symbols, probe ids, or process labels.
+    for (const banned of [
+      "v1.3.7",
+      "v1.4.0",
+      "packages/",
+      "docs/",
+      "examples/",
+      "solveTopologicalField",
+      "solveTrackField",
+      "solveCartesianField",
+      "solvePolarField",
+      "evaluateField",
+      "straightenTopologicalChains",
+      "wrapFreeGroupContainers",
+      "assertReferentialIntegrity",
+      "ReferentialIntegrityError",
+      "P1.",
+      "P2.",
+      "P3.",
+      "P4.",
+      "P5.",
+      "P6.",
+      "P7.",
+      "materialized",
+      "battery",
+      "stress-test",
+      "milestone",
+      "out-of-repo",
+      "code-inspection",
+      "AGENTS.md",
+      "architecture-note",
+      "seed",
+      "Dagre",
+      "byte-identical",
     ]) {
-      expect(playbookMd).toContain(probe);
+      expect(playbookMd).not.toContain(banned);
     }
   });
 
@@ -606,8 +637,8 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
 
     // Explicit `topological` evaluation order incl. the Pass A/B align split + wrapping
     expect(specMd).toContain("`topological` evaluation order");
-    expect(specMd).toContain("`straightenTopologicalChains`");
-    expect(specMd).toContain("`wrapFreeGroupContainers`");
+    expect(specMd).toContain("automatic `1 ↔ 1` chain straightening");
+    expect(specMd).toContain("`free`-container wrapping");
     expect(specMd).toContain("**Pass A**");
     expect(specMd).toContain("**Pass B**");
     // Transient pre-align / pre-wrap reference-position warning
