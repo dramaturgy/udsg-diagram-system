@@ -157,6 +157,40 @@ Required on every `Field`, `Region`, `Path`, and `Glyph`:
 ### B. `SpatialConstraint` (`operators.constraints[]`)
 Strict `oneOf` discriminated by `"type"`:
 
+**Field-mode applicability.** Not every `SpatialConstraint` is evaluated in every `Field.mode`. A constraint whose prerequisite field structure is absent is **silently skipped** — it is a no-op and emits **no** `warnings[]` entry, so a scene graph can be valid and yet silently ignore an authored constraint (`✅` = evaluated, `—` = not evaluated / silent no-op):
+
+| Constraint | `cartesian` | `polar` | `track` | `topological` |
+| :--- | :---: | :---: | :---: | :---: |
+| `contain` | ✅ | ✅ | ✅ | ✅ |
+| `track` | — | ✅ | ✅ | — |
+| `anchor` | ✅ | ✅ | ✅ | ✅ |
+| `interval` | ✅ | — | ✅ | ✅ |
+| `offset` | ✅ | ✅ | ✅ | ✅ |
+| `distribute` | ✅ | ✅ | ✅ | — |
+| `align` | ✅ | — | ✅ | ✅ |
+| `hierarchy` | ✅ | — | ✅ | — |
+| `mount` | ✅ | ✅ | ✅ | ✅ |
+| `enclose` | ✅ | ✅ | ✅ | ✅ |
+
+- `contain` is Pass-1 (bottom-up intrinsic measurement) and `anchor` is deferred to Pass 4, so both are **field-mode-agnostic**.
+- `track` needs a track band to pin to (the field's `tracks[]` is only meaningful for `mode: "track"` / `"polar"`).
+- The two headline silent no-ops: **`distribute` is never evaluated in `topological`**, and **`align` is never evaluated in `polar`** (an `align` there leaves geometry untouched with no warning).
+
+**`topological` evaluation order (`solveTopologicalField`).** Within a `mode: "topological"` field the constraint pipeline runs in this exact order (steps marked **—** are inert in `topological`; the applicable ones are listed for reference so cross-field behavior is not assumed):
+
+1. `track` / `distribute` placement — **— in `topological`** (no track band; `distribute` is skipped, see the matrix above).
+2. `interval` (`evaluateFieldIntervals`)
+3. `offset` (`evaluateFieldOffsets`, top-left → top-left)
+4. `hierarchy` — **— in `topological`** (evaluated only in `track` / `cartesian`)
+5. `align` **Pass A** (`evaluateFieldAlignments`: leaf nodes, `MountConstraint` hosts, and children inside `free` containers, immediately before wrapping)
+6. `straightenTopologicalChains` — guarded disjoint-face `1 ↔ 1` cross-rank straightening (see the *Automatic guarded `1 ↔ 1` straightening* note under `align` below)
+7. `wrapFreeGroupContainers` — materializes `free`-container wrapper bounds
+8. `align` **Pass B** (`evaluateFieldAlignments`: aligns touching a `free`-container wrapper, after wrapping and before `mount` / `enclose`; recursively translates the moved wrapper subtree)
+9. `mount` (`evaluateFieldMounts`)
+10. `enclose` (`evaluateFieldEncloses`)
+
+> ⚠️ **Transient-reference warning.** Because `offset` (step 3) runs *before* both `align` passes and `wrapFreeGroupContainers`, an `offset` delta resolves against a **transient pre-align / pre-wrap reference position**. A subsequent align or `free`-container wrap can move the reference's top-left *after* the offset target was placed, so the observed relative delta drifts from the authored `{ dx, dy }`. Do not tune an offset against a reference that a later align/wrap moves — derive the relationship from the graph (`Path` edges / `contain` / `track` / `hierarchy`), or re-apply the offset once geometry settles.
+
 1. **`contain`** — Sizes `parentRegionId` around `childIds[]`:
    ```json
    {

@@ -18,6 +18,12 @@ const SEMANTIC_ROLES_MD_PATH = resolve(
   SKILL_DIR,
   "references/semantic-roles.md"
 );
+const SPEC_MD_PATH = resolve(SKILL_DIR, "references/udsg-spec.md");
+const CATALOG_MD_PATH = resolve(SKILL_DIR, "references/macros-catalog.md");
+const PLAYBOOK_MD_PATH = resolve(
+  SKILL_DIR,
+  "references/quality-playbook.md"
+);
 
 function extractJsonBlocks(markdown: string): unknown[] {
   const blocks: unknown[] = [];
@@ -301,6 +307,18 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toMatch(/is additive/i);
     expect(skillMd).toContain("AlignConstraint");
     expect(skillMd).toContain("all-or-none");
+
+    // (j) The M24 §1 full rewrite keeps the reorganized skeleton (invariants →
+    // workflow → roles/shapes → solver gotchas → reference map → checklist) and
+    // folds the offset/align ordering gotcha into the Solver Gotchas section.
+    expect(skillMd).toContain("## 1. Core Invariants");
+    expect(skillMd).toContain("## 2. Collaborative Co-Design Workflow");
+    expect(skillMd).toContain("## 3. Semantic Roles, Shapes & Visual Idioms");
+    expect(skillMd).toContain("## 4. Solver Gotchas");
+    expect(skillMd).toContain("## 5. Reference Map");
+    expect(skillMd).toContain("## 6. Pre-Delivery Checklist");
+    expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
+    expect(skillMd).toContain("*transient* reference position");
   });
 
   it("documents neutral `entity.primary` vs. highlight `entity.accent` in references/semantic-roles.md", () => {
@@ -317,6 +335,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/macros-catalog.md",
       "references/udsg-recipes.md",
       "references/semantic-roles.md",
+      "references/quality-playbook.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
       expect(doc).toContain("`v1.3.7`");
@@ -495,5 +514,136 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     const svg = renderSvg(solved);
     expect(svg).toContain('<circle id="reg_step_1"');
     expect(svg).toContain('<circle id="reg_step_2"');
+  });
+
+  // ---------------------------------------------------------------------------
+  // M24 §1 — shipped knowledge base: two-axis quality playbook, constraint ×
+  // field-mode applicability matrix, `structure` port-width idiom, and the
+  // SKILL.md full-rewrite gap closures.
+  // ---------------------------------------------------------------------------
+
+  it("ships the two-axis Family × Concern quality playbook (axis headers + P1–P7 seed markers + explicit sparsity)", () => {
+    const playbookMd = readFileSync(PLAYBOOK_MD_PATH, "utf8");
+
+    // Open-ended two-axis taxonomy: Family (`family/*`) × Concern (`concern/*`)
+    expect(playbookMd).toContain("family/*");
+    expect(playbookMd).toContain("concern/*");
+    for (const family of ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9"]) {
+      expect(playbookMd).toContain(`\`${family}\``);
+    }
+    for (const concern of ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]) {
+      expect(playbookMd).toContain(`\`${concern}\``);
+    }
+
+    // Every entry follows the Symptom → Cause → Fix → Source → Corpus shape
+    expect(playbookMd).toContain(
+      "Symptom → Cause (solver mechanism) → Fix (declarative) → Source (probe id) → Corpus pointer"
+    );
+    for (const field of [
+      "**Symptom:",
+      "**Cause (solver):",
+      "**Fix (declarative):",
+      "**Source:",
+      "**Corpus:",
+    ]) {
+      expect(playbookMd).toContain(field);
+    }
+
+    // Seeded `F·C` cells (P1–P7); sparsity is explicit (6 of 81), never a silent hole
+    for (const cell of ["F1·C1", "F1·C2", "F1·C3", "F1·C8", "F3·C4", "F4·C1"]) {
+      expect(playbookMd).toContain(cell);
+    }
+    expect(playbookMd).toContain("6 of 81");
+    expect(playbookMd).toMatch(/follow-up round/i);
+
+    // Seed provenance: probe ids from the v1.3.7 external stress test (P1–P7)
+    for (const probe of [
+      "P1.3",
+      "P1.4",
+      "P1.5",
+      "P2.3",
+      "P2.4",
+      "P3.4",
+      "P5.1",
+      "P5.2",
+      "P6.2",
+      "P7.2",
+      "P7.3",
+    ]) {
+      expect(playbookMd).toContain(probe);
+    }
+  });
+
+  it("documents the constraint × field-mode applicability matrix and `topological` evaluation order in references/udsg-spec.md (§4.B)", () => {
+    const specMd = readFileSync(SPEC_MD_PATH, "utf8");
+
+    // Field-mode applicability matrix (which constraint evaluates in which field mode)
+    expect(specMd).toContain("Field-mode applicability");
+    // The two headline silent no-ops
+    expect(specMd).toMatch(
+      /`distribute` is never evaluated in `topological`/
+    );
+    expect(specMd).toMatch(/`align` is never evaluated in `polar`/);
+    for (const constraint of [
+      "`contain`",
+      "`track`",
+      "`anchor`",
+      "`interval`",
+      "`offset`",
+      "`distribute`",
+      "`align`",
+      "`hierarchy`",
+      "`mount`",
+      "`enclose`",
+    ]) {
+      expect(specMd).toContain(constraint);
+    }
+    for (const mode of ["`cartesian`", "`polar`", "`track`", "`topological`"]) {
+      expect(specMd).toContain(mode);
+    }
+    // Silent no-ops emit no warning
+    expect(specMd).toMatch(/silently skipped/i);
+
+    // Explicit `topological` evaluation order incl. the Pass A/B align split + wrapping
+    expect(specMd).toContain("`topological` evaluation order");
+    expect(specMd).toContain("`straightenTopologicalChains`");
+    expect(specMd).toContain("`wrapFreeGroupContainers`");
+    expect(specMd).toContain("**Pass A**");
+    expect(specMd).toContain("**Pass B**");
+    // Transient pre-align / pre-wrap reference-position warning
+    expect(specMd).toContain(
+      "transient pre-align / pre-wrap reference position"
+    );
+  });
+
+  it("documents the `structure` port-width idiom (no macro-level size; patch definition.width) in references/macros-catalog.md §5", () => {
+    const catalogMd = readFileSync(CATALOG_MD_PATH, "utf8");
+
+    expect(catalogMd).toContain("No macro-level port width/size");
+    expect(catalogMd).toContain("StructurePort");
+    expect(catalogMd).toContain("definition.width");
+    expect(catalogMd).toContain("reg_port_<nodeId>_<portId>");
+    expect(catalogMd).toMatch(/patch_diagram/);
+  });
+
+  it("documents the S1 gap-closures (offset/align ordering gotcha, align-induced REGION_OVERLAP remedy) and forward pointers in SKILL.md", () => {
+    const skillMd = readFileSync(SKILL_MD_PATH, "utf8");
+
+    // Forward pointers to the new / later-session references
+    expect(skillMd).toContain("references/quality-playbook.md");
+    expect(skillMd).toContain("references/corpus/");
+    expect(skillMd).toContain("references/clean-room-eval.md");
+
+    // Solver gotcha: constraints are mode-scoped, and `offset` resolves before align/wrap
+    expect(skillMd).toMatch(/silent no-op/i);
+    expect(skillMd).toMatch(/`distribute` is never evaluated in `topological`/);
+    expect(skillMd).toMatch(/`align` is never evaluated in `polar`/);
+    expect(skillMd).toContain("`free`-container wrapping");
+    expect(skillMd).toContain("*transient* reference position");
+
+    // REGION_OVERLAP remedy extended: align-induced overlap + collateral routing warnings
+    expect(skillMd).toMatch(/`AlignConstraint` can \*cause\* this/i);
+    expect(skillMd).toMatch(/collateral routing warnings/i);
+    expect(skillMd).toContain("PATH_COLLINEAR_OVERLAP");
   });
 });

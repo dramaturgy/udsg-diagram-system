@@ -177,6 +177,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
     for (const relSkillAsset of [
       "SKILL.md",
       "references/macros-catalog.md",
+      "references/quality-playbook.md",
       "references/semantic-roles.md",
       "references/udsg-recipes.md",
       "references/udsg-spec.md",
