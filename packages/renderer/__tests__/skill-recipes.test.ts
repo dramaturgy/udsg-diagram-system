@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -14,6 +14,7 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 const SKILL_DIR = resolve(REPO_ROOT, "skills/universal-diagram");
 const SKILL_MD_PATH = resolve(SKILL_DIR, "SKILL.md");
 const RECIPES_MD_PATH = resolve(SKILL_DIR, "references/udsg-recipes.md");
+const RECIPES_DIR = resolve(SKILL_DIR, "references/recipes");
 const SEMANTIC_ROLES_MD_PATH = resolve(
   SKILL_DIR,
   "references/semantic-roles.md"
@@ -24,6 +25,21 @@ const PLAYBOOK_MD_PATH = resolve(
   SKILL_DIR,
   "references/quality-playbook.md"
 );
+
+// M24-S2 Additional Scope — each recipe is its own file under `references/recipes/`;
+// `references/udsg-recipes.md` is the stamped index that links to them.
+function readRecipeFileNames(): string[] {
+  return readdirSync(RECIPES_DIR)
+    .filter((name) => name.endsWith(".md"))
+    .sort();
+}
+
+/** Concatenated content of every per-recipe file (the index is not a recipe). */
+function readRecipesContent(): string {
+  return readRecipeFileNames()
+    .map((name) => readFileSync(resolve(RECIPES_DIR, name), "utf8"))
+    .join("\n");
+}
 
 function extractJsonBlocks(markdown: string): unknown[] {
   const blocks: unknown[] = [];
@@ -36,36 +52,36 @@ function extractJsonBlocks(markdown: string): unknown[] {
 }
 
 describe("Skill References, Guardrails & Parametric Circle Badges", () => {
-  it("validates, solves, and renders every JSON recipe in references/udsg-recipes.md with zero warnings", () => {
-    const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
+  it("validates, solves, and renders every JSON recipe in references/recipes/*.md with zero warnings", () => {
+    const recipesMd = readRecipesContent();
     const blocks = extractJsonBlocks(recipesMd);
     expect(blocks.length).toBeGreaterThanOrEqual(5);
 
-    // Recipe 1A leads with the `ring` macro for co-circular polar cycles
+    // The polar-rings recipe leads with the `ring` macro for co-circular polar cycles
     expect(recipesMd).toContain('"macro": "ring"');
     expect(recipesMd).toMatch(/co-circular/i);
-    // Recipe 6 leads with the `tree` macro for balanced hierarchies
+    // The tree recipe leads with the `tree` macro for balanced hierarchies
     expect(recipesMd).toContain('"macro": "tree"');
-    // Recipe 11 leads with the `structure` macro for UML structural classifiers
+    // The structure recipe leads with the `structure` macro for UML structural classifiers
     expect(recipesMd).toContain('"macro": "structure"');
-    // Recipe 12 leads with the `usecase` macro for UML use case diagrams
+    // The usecase recipe leads with the `usecase` macro for UML use case diagrams
     expect(recipesMd).toContain('"macro": "usecase"');
-    // Recipe 13 leads with the `activity` macro for UML activity diagrams / interaction overviews
+    // The activity recipe leads with the `activity` macro for UML activity diagrams / interaction overviews
     expect(recipesMd).toContain('"macro": "activity"');
-    // Recipe 14 leads with the `state` macro for UML state machine diagrams
+    // The state recipe leads with the `state` macro for UML state machine diagrams
     expect(recipesMd).toContain('"macro": "state"');
-    // Recipe 15 leads with the `communication` macro for UML communication diagrams
+    // The communication recipe leads with the `communication` macro for UML communication diagrams
     expect(recipesMd).toContain('"macro": "communication"');
-    // Recipe 16 leads with the `timing` macro for UML timing diagrams
+    // The timing recipe leads with the `timing` macro for UML timing diagrams
     expect(recipesMd).toContain('"macro": "timing"');
-    // Recipe 17 orchestrates multiple `ref` frames as an Interaction Overview
+    // The interaction-overview recipe orchestrates multiple `ref` frames as an Interaction Overview
     expect(recipesMd).toMatch(/Interaction Overview/);
-    // Recipe 3 now demonstrates sloped trapezoid pyramid tiers
+    // The pyramid recipe demonstrates sloped trapezoid tiers
     expect(recipesMd).toContain("trapezoid");
     expect(recipesMd).toContain("topWidthRatio");
-    // Recipe 4 documents container header clearance
+    // The nested-container recipe documents container header clearance
     expect(recipesMd).toMatch(/Container header clearance/i);
-    // Recipe 5 demonstrates declarative AlignConstraint center alignment
+    // The align recipe demonstrates declarative AlignConstraint center alignment
     expect(recipesMd).toContain("AlignConstraint");
     expect(recipesMd).toContain('"type": "align"');
 
@@ -236,11 +252,31 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
   });
 
   // M24 §2 — recipes carry a transferable *why* (governing rule / avoided failure),
-  // not just literals: exactly one `**Why:**` marker per recipe (17 recipes).
-  it("annotates every recipe in references/udsg-recipes.md with a rationale (`**Why:**`) marker", () => {
-    const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
+  // not just literals: exactly one `**Why:**` marker per recipe file (17 recipes).
+  it("annotates every split recipe file with a rationale (`**Why:**`) marker", () => {
+    const recipesMd = readRecipesContent();
     const whyMarkers = (recipesMd.match(/\*\*Why:\*\*/g) ?? []).length;
     expect(whyMarkers).toBe(17);
+  });
+
+  // M24-S2 Additional Scope — one recipe per file; the index links to every file.
+  it("splits the recipes into per-recipe files under references/recipes/ and indexes them", () => {
+    const indexMd = readFileSync(RECIPES_MD_PATH, "utf8");
+    const recipeFiles = readRecipeFileNames();
+
+    expect(recipeFiles.length).toBe(17);
+    // The index links to every recipe file...
+    for (const name of recipeFiles) {
+      expect(indexMd).toContain(`recipes/${name}`);
+    }
+    // ...and every `recipes/<slug>.md` link in the index resolves to a real file.
+    const linked = [...indexMd.matchAll(/recipes\/([a-z0-9-]+\.md)/g)].map(
+      (m) => m[1]!
+    );
+    expect(new Set(linked).size).toBe(recipeFiles.length);
+    for (const name of linked) {
+      expect(recipeFiles).toContain(name);
+    }
   });
 
   it("enforces token-efficiency and visual guardrails in SKILL.md", () => {
@@ -411,7 +447,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       resolve(SKILL_DIR, "references/macros-catalog.md"),
       "utf8"
     );
-    const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
+    const recipesMd = readRecipesContent();
     const rolesMd = readFileSync(SEMANTIC_ROLES_MD_PATH, "utf8");
 
     for (const doc of [skillMd, specMd, catalogMd, recipesMd]) {

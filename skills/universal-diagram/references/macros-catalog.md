@@ -502,7 +502,7 @@ Composes UML **activity** diagrams in a `topological` field: rounded `action`s, 
 
 ### Interaction Overview
 
-An **Interaction Overview** diagram is an `activity` graph whose action nodes are **`ref` frames** (each referencing an interaction / sequence diagram) orchestrated by `initial` / `final` pseudostates, `decision` / `merge` diamonds, and `fork` / `join` bars. Compile it with this same `activity` macro — declare each referenced interaction as `{ "id", "kind": "ref", "ref": "<Interaction Name>" }` and connect them with `flows[]` (label branch guards on `decision` outflows, e.g. `[local]` / `[federated]`). No separate macro or golden is needed; see Recipe 17 in `references/udsg-recipes.md`.
+An **Interaction Overview** diagram is an `activity` graph whose action nodes are **`ref` frames** (each referencing an interaction / sequence diagram) orchestrated by `initial` / `final` pseudostates, `decision` / `merge` diamonds, and `fork` / `join` bars. Compile it with this same `activity` macro — declare each referenced interaction as `{ "id", "kind": "ref", "ref": "<Interaction Name>" }` and connect them with `flows[]` (label branch guards on `decision` outflows, e.g. `[local]` / `[federated]`). No separate macro or golden is needed; see the Interaction Overviews recipe in `references/recipes/interaction-overviews.md`.
 
 ---
 

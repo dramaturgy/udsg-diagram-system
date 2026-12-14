@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -188,6 +189,17 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
       expect(existsSync(bundledAsset)).toBe(true);
       expect(readFileSync(bundledAsset, "utf8")).toBe(
         readFileSync(canonicalAsset, "utf8")
+      );
+    }
+
+    // M24-S2 Additional Scope — every per-recipe reference file is bundled byte-identically.
+    const recipesDir = resolve(canonicalSkillDir, "references/recipes");
+    for (const recipeFile of readdirSync(recipesDir)
+      .filter((name) => name.endsWith(".md"))
+      .sort()) {
+      const rel = `references/recipes/${recipeFile}`;
+      expect(readFileSync(resolve(bundledSkillDir, rel), "utf8")).toBe(
+        readFileSync(resolve(canonicalSkillDir, rel), "utf8")
       );
     }
   });

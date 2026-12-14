@@ -2,7 +2,7 @@
 
 > **Milestone:** M24 — `v1.4.0` External Usage Quality & Discoverability.
 > **Session:** `S2` (`PLAN.md` §Execution Split item 2). **Versions held at `v1.3.7`** (release is `S6`).
-> **Scope delivered:** a transferable *why* on all 17 recipes in `references/udsg-recipes.md` + one gating rationale-present assertion. **Zero** engine changes, **zero** recipe-literal (JSON block) changes.
+> **Scope delivered:** a transferable *why* on all 17 recipes + one gating rationale-present assertion. **Zero** engine changes, **zero** recipe-literal (JSON block) changes. **Additional Scope (follow-up, user-directed):** the 17 recipes are split into per-recipe files under `references/recipes/` with `references/udsg-recipes.md` as a stamped index — see §9.
 
 ---
 
@@ -20,12 +20,12 @@
 | :--- | :--- | :--- |
 | `npm run build` | pass | pass |
 | `npm run typecheck` | pass | pass |
-| `npm test` | **42 files / 406 tests** | **42 files / 407 tests** |
+| `npm test` | **42 files / 406 tests** | **42 files / 408 tests** |
 | `npm run test:schema` | **21 tests** | **21 tests** |
 | `npm run test:golden` | **12 fixtures** | **12 fixtures** |
 | `git status examples/` | clean | **clean** |
 
-All **12 goldens byte-identical**. `packages/renderer/__tests__/skill-recipes.test.ts` grew **12 → 13 tests** (+1 rationale-present). `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` unchanged in count — its `references/udsg-recipes.md` byte-parity assertion passes because `npm run build` ran **before** `npm test`.
+All **12 goldens byte-identical**. `packages/renderer/__tests__/skill-recipes.test.ts` grew **12 → 14 tests** (+1 rationale-present from the rationale pass; +1 index/byte-parity from the Additional Scope split, §9). `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` count is unchanged — its `references/udsg-recipes.md` byte-parity assertion is extended by the split; `npm run build` ran **before** `npm test`.
 
 ## 3. Probes Run
 
@@ -119,4 +119,54 @@ No other deviations. Nothing was cut for time.
 
 ## 8. Stop Conditions Honored
 
-No `udsg-spec.md` / `macros-catalog.md` / `quality-playbook.md` / `SKILL.md` edits (S1 scope); no corpus shipped (S3); no eval suite designed (S4); no battery run (S5); no version bump (S6). Zero `packages/solver|compiler|renderer`(runtime)`|mcp-server` behavior edits; zero `examples/` golden edits. All versions stay `v1.3.7`; `UniversalDiagramSceneGraph.version` stays `"1.0.0"`.
+No `udsg-spec.md` / `quality-playbook.md` / `SKILL.md` edits (S1 scope) — `macros-catalog.md` receives a single cross-reference line in the Additional Scope (§9); no corpus shipped (S3); no eval suite designed (S4); no battery run (S5); no version bump (S6). Zero `packages/solver|compiler|renderer`(runtime)`|mcp-server` behavior edits; zero `examples/` golden edits. All versions stay `v1.3.7`; `UniversalDiagramSceneGraph.version` stays `"1.0.0"`.
+
+---
+
+## 9. Additional Scope — Per-Recipe File Split & Stamped Index (follow-up, user-directed)
+
+**Origin (user-directed, same session).** After the rationale pass landed, the user asked to push further toward on-demand ("lazy") loading and to make the recipe set **growable over time**. Decisions taken: (1) one file per recipe for max lazy-load; (2) **no** `## N.` numbering in recipe headings, with the 17 one-line "why" gists surfaced in the index; (3) the split files are **unstamped** (only the index is version-stamped); (4) land it inside this S2 session and report it as `Additional Scope`; **`PLAN.md` left untouched**.
+
+### 9.1 Delivered
+
+| Item | Change |
+| :--- | :--- |
+| `references/recipes/` (**NEW**, 17 files) | each recipe body moved **verbatim** (minus its `## N.` number) into its own **unstamped** file `recipes/<slug>.md`; the 19 JSON blocks and 17 `**Why:**` rationales are preserved |
+| `references/udsg-recipes.md` | reduced to the **stamped index** (`v1.3.7` header kept): shared preamble + a 17-row table linking each `recipes/<slug>.md` with a one-line "why" gist |
+| `references/macros-catalog.md` | one stale cross-reference fixed: *"see Recipe 17 in `references/udsg-recipes.md`"* → *"see the Interaction Overviews recipe in `references/recipes/interaction-overviews.md`"* (numbering no longer exists) |
+| `packages/renderer/__tests__/skill-recipes.test.ts` | reads the **directory** (`readRecipeFileNames` / `readRecipesContent`) for the solve-all loop and every doc-coverage assertion; the rationale test is re-pointed to the split files; **+1** index-sync test (17 files, the index links to every file, and every index link resolves) |
+| `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` | **+1** byte-parity loop over `references/recipes/*.md` (expansion-friendly — a newly added recipe file is auto-checked) |
+
+**Why `SKILL.md` needed no change:** its 4 pointers to `references/udsg-recipes.md` still resolve — the index keeps that exact path and now links one hop further into `references/recipes/`.
+
+### 9.2 Migration safety
+
+- The split was **scripted, not transcribed**: the tooling asserted **17** sections were found, rewrote every `## N.` heading (and the `1A.` / `1B.` sub-headings) to drop its number, and verified each file carried exactly **one** `**Why:**` marker before writing.
+- Aggregate invariants across the split are identical to the pre-split file: **17** recipe files, **19** ` ```json ` blocks, **17** `**Why:**` markers.
+- Only the **index** is version-stamped, so the version-alignment test — and the future `S6` bump — touch **one** file, not 18.
+
+### 9.3 Justified deviations
+
+1. **`macros-catalog.md` one-line edit.** Dropping recipe numbering would otherwise leave a dangling *"Recipe 17"* reference. This is a targeted cross-reference fix, not a sweep (the S2 prohibition on sweeping the catalog is respected — nothing else changed).
+2. **`AGENTS.md` intentionally left untouched.** Its only imprecise phrase ("in `udsg-recipes.md`", §4) is deferred to `S6` under the S1 convention (AGENTS.md / `architecture-note.md` are hoisted at milestone close), rather than edited here.
+3. **`PLAN.md` untouched**, per the user's instruction; the session status stays as already recorded.
+
+### 9.4 External-User-Contract check (`AGENTS.md` §1 item 5)
+
+- Split recipe files carry **no** version header, repo path, probe id, or process label, and **no** solver symbols — verified: the recipe bodies contain **0** matches for `v1.<n>`, `M<NN>`, `Dagre`, `wrapFreeGroup*`, `solveTopological*`, or `evaluateField*`.
+- The only carried-over internal-ish prose is the pre-existing `Pass 1` / `Pass 4` wording already flagged in §3 (unchanged, out of the edited blocks).
+- The index introduces only user-facing cross-links and adds no internal vocabulary.
+
+### 9.5 Gate (after Additional Scope)
+
+| Gate | Result |
+| :--- | :--- |
+| `npm run build` / `npm run typecheck` | pass |
+| `npm test` | **42 files / 408 tests** |
+| `npm run test:schema` | **21 tests** |
+| `npm run test:golden` | **12 fixtures** (byte-identical) |
+| `git status examples/` | clean |
+
+**Files Changed (Additional Scope):** `+` `skills/universal-diagram/references/recipes/` (17 files); **M** `references/udsg-recipes.md` (index), `references/macros-catalog.md` (cross-ref), `packages/renderer/__tests__/skill-recipes.test.ts`, `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`, `docs/milestone/m24-session-2/report.md`.
+
+**Stop conditions (Additional Scope):** no `SKILL.md` / `udsg-spec.md` / `quality-playbook.md` edits; no corpus (S3) / eval design (S4) / battery (S5) / version bump (S6); zero engine or `examples/` edits; all versions stay `v1.3.7`.
