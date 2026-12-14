@@ -29,7 +29,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - `packages/cli/` (`@udsg/cli`) — Standalone `udsg` CLI (`compile`, `patch`, `render`, `validate`).
 - `packages/mcp-server/` (`@udsg/mcp-server`) — Local stdio MCP server (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`).
 - `packages/opencode-plugin/` (`opencode-plugin-udsg`) — Self-contained distributable OpenCode V2/V1 plugin (`src/index.ts`, `build.mjs`) bundling `dist/mcp-server.js`, `dist/cli.js`, `fonts/`, and `skills/universal-diagram/`.
-- `skills/universal-diagram/` — Canonical agent skill (`SKILL.md`, `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`, `scripts/validate-and-render.sh`).
+- `skills/universal-diagram/` — Canonical distributable agent skill. Stamped docs: `SKILL.md` + `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`. Unstamped shipped knowledge: `references/{quality-playbook,clean-room-eval}.md`, `references/corpus/` (canonical `.udsg.json` + `.svg` + index), and `references/recipes/*.md` (one file per recipe, linked from the `udsg-recipes.md` index). Plus `scripts/validate-and-render.sh`. See `docs/architecture-note.md` §9 for the external-user contract.
 - `examples/` — Golden demo fixtures (`auth-sequence`, `live-test`, `self-improving-loop`, `mlops-delivery-loop`, `org-chart`, `sequence-fragments`, `class-model`, `uml-usecase`, `uml-activity`, `uml-state`, `uml-communication`, `uml-timing`) and `__tests__/golden.test.ts`.
 - Root configs — `package.json`, `tsconfig.json`, `tsconfig.base.json`, `tsconfig.test.json`, `vitest.config.mts`, `opencode.json`, `.claude-plugin/plugin.json`.
 
@@ -67,9 +67,12 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 - **New or Changed Macro (`packages/compiler/macros/`):**
   - Implement in `packages/compiler/macros/<name>.macro.ts` and wire into `MacroInput`, `isMacroInput`, `compileMacro` (`packages/compiler/macro-compiler.ts`), and `packages/compiler/index.ts`.
   - Update every macro enumeration that lists the built-in macros: the MCP server macro unions (`packages/mcp-server/tools/create-diagram.ts`, `packages/mcp-server/tools/shared.ts`), the CLI/MCP `Supported macros:` error strings (`packages/cli/udsg.ts`, `packages/mcp-server/tools/shared.ts`), and `AGENTS.md`.
-  - Document in `skills/universal-diagram/` (`SKILL.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`) and add the corresponding annotation to the `docs/architecture-note.md` §5 diagram-family table. Every ```` ```json ```` block in `udsg-recipes.md` must compile/validate/solve with `warnings: []` under `skill-recipes.test.ts`.
+  - Document in `skills/universal-diagram/` (`SKILL.md`, `references/macros-catalog.md`, `references/recipes/*.md`) and add the corresponding annotation to the `docs/architecture-note.md` §5 diagram-family table. Every ```` ```json ```` block in `references/recipes/*.md` (and the stamped `references/udsg-recipes.md` index) must compile/validate/solve with `warnings: []` under `skill-recipes.test.ts`.
 - **Behavioral / Constraint / Macro Ergonomic Changes:**
-  - Whenever solver evaluation order, constraint interactions, `Field.mode` no-ops (e.g., `distribute` in `topological`, `align` in `polar`), or macro ergonomics change—even without a new macro or `LayoutWarningCode`—audit and sync `skills/universal-diagram/` (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/udsg-recipes.md`) so external users are never surprised by undocumented defaults.
+  - Whenever solver evaluation order, constraint interactions, `Field.mode` no-ops (e.g., `distribute` in `topological`, `align` in `polar`), or macro ergonomics change—even without a new macro or `LayoutWarningCode`—audit and sync `skills/universal-diagram/` (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/recipes/*.md`, and the `references/quality-playbook.md` / `references/corpus/` pointers) so external users are never surprised by undocumented defaults.
+- **Skill External-Contract Surface (`skills/universal-diagram/`):**
+  - The shipped surface is described in `docs/architecture-note.md` §9. Adding a closed-surface member (macro / constraint / field mode / shape / marker / warning code / theme) must update the shipped docs **and** the gating 1:1 skill↔schema parity test in `packages/renderer/__tests__/skill-recipes.test.ts` (counts 10/10/4/9/9/10/4) — the check is deliberately surface-coupled.
+  - Only the **5 stamped** docs carry a `vX.Y.Z` header (`SKILL.md` + `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`). `references/{quality-playbook,clean-room-eval}.md`, `references/corpus/**`, and `references/recipes/*.md` are **intentionally unstamped** — never add a version header to them.
 - **Skill & Plugin Asset Sync:**
   - After **any** edit under `packages/*` or `skills/universal-diagram/`, run `npm run build` **before** `npm test` so `packages/opencode-plugin/` (`dist/mcp-server.js`, `dist/cli.js`, `fonts/`, `skills/universal-diagram/`) stays byte-identical to canonical sources and passes `plugin-bundle.test.ts`.
 - **Release Version Bump (`vX.Y.Z`):**
@@ -78,7 +81,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
     2. All 8 `packages/*/package.json` (including `packages/opencode-plugin/package.json`).
     3. `.claude-plugin/plugin.json`.
     4. `CLI_VERSION` (`packages/cli/udsg.ts`) and `MCP_SERVER_VERSION` (`packages/mcp-server/index.ts`).
-    5. Version headers in `skills/universal-diagram/SKILL.md` and all 4 `skills/universal-diagram/references/*.md`.
+    5. Version headers in the **5 stamped** skill docs: `skills/universal-diagram/SKILL.md` + `references/{macros-catalog,semantic-roles,udsg-recipes,udsg-spec}.md`. **Never** stamp `references/quality-playbook.md`, `references/clean-room-eval.md`, `references/recipes/*.md`, or `references/corpus/**` (their freedom from release/internal identifiers is asserted by a test).
     6. Version assertions in `packages/renderer/__tests__/skill-recipes.test.ts` and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts`.
 
 ---

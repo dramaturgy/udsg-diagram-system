@@ -444,12 +444,13 @@ const SLICE = {
   "A-P7": { provenance: "M23 P7-flowchart (v1.3.7)", steps: [{ create: { $m23: "P7-flowchart" } }] },
 
   // --- Scripted determinism probes (S4 fixed inputs) ---
-  // NOTE: the S4 scripted `T2-scripted-structure-ports` input is malformed — it
-  // passes a top-level `kind` and per-node nodes without the required per-node
-  // `kind`, so the structure macro rejects it (latent S4 harness defect, never
-  // executed in S4). S5 drives a corrected equivalent here and records the defect.
+  // NOTE: the S4 scripted `T2-scripted-structure-ports` input originally passed a
+  // top-level `kind` (no per-node `kind`), which the `structure` macro rejects. S5
+  // worked around it here; S6 fixed the root input in
+  // `m24-session-4/harness/probes.mjs`, so this corrected equivalent is now the
+  // canonical form (`structurePorts`, kept as an explicit fixed input).
   "T2-scripted-swimlane": { provenance: "S4 scripted: flowchart swimlane + tokenOverrides patch", steps: [{ create: { $scripted: "T2-scripted-swimlane" } }, { patch: { $scriptedPatch: "T2-scripted-swimlane" } }] },
-  "T2-scripted-structure-ports": { provenance: "S4 scripted (corrected): structure components + ports", steps: [{ create: structurePorts }] },
+  "T2-scripted-structure-ports": { provenance: "S4 scripted (S6-fixed): structure components + ports", steps: [{ create: structurePorts }] },
 };
 
 // ---------------------------------------------------------------------------

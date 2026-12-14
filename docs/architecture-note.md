@@ -205,3 +205,32 @@ Canonical semantics distinguish neutral surface cards (`entity.primary`) from th
 - Every rendered diagram keeps its companion `<name>.udsg.json` (`version: "1.0.0"`).
 - Structural or style edits compile into **RFC 6902 JSON Patch** operations (`packages/compiler/patch-engine.ts`), atomically gated by `Ajv2020` and `assertReferentialIntegrity` before re-running Passes 1–4.
 - `packages/mcp-server/` exposes a compact `layout` summary (`regions`/`glyphs` AABBs and `paths` `startPort`/`endPort`/`bendCount`) plus `warnings[]` directly from `SolvedSceneGraph` so callers verify geometry without parsing `.svg` output.
+
+---
+
+## 9. External-User Contract & Shipped Knowledge Surface
+
+UDSG's product surface for out-of-repo users is **only** `packages/opencode-plugin/` (the built `opencode-plugin-udsg` bundle): the `skills/universal-diagram/` artifact, the 4 MCP tools (`create_diagram`, `patch_diagram`, `switch_theme`, `inspect_tokens`), the `layout`/`warnings[]` telemetry, and the `udsg` CLI. Such callers have **zero access** to `packages/*`, `examples/`, or `docs/` — so any undocumented constraint interaction, silent no-op, or internal-only workaround is an **engine/skill defect**, never something a caller is expected to guess (`AGENTS.md` §1 item 5).
+
+### The shipped knowledge surface
+
+| Artifact | Role | Version-stamped? |
+| :--- | :--- | :--- |
+| `SKILL.md` | Always-in-context entry point: invariants, co-design workflow, family→macro table, warning remedies, reference map. | ✅ `vX.Y.Z` |
+| `references/macros-catalog.md`, `references/semantic-roles.md`, `references/udsg-spec.md`, `references/udsg-recipes.md` | Macro schemas, token roles, scene-graph spec (incl. the field-mode applicability matrix), and the **recipe index**. | ✅ `vX.Y.Z` |
+| `references/quality-playbook.md` | Open-ended, class-indexed `Family × Concern` (`F1`–`F9` × `C1`–`C9`) catalogue of known traps, each `Symptom → Cause → Fix → Reference → Worked example`. | ❌ (no header) |
+| `references/clean-room-eval.md` | Harness-agnostic reproduction rubric + methodology (`D1`–`D5` scoring dims, `F·C` coverage matrix, tiered battery). The runnable harness + captured runs stay repo-only. | ❌ |
+| `references/corpus/` | Canonical, `warnings: []`, byte-reproducible `.udsg.json` + `.svg` *"what good looks like"* reference artifacts + an index. | ❌ |
+| `references/recipes/*.md` | One file per recipe (lazy-loadable) holding the copy-ready JSON snippet; the index (`udsg-recipes.md`) links to them. | ❌ |
+
+**Stamping rule (release bump):** only the **five** stamped artifacts (`SKILL.md` + the four versioned references above) carry the `vX.Y.Z` header. The playbook, the rubric, the corpus (incl. its index), and the per-recipe files are **intentionally unstamped** — their content must never drift with a release version. The `skill-recipes.test.ts` version-header test enumerates exactly the stamped set.
+
+### The parity guard (gating, deterministic)
+
+A gating test enumerates the **closed schema surface** from the source of truth — 10 macros, 10 constraints, 4 field modes, 9 region shapes, 9 markers, 10 warning codes, 4 themes — and asserts every member is referenced across the shipped docs. This is **intentionally coupled to the surface**: adding a macro/constraint/field-mode/shape/marker/warning-code/theme must update the shipped docs **and** the parity counts in the same change. The parity check closes the *enumerable* surface; the playbook stays open-ended (unfilled `F·C` cells are recorded as an explicit follow-up round, never a silent hole).
+
+### Engine-change obligations
+
+- **Behavioral / constraint / macro-ergonomic changes** (solver evaluation order, constraint interactions, `Field.mode` no-ops such as `distribute` in `topological` or `align` in `polar`, macro ergonomics) must sync the shipped docs (`SKILL.md`, `references/udsg-spec.md`, `references/macros-catalog.md`, `references/recipes/*`) so external users are never surprised by an undocumented default (`AGENTS.md` §4).
+- **Corpus / eval re-baseline:** the shipped corpus and the eval baseline are deterministic snapshots captured against a frozen engine build. Any future solver/routing/diagnostic change **must re-baseline** them rather than assume the frozen references still hold.
+- **External-path test coverage:** each user-facing behavior is exercised at least once through the natural external workflow (macro `compile` / MCP `create_diagram` + `patch_diagram` driven by `layout`/`warnings[]` telemetry), not solely through raw scene graphs tuned to solver internals (`AGENTS.md` §4).

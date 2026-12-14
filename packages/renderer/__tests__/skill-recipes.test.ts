@@ -486,6 +486,11 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(refMap.indexOf("references/quality-playbook.md")).toBeLessThan(
       refMap.indexOf("references/clean-room-eval.md")
     );
+    // F3 (S6): the recipe entry points at the index first, then the per-recipe dir.
+    expect(refMap).toContain("references/recipes/");
+    expect(refMap.indexOf("references/udsg-recipes.md")).toBeLessThan(
+      refMap.indexOf("references/recipes/")
+    );
     // Stage 0 triage is objective: fully-specified (all given) + small → direct, else co-design
     expect(skillMd).toMatch(
       /Direct build \(skip Stage 1\):.*fully-specified \(all nodes\/lanes\/labels\/values given\) and small \(≤ ~6 nodes\)/i
@@ -504,7 +509,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(rolesMd).toMatch(/Choosing between `entity\.primary` and `entity\.accent`/);
   });
 
-  it("keeps SKILL.md and every reference doc version header aligned on v1.3.7", () => {
+  it("keeps SKILL.md and every reference doc version header aligned on v1.4.0", () => {
     // NOTE: references/quality-playbook.md is intentionally *not* version-stamped —
     // it is a distributed user-facing reference and must carry no release/internal
     // identifiers (its §5 cleanliness is asserted by the playbook test below).
@@ -516,7 +521,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "references/semantic-roles.md",
     ]) {
       const doc = readFileSync(resolve(SKILL_DIR, relPath), "utf8");
-      expect(doc).toContain("`v1.3.7`");
+      expect(doc).toContain("`v1.4.0`");
     }
   });
 

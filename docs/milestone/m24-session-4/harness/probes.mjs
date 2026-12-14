@@ -145,10 +145,11 @@ export const TIER2_MECHANISM = [
     input: {
       macro: "structure",
       themeId: "blueprint-light",
-      kind: "component",
+      // S6 fix: `structure` requires a per-node `kind` (the top-level `kind` form is
+      // rejected). Each node now carries `kind: "component"`.
       nodes: [
-        { id: "api", label: "API", ports: [{ id: "left", label: "in", position: "left" }] },
-        { id: "web", label: "Web", ports: [{ id: "right", label: "out", position: "right" }] },
+        { id: "api", kind: "component", label: "API", ports: [{ id: "left", label: "in", position: "left" }] },
+        { id: "web", kind: "component", label: "Web", ports: [{ id: "right", label: "out", position: "right" }] },
       ],
       relationships: [{ from: "api", to: "web", kind: "dependency" }],
     },
@@ -197,9 +198,17 @@ export const PROBES = [
   ...REGRESSION_ANCHOR,
 ];
 
-/** The prioritized slice S5 runs first (Tier 1 + high-value Tier 2/3 + anchor). */
+/**
+ * The prioritized slice S5 runs first.
+ * S6 widening: include the full Tier 2 mechanism/trap matrix (the authored manual
+ * mechanism probes are the highest-value trap evidence), not just `T2-scripted*`.
+ */
 export function prioritizedSlice() {
   return PROBES.filter(
-    (p) => p.tier === 1 || p.tier === "anchor" || p.tier === 3 || p.id.startsWith("T2-scripted")
+    (p) =>
+      p.tier === 1 ||
+      p.tier === 2 ||
+      p.tier === "anchor" ||
+      p.tier === 3
   );
 }
