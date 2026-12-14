@@ -69,7 +69,7 @@ A companion to `SKILL.md` and `references/udsg-spec.md`: a catalogue of **docume
 - **Symptom:** After adding an `align`, two cards that sat side by side land on the same cross coordinate → `REGION_OVERLAP`. Their connectors can then share a trunk → `PATH_COLLINEAR_OVERLAP`, with bend counts rising.
 - **Cause:** An `align` is **authoritative** — it always snaps and is never silently dropped. When the anchor is centered over a sibling pair, aligning a sibling onto the anchor *must* collide; the overlap then perturbs routing.
 - **Fix:** Remove the *cause*, not the align. Give the cards a rank / containment relationship first (a dependency edge, `contain`, or a `track` lane), or add a separating `offset` **after** the `align`. Keep the `align`.
-- **Reference:** the `REGION_OVERLAP` remedy in `SKILL.md` (Invariant 8).
+- **Reference:** the `REGION_OVERLAP` remedy in `SKILL.md` (§5 *Layout Warnings & Remedies*).
 - **Worked example:** `references/corpus/` — the flowchart example.
 
 ## `F1·C3` — a swimlane cross-lane edge can hug a lane divider (`SEGMENT_ON_BORDER`)

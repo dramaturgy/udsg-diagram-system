@@ -315,8 +315,13 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toContain("## 2. Collaborative Co-Design Workflow");
     expect(skillMd).toContain("## 3. Roles, Shapes & Visual Idioms");
     expect(skillMd).toContain("## 4. Solver Gotchas");
-    expect(skillMd).toContain("## 5. Reference Map");
-    expect(skillMd).toContain("## 6. Pre-Delivery Checklist");
+    expect(skillMd).toContain("## 5. Layout Warnings & Remedies");
+    expect(skillMd).toContain("## 6. Reference Map");
+    expect(skillMd).toContain("## 7. Pre-Delivery Checklist");
+    // Invariant 8 keeps the *rule* and defers the catalog to its own section
+    expect(skillMd).toContain(
+      "the 10 codes and their fixes are in **§5**"
+    );
     expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
     expect(skillMd).toContain("*transient* reference position");
   });

@@ -16,17 +16,7 @@ Generate diagrams by emitting **declarative semantic intent** — never raw `(x,
 5. **No Unsolicited Titles or Footers.** **NEVER** emit title headers, subtitles, captions, or legend footers unless the user explicitly asks.
 6. **Circular Step & Milestone Badges.** For numbered step/milestone badges always use `shape: 'circle'` (`"shape": "circle"`) so they render 1:1, not stretched pills.
 7. **Prefer `port` Over `waypoints`.** Steer connectors declaratively with `start.port` / `end.port` (`"top" | "bottom" | "left" | "right" | "center" | "auto"`) — the solver picks deterministic, obstacle-aware cardinal ports. `waypoints` override only the auto route *between* the resolved ports and never move an endpoint off its port; reserve `waypoints` for targeted `patch_diagram` overrides **only after** positions settle. Prefer `port`, `AlignConstraint`, and `FlowchartNode.column`; never hand-author pixel routes.
-8. **Inspect `layout` & `warnings[]` Telemetry (Never Read `.svg`).** Every `create_diagram` / `patch_diagram` / `switch_theme` response carries a compact `layout` summary (`regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`) and a top-level `warnings[]`. Verify geometry and target patches from that telemetry **instead of reading or grepping the rendered `.svg`**. Warnings are non-fatal — resolve each silently before presenting:
-   - `LABEL_OVERLAP` — an anchored label overlaps a region, another label, or a routed segment; also a mounted port's label overlapping a **non-descendant** label of its host `Region`. Move its anchor `t`/`position`, add an additive `AnchorConstraint.offset` (`{dx, dy}`), or shorten the text.
-   - `LABEL_ON_HAIRLINE` — a label straddles a `zone.lane` divider; nudge it with `AnchorConstraint.offset` (`dy` horizontal lanes, `dx` vertical).
-   - `WAYPOINT_STALE` — a `waypoints[]` entry sits outside the resolved endpoint union (+`space.lg`); remove it and steer with `port`/`AlignConstraint`/`column`.
-   - `SEGMENT_ON_BORDER` — a routed path runs along a region border; change `start.port` / `end.port` or re-anchor the connected nodes.
-   - `PATH_COLLINEAR_OVERLAP` — paths share collinear overlapping segments; re-target a port so the routes diverge.
-   - `PATH_CROSSING` — two connectors properly cross; swap/reassign `start.port` / `end.port` so the routes diverge.
-   - `PATH_THROUGH_PORT` — a connector runs through a decorative (un-targeted) mounted port on its own host; move the port (`mount.at`) or the connector's `start.port` / `end.port`.
-   - `PATH_THROUGH_LABEL` — a connector crosses another node's label; reroute it (`start.port` / `end.port`) or move/shorten the label.
-   - `SHORT_SEGMENT` — a routed non-UML connector spans `< 48px`; widen node/lane spacing or adjust `start.port` / `end.port`.
-   - `REGION_OVERLAP` — two peer `Region`s intersect (true overlap `> 1px²`). **An authored `AlignConstraint` can *cause* this** — it always snaps, so aligning a same-rank sibling onto a centered anchor collides; the stack then drives collateral routing warnings (e.g. `PATH_COLLINEAR_OVERLAP` on the shared trunk). Fix the *cause*, not the align: give the cards a rank/containment relationship first (edge, `contain`, or `track` lane), add a separating `OffsetConstraint` **after** the align, widen padding/gaps, shorten labels, or switch to a `ring`/polar layout. Containment (`contain`, nested `Field`s), `derived`/`boundary_driven` (Venn) Regions, mount-straddle ports, and single-zone groupings are exempt. See `references/quality-playbook.md` (`F1·C3`).
+8. **Inspect `layout` & `warnings[]` Telemetry (Never Read `.svg`).** Every `create_diagram` / `patch_diagram` / `switch_theme` response carries a compact `layout` summary (`regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`) and a top-level `warnings[]`. Verify geometry and target patches from that telemetry **instead of reading or grepping the rendered `.svg`**, and resolve every warning silently before presenting — the 10 codes and their fixes are in **§5**.
 9. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First.** Before `waypoints`, prefer `AlignConstraint`s (authoritative in `topological`, `track`, and `cartesian` fields) and explicit `start.port` / `end.port` locks in `patch_diagram`. `FlowchartNode.column` grouping is **all-or-none** (if any node sets `column`, every node must).
 
 ## 2. Collaborative Co-Design Workflow
@@ -43,7 +33,7 @@ Fix a shared vocabulary of short IDs (`L1`..`Ln` containers/lanes, `N1`..`Nn` no
 ### Stage 2 — Render a clean baseline
 1. **Build:** a **Macro JSON** payload per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` + `references/udsg-spec.md`, keeping the Stage 1 IDs; map elements to `references/semantic-roles.md`.
 2. **Compile & solve:** `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
-3. **Clean silently:** inspect `layout` + `warnings[]`; resolve any warning or avoidable `bendCount >= 2` staircase with **up to 2 batched `patch_diagram` calls** *before* presenting (Invariant 8).
+3. **Clean silently:** inspect `layout` + `warnings[]`; resolve any warning or avoidable `bendCount >= 2` staircase with **up to 2 batched `patch_diagram` calls** *before* presenting (telemetry per Invariant 8; fixes per **§5**).
 4. **Present:** the PNG plus the updated **Connections / Layout** table (resolved `Ports` / `Bends` from `layout`), with 2–3 ID-referenced polish options.
 
 ### Stage 3 — Refine (`patch_diagram` / `switch_theme`)
@@ -103,7 +93,24 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 - **`port: "auto"` face selection** picks the lowest-bend face (analytic face-pair estimate vs. the opposite endpoint's already-resolved port); the H/V channel A* **routing cost** is separate (`Manhattan distance + 24px per bend with 10px border clearance`). Steer with `port` / `AlignConstraint` / `column` and read `startPort` / `endPort` / `bendCount` from the `layout` summary.
 - **Shared trunks.** Multi-child explicit-port fan-outs (`tree`) unify into one stem + crossbar; `HierarchyConstraint` centers each parent over its children (middle child for odd fan-out) and packs sibling subtrees.
 
-## 5. Reference Map
+## 5. Layout Warnings & Remedies
+
+`warnings[]` entries are non-fatal diagnostics. Resolve each silently with a targeted `patch_diagram` (never read the `.svg`); full field rules are in `references/udsg-spec.md` §5.
+
+| Code | Remedy |
+| :--- | :--- |
+| `LABEL_OVERLAP` | Move the anchor `t`/`position`, add an additive `AnchorConstraint.offset` (`{dx, dy}`), or shorten the text. Also fires when a mounted port's label overlaps a **non-descendant** host label. |
+| `LABEL_ON_HAIRLINE` | Nudge with `AnchorConstraint.offset` (`dy` on horizontal lanes, `dx` on vertical). |
+| `WAYPOINT_STALE` | Delete the out-of-bounds `waypoints[]` entry; steer with `port` / `AlignConstraint` / `column`. |
+| `SEGMENT_ON_BORDER` | Change `start.port` / `end.port` or re-anchor the connected nodes. |
+| `PATH_COLLINEAR_OVERLAP` | Re-target a port so the routes diverge. |
+| `PATH_CROSSING` | Swap/reassign `start.port` / `end.port` on the crossing connectors. |
+| `PATH_THROUGH_PORT` | Move the port (`mount.at`) or the connector's `start.port` / `end.port`. |
+| `PATH_THROUGH_LABEL` | Reroute (`start.port` / `end.port`) or move/shorten the label. |
+| `SHORT_SEGMENT` | Widen node/lane spacing or adjust `start.port` / `end.port`. |
+| `REGION_OVERLAP` | Two peer `Region`s intersect (overlap `> 1px²`). **An authored `AlignConstraint` can *cause* this** — it always snaps, so aligning a same-rank sibling onto a centered anchor collides, and the stack then drives collateral routing warnings (e.g. `PATH_COLLINEAR_OVERLAP`). Fix the *cause*, not the align: give the cards a rank/containment relationship first (edge, `contain`, or `track` lane), add a separating `OffsetConstraint` **after** the align, widen padding/gaps, shorten labels, or switch to a `ring`/polar layout. Containment (`contain`, nested `Field`s), `derived`/`boundary_driven` (Venn) Regions, mount-straddle ports, and single-zone groupings are exempt. See `references/quality-playbook.md` (`F1·C3`). |
+
+## 6. Reference Map
 
 - `references/macros-catalog.md` — exact JSON schemas for all 10 built-in macros + non-macro domain compositions.
 - `references/udsg-spec.md` — scene-graph spec: 4 primitives, 2 operators, field-mode applicability matrix, warning table.
@@ -113,7 +120,7 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 - `references/corpus/` — canonical `warnings: []` reference scene graphs + SVGs (worked examples).
 - `references/clean-room-eval.md` — a harness-agnostic rubric + methodology for judging a diagram against the quality bar.
 
-## 6. Pre-Delivery Checklist
+## 7. Pre-Delivery Checklist
 
 1. **Artifacts exist.** `create_diagram` / `patch_diagram` succeeded without schema errors and wrote `<name>.svg`, `<name>.png`, and `<name>.udsg.json`.
 2. **Telemetry first, PNG second.** Inspect the `layout` summary and top-level `warnings[]` — never read or grep the rendered `.svg`. Confirm `warnings: []`, then check the PNG for zero text clipping, clean routing, no title/footer chrome, and `shape: 'circle'` on numbered badges. Verify composition, not just the count: `ring` diagrams need evenly spaced cards (equal-gap) joined by co-circular arcs, satellites clear of the ring, and no overlapping peers.

@@ -57,9 +57,10 @@ Documents that `StructurePort` has **no macro-level width/size** (`{ id, label?,
 ### D — `skills/universal-diagram/SKILL.md` (FULL REWRITE)
 Genuinely consolidated, not merely re-sectioned:
 - **Deduplicated** the family/macro guidance that previously appeared twice (verbose Stage 1 trade-off bullets **and** the Quick Reference idiom list) into a single **§3 *Family → macro*** list;
-- **Removed** the Stage-2 re-listing of the warning codes (now just "resolve per Invariant 8");
+- **Relocated the warning catalog out of the invariants.** The full 10-code catalog was embedded inside Invariant 8, which mis-signals priority (invariants are high-level rules; the catalog is on-demand remediation lookup). Invariant 8 is now a crisp rule that defers the catalog to a dedicated **§5 *Layout Warnings & Remedies*** table (placed after the authoring guidance). Cross-refs + the `AGENTS.md` §4 sync checklist updated to name the section.
+- **Removed** the Stage-2 re-listing of the warning codes (now points at §5);
 - **Compacted** the RFC 6902 examples to one-liners and tightened every invariant / idiom / gotcha.
-- **Token efficiency:** `22,912 → 17,536` chars (`128 → 120` lines), a **−23.5%** reduction vs. the pre-S1 baseline — meeting the Rewrite Contract's *"equal or better token efficiency"* target (my first, conservative pass had *increased* it to `23,347`; see §5 deviation 4).
+- **Token efficiency:** `22,912 → 17,361` chars (`128 → 127` lines), a **−24.2%** reduction vs. the pre-S1 baseline — meeting the Rewrite Contract's *"equal or better token efficiency"* target (my first, conservative pass had *increased* it to `23,347`; see §5 deviation 4).
 
 Structure: Invariants → Co-Design Workflow → Roles/Shapes/Idioms → Solver Gotchas → Reference Map → Pre-Delivery Checklist. Every pinned substance survived by design: the 9 invariants, all 10 warning codes + remedies, Stages 0–3, the semantic-role table, shapes/markers/ports/frames/UML notes, and the checklist. Gap closures absorbed:
 - **offset/align ordering gotcha** added to Solver Gotchas (+ the mode-scoped constraint no-op note);
