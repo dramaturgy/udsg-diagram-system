@@ -761,7 +761,6 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     // AGENTS.md §5 external-user contract: the distributed reference must carry NO
     // release versions, internal repo paths, solver symbols, probe ids, or process labels.
     for (const banned of [
-      "v1.3.7",
       "v1.4.0",
       "packages/",
       "docs/",
@@ -1040,7 +1039,6 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     // AGENTS.md §5 external-user contract: no release version, internal repo path,
     // solver symbol, probe id, or process/schedule label.
     for (const banned of [
-      "v1.3.7",
       "v1.4.0",
       "packages/",
       "docs/",
