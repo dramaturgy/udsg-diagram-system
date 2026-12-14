@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216.23 251.2" width="216.23" height="251.2">
+  <defs>
+    <marker id="marker_arrow_open_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="216.23" height="251.2" fill="#F8FAFC"/>
+  <path id="path_api_to_web" d="M 108.19 101.6 L 108.19 149.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_334155)"/>
+  <rect id="reg_node_api" x="50.51" y="32" width="125.77" height="69.6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_web" x="38" y="149.6" width="130" height="69.6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_comp_tab_web_0" x="32" y="161.91" width="12" height="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_comp_tab_web_1" x="32" y="174.44" width="12" height="6" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_port_api_left" x="39.95" y="54.4" width="21.1" height="24.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_port_web_right" x="151.77" y="172" width="32.46" height="24.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_node_api" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="113.39" y="82.1">API</tspan></text>
+  <text id="glyph_node_web" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="100.88" y="199.7">Web</tspan></text>
+  <text id="glyph_port_api_left" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="50.5" y="71.7">in</tspan></text>
+  <text id="glyph_port_web_right" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="168" y="189.3">out</tspan></text>
+  <text id="glyph_stereo_api" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="113.4" y="61.3">‹component›</tspan></text>
+  <text id="glyph_stereo_web" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="100.89" y="178.9">‹component›</tspan></text>
+</svg>

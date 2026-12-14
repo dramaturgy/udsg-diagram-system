@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 519.05 373.6" width="519.05" height="373.6">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="519.05" height="373.6" fill="#F8FAFC"/>
+  <path id="path_check_to_backorder" d="M 328.56 186.8 L 360.98 186.8 L 360.98 292.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_check_to_proceed" d="M 189.02 196.73 L 189.02 292.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_start_to_check" d="M 246.34 80.8 L 246.34 154" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <rect id="reg_backorder" x="279.4" y="292.8" width="163.16" height="48.8" rx="8" ry="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <path id="reg_check" d="M 246.34 154 L 328.56 186.8 L 246.34 219.6 L 164.11 186.8 Z" fill-rule="evenodd" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" stroke-linejoin="round"/>
+  <rect id="reg_proceed" x="32" y="292.8" width="199.4" height="48.8" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_start" x="174.51" y="32" width="143.65" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_backorder" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="360.98" y="322.1">Create Backorder</tspan></text>
+  <text id="glyph_check" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="246.34" y="191.7">In Stock?</tspan></text>
+  <text id="glyph_proceed" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="131.7" y="322.1">Proceed to Fulfillment</tspan></text>
+  <text id="glyph_start" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="246.33" y="61.3">Order Received</tspan></text>
+  <g id="glyph_edge_check_to_backorder" data-glyph="edge-label"><rect x="364.98" y="214.99" width="122.07" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="426.02" y="227.44">no / out of stock</tspan></text></g>
+  <g id="glyph_edge_check_to_proceed" data-glyph="edge-label"><rect x="193.02" y="236.17" width="101.94" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="243.99" y="248.62">yes / in stock</tspan></text></g>
+  <g id="glyph_edge_start_to_check" data-glyph="edge-label"><rect x="250.34" y="108.8" width="68.39" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="284.54" y="121.25">new order</tspan></text></g>
+</svg>

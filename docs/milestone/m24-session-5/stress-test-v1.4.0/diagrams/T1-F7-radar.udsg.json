@@ -1,0 +1,658 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_polar",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_polar": {
+        "id": "field_polar",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "polar",
+        "polarConfig": {
+          "startAngleDeg": -90,
+          "endAngleDeg": 270,
+          "innerRadiusRatio": 0.08
+        },
+        "tracks": [
+          {
+            "id": "ang_0",
+            "index": 0,
+            "axis": "angular",
+            "size": "auto"
+          },
+          {
+            "id": "ang_1",
+            "index": 1,
+            "axis": "angular",
+            "size": "auto"
+          },
+          {
+            "id": "ang_2",
+            "index": 2,
+            "axis": "angular",
+            "size": "auto"
+          },
+          {
+            "id": "ang_3",
+            "index": 3,
+            "axis": "angular",
+            "size": "auto"
+          },
+          {
+            "id": "rad_hub",
+            "index": 0,
+            "axis": "radial",
+            "size": 0
+          },
+          {
+            "id": "rad_inner",
+            "index": 1,
+            "axis": "radial",
+            "size": 48
+          },
+          {
+            "id": "rad_outer",
+            "index": 2,
+            "axis": "radial",
+            "size": 40
+          },
+          {
+            "id": "rad_axis",
+            "index": 3,
+            "axis": "radial",
+            "size": 96
+          }
+        ],
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_hub": {
+        "id": "reg_hub",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 46,
+          "height": 46
+        },
+        "clipChildren": false
+      },
+      "reg_v0": {
+        "id": "reg_v0",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 14,
+          "height": 14
+        },
+        "clipChildren": false
+      },
+      "reg_v1": {
+        "id": "reg_v1",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 14,
+          "height": 14
+        },
+        "clipChildren": false
+      },
+      "reg_v2": {
+        "id": "reg_v2",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 14,
+          "height": 14
+        },
+        "clipChildren": false
+      },
+      "reg_v3": {
+        "id": "reg_v3",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 14,
+          "height": 14
+        },
+        "clipChildren": false
+      },
+      "reg_ax0": {
+        "id": "reg_ax0",
+        "kind": "region",
+        "zIndex": 4,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 4,
+          "height": 4
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        }
+      },
+      "reg_ax1": {
+        "id": "reg_ax1",
+        "kind": "region",
+        "zIndex": 4,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 4,
+          "height": 4
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        }
+      },
+      "reg_ax2": {
+        "id": "reg_ax2",
+        "kind": "region",
+        "zIndex": 4,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 4,
+          "height": 4
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        }
+      },
+      "reg_ax3": {
+        "id": "reg_ax3",
+        "kind": "region",
+        "zIndex": 4,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "parametric",
+          "shape": "circle",
+          "width": 4,
+          "height": 4
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        }
+      },
+      "reg_radar_series": {
+        "id": "reg_radar_series",
+        "kind": "region",
+        "zIndex": 3,
+        "semanticRole": "zone.overlap.intersection",
+        "fieldId": "field_polar",
+        "definition": {
+          "mode": "boundary_driven",
+          "boundaryPathIds": [
+            "path_d0",
+            "path_d1",
+            "path_d2",
+            "path_d3"
+          ]
+        },
+        "clipChildren": false
+      }
+    },
+    "paths": {
+      "path_spoke0": {
+        "id": "path_spoke0",
+        "kind": "path",
+        "zIndex": 1,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_hub"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v0"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_d0": {
+        "id": "path_d0",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_v0"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v1"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_spoke1": {
+        "id": "path_spoke1",
+        "kind": "path",
+        "zIndex": 1,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_hub"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v1"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_d1": {
+        "id": "path_d1",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_v1"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v2"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_spoke2": {
+        "id": "path_spoke2",
+        "kind": "path",
+        "zIndex": 1,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_hub"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v2"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_d2": {
+        "id": "path_d2",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_v2"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v3"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_spoke3": {
+        "id": "path_spoke3",
+        "kind": "path",
+        "zIndex": 1,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_hub"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v3"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      },
+      "path_d3": {
+        "id": "path_d3",
+        "kind": "path",
+        "zIndex": 2,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_polar",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_v3"
+          ],
+          "port": "center"
+        },
+        "end": {
+          "targetIds": [
+            "reg_v0"
+          ],
+          "port": "center"
+        },
+        "startMarker": "none",
+        "endMarker": "none"
+      }
+    },
+    "glyphs": {
+      "g_hub": {
+        "id": "g_hub",
+        "kind": "glyph",
+        "zIndex": 8,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_polar",
+        "content": {
+          "contentType": "text",
+          "text": "Core",
+          "align": "center"
+        }
+      },
+      "g_ax0": {
+        "id": "g_ax0",
+        "kind": "glyph",
+        "zIndex": 8,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_polar",
+        "content": {
+          "contentType": "text",
+          "text": "Latency",
+          "align": "center"
+        }
+      },
+      "g_ax1": {
+        "id": "g_ax1",
+        "kind": "glyph",
+        "zIndex": 8,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_polar",
+        "content": {
+          "contentType": "text",
+          "text": "Throughput",
+          "align": "center"
+        }
+      },
+      "g_ax2": {
+        "id": "g_ax2",
+        "kind": "glyph",
+        "zIndex": 8,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_polar",
+        "content": {
+          "contentType": "text",
+          "text": "Cost",
+          "align": "center"
+        }
+      },
+      "g_ax3": {
+        "id": "g_ax3",
+        "kind": "glyph",
+        "zIndex": 8,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_polar",
+        "content": {
+          "contentType": "text",
+          "text": "Reliability",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "t_v_a0",
+        "type": "track",
+        "entityId": "reg_v0",
+        "fieldId": "field_polar",
+        "trackId": "ang_0",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_v_r0",
+        "type": "track",
+        "entityId": "reg_v0",
+        "fieldId": "field_polar",
+        "trackId": "rad_outer",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "t_ax_a0",
+        "type": "track",
+        "entityId": "reg_ax0",
+        "fieldId": "field_polar",
+        "trackId": "ang_0",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_ax_r0",
+        "type": "track",
+        "entityId": "reg_ax0",
+        "fieldId": "field_polar",
+        "trackId": "rad_axis",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "a_ax0",
+        "type": "anchor",
+        "entityId": "g_ax0",
+        "targetId": "reg_ax0",
+        "position": "center"
+      },
+      {
+        "id": "t_v_a1",
+        "type": "track",
+        "entityId": "reg_v1",
+        "fieldId": "field_polar",
+        "trackId": "ang_1",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_v_r1",
+        "type": "track",
+        "entityId": "reg_v1",
+        "fieldId": "field_polar",
+        "trackId": "rad_outer",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "t_ax_a1",
+        "type": "track",
+        "entityId": "reg_ax1",
+        "fieldId": "field_polar",
+        "trackId": "ang_1",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_ax_r1",
+        "type": "track",
+        "entityId": "reg_ax1",
+        "fieldId": "field_polar",
+        "trackId": "rad_axis",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "a_ax1",
+        "type": "anchor",
+        "entityId": "g_ax1",
+        "targetId": "reg_ax1",
+        "position": "center"
+      },
+      {
+        "id": "t_v_a2",
+        "type": "track",
+        "entityId": "reg_v2",
+        "fieldId": "field_polar",
+        "trackId": "ang_2",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_v_r2",
+        "type": "track",
+        "entityId": "reg_v2",
+        "fieldId": "field_polar",
+        "trackId": "rad_inner",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "t_ax_a2",
+        "type": "track",
+        "entityId": "reg_ax2",
+        "fieldId": "field_polar",
+        "trackId": "ang_2",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_ax_r2",
+        "type": "track",
+        "entityId": "reg_ax2",
+        "fieldId": "field_polar",
+        "trackId": "rad_axis",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "a_ax2",
+        "type": "anchor",
+        "entityId": "g_ax2",
+        "targetId": "reg_ax2",
+        "position": "center"
+      },
+      {
+        "id": "t_v_a3",
+        "type": "track",
+        "entityId": "reg_v3",
+        "fieldId": "field_polar",
+        "trackId": "ang_3",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_v_r3",
+        "type": "track",
+        "entityId": "reg_v3",
+        "fieldId": "field_polar",
+        "trackId": "rad_inner",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "t_ax_a3",
+        "type": "track",
+        "entityId": "reg_ax3",
+        "fieldId": "field_polar",
+        "trackId": "ang_3",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_ax_r3",
+        "type": "track",
+        "entityId": "reg_ax3",
+        "fieldId": "field_polar",
+        "trackId": "rad_axis",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "a_ax3",
+        "type": "anchor",
+        "entityId": "g_ax3",
+        "targetId": "reg_ax3",
+        "position": "center"
+      },
+      {
+        "id": "t_hub_a",
+        "type": "track",
+        "entityId": "reg_hub",
+        "fieldId": "field_polar",
+        "trackId": "ang_0",
+        "alignInTrack": "start"
+      },
+      {
+        "id": "t_hub_r",
+        "type": "track",
+        "entityId": "reg_hub",
+        "fieldId": "field_polar",
+        "trackId": "rad_hub",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "a_hub",
+        "type": "anchor",
+        "entityId": "g_hub",
+        "targetId": "reg_hub",
+        "position": "center"
+      }
+    ]
+  }
+}

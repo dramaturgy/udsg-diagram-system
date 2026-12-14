@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 334.35 438" width="334.35" height="438">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+    <marker id="marker_arrow_open_end_8_1p5_hex_3B82F6" viewBox="0 0 8 8" refX="7.1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="334.35" height="438" fill="#F8FAFC"/>
+  <path id="path_build_to_verify" d="M 215.9 393.39 A 89.75 89.75 0 0 1 124.13 393.39" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_plan_to_build" d="M 221.42 242.68 A 89.75 89.75 0 0 1 259.2 326.32" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_verify_to_plan" d="M 80.82 326.32 A 89.75 89.75 0 0 1 118.6 242.68" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_guardrail_to_plan" d="M 210.66 80.8 L 210.66 144.96 L 170.01 144.96 L 170.01 192.96" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_guardrail_to_verify" d="M 129.36 80.8 L 129.36 182.96 L 55.82 182.96 L 55.82 326.32" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <rect id="reg_node_build" x="194.58" y="326.32" width="107.76" height="67.07" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_plan" x="118.6" y="192.96" width="102.81" height="67.07" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_node_verify" x="32" y="326.32" width="119.12" height="67.07" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_sat_guardrail" x="102.26" y="32" width="135.5" height="48.8" rx="8" ry="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <circle id="reg_badge_build" cx="228.12" cy="359.86" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_plan" cx="152.14" cy="226.5" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_badge_verify" cx="65.54" cy="359.86" r="17.54" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <text id="glyph_badge_build" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="228.11" y="364.75">2</tspan></text>
+  <text id="glyph_badge_plan" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="152.14" y="231.4">1</tspan></text>
+  <text id="glyph_badge_verify" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="65.53" y="364.75">3</tspan></text>
+  <text id="glyph_node_build" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="268" y="364.75">Build</tspan></text>
+  <text id="glyph_node_plan" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="189.55" y="231.4">Plan</tspan></text>
+  <text id="glyph_node_verify" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="111.1" y="364.75">Verify</tspan></text>
+  <text id="glyph_sat_guardrail" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="170.01" y="61.3">Human Review</tspan></text>
+  <g id="glyph_edge_plan_build" data-glyph="edge-label"><rect x="260.8" y="270.7" width="41.55" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="281.58" y="283.15">scope</tspan></text></g>
+</svg>

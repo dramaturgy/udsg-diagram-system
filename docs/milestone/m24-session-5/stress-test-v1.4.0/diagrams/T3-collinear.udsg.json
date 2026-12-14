@@ -1,0 +1,348 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "LR",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_a1": {
+        "id": "reg_a1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "a1"
+        }
+      },
+      "reg_a2": {
+        "id": "reg_a2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "a2"
+        }
+      },
+      "reg_a3": {
+        "id": "reg_a3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "a3"
+        }
+      },
+      "reg_b1": {
+        "id": "reg_b1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "b1"
+        }
+      },
+      "reg_b2": {
+        "id": "reg_b2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "b2"
+        }
+      },
+      "reg_b3": {
+        "id": "reg_b3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "b3"
+        }
+      }
+    },
+    "paths": {
+      "path_a1_to_b1": {
+        "id": "path_a1_to_b1",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_a1"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_b1"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "a1",
+          "to": "b1"
+        }
+      },
+      "path_a2_to_b2": {
+        "id": "path_a2_to_b2",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_a2"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_b2"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "a2",
+          "to": "b2"
+        }
+      },
+      "path_a3_to_b3": {
+        "id": "path_a3_to_b3",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_a3"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_b3"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "a3",
+          "to": "b3"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_a1": {
+        "id": "glyph_a1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Enqueue A",
+          "align": "center"
+        }
+      },
+      "glyph_a2": {
+        "id": "glyph_a2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Enqueue B",
+          "align": "center"
+        }
+      },
+      "glyph_a3": {
+        "id": "glyph_a3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Enqueue C",
+          "align": "center"
+        }
+      },
+      "glyph_b1": {
+        "id": "glyph_b1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Process A",
+          "align": "center"
+        }
+      },
+      "glyph_b2": {
+        "id": "glyph_b2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Process B",
+          "align": "center"
+        }
+      },
+      "glyph_b3": {
+        "id": "glyph_b3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Process C",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_a1",
+        "type": "contain",
+        "parentRegionId": "reg_a1",
+        "childIds": [
+          "glyph_a1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_a2",
+        "type": "contain",
+        "parentRegionId": "reg_a2",
+        "childIds": [
+          "glyph_a2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_a3",
+        "type": "contain",
+        "parentRegionId": "reg_a3",
+        "childIds": [
+          "glyph_a3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_b1",
+        "type": "contain",
+        "parentRegionId": "reg_b1",
+        "childIds": [
+          "glyph_b1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_b2",
+        "type": "contain",
+        "parentRegionId": "reg_b2",
+        "childIds": [
+          "glyph_b2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_b3",
+        "type": "contain",
+        "parentRegionId": "reg_b3",
+        "childIds": [
+          "glyph_b3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      }
+    ]
+  }
+}

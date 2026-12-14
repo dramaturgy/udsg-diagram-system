@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268.97 348.4" width="268.97" height="348.4">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="268.97" height="348.4" fill="#F8FAFC"/>
+  <path id="path_check_to_deny" d="M 164.24 184.88 L 164.24 267.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_check_to_grant" d="M 104.73 184.88 L 104.73 267.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_start_to_check" d="M 134.49 80.8 L 134.49 128.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="reg_check" d="M 134.49 128.8 L 236.97 161.6 L 134.49 194.4 L 32 161.6 Z" fill-rule="evenodd" fill="#FFFFFF" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect id="reg_deny" x="160.52" y="267.6" width="66.94" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_grant" x="37.43" y="267.6" width="75.1" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_start" x="58.58" y="32" width="151.81" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_check" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="134.48" y="166.5">Authorized?</tspan></text>
+  <text id="glyph_deny" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="193.99" y="296.9">Deny</tspan></text>
+  <text id="glyph_grant" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="74.98" y="296.9">Grant</tspan></text>
+  <text id="glyph_start" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="134.49" y="61.3">Receive Request</tspan></text>
+  <g id="glyph_edge_check_to_deny" data-glyph="edge-label"><rect x="168.24" y="217.64" width="21.42" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="178.95" y="230.09">no</tspan></text></g>
+  <g id="glyph_edge_check_to_grant" data-glyph="edge-label"><rect x="108.73" y="217.64" width="28.13" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="122.8" y="230.09">yes</tspan></text></g>
+</svg>

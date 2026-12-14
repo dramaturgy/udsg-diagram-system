@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 551.82 409" width="551.82" height="409">
+  <rect id="canvas_bg" x="0" y="0" width="551.82" height="409" fill="#F8FAFC"/>
+  <rect id="reg_node_pkg_core" x="46.63" y="79.4" width="473.19" height="189.2" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_node_pkg_internal" x="78.63" y="123.8" width="409.19" height="112.8" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_node_pkg_ui" x="235.22" y="317" width="96" height="60" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_node_CoreService" x="110.63" y="155.8" width="123.15" height="48.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_node_CoreStore" x="345.77" y="155.8" width="110.04" height="48.8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pkg_tab_pkg_core" x="246.61" y="67" width="73.23" height="24.8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_pkg_tab_pkg_internal" x="233.5" y="111.4" width="99.44" height="24.8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_pkg_tab_pkg_ui" x="256.36" y="304.6" width="53.72" height="24.8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_port_pkg_core_api" x="32" y="161.6" width="29.26" height="24.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_node_CoreService" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="172.21" y="185.1">CoreService</tspan></text>
+  <text id="glyph_node_CoreStore" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="400.79" y="185.1">CoreStore</tspan></text>
+  <text id="glyph_node_pkg_core" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="283.23" y="84.3">pkg_core</tspan></text>
+  <text id="glyph_node_pkg_internal" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="283.22" y="128.7">pkg_internal</tspan></text>
+  <text id="glyph_node_pkg_ui" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="283.22" y="321.9">pkg_ui</tspan></text>
+  <text id="glyph_port_pkg_core_api" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="46.63" y="178.9">api</tspan></text>
+</svg>

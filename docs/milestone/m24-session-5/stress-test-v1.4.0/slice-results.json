@@ -1,0 +1,924 @@
+[
+  {
+    "id": "T1-F1-flow",
+    "cell": "F1·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:flowchart (F1)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "364.94×445.2",
+        "entities": "fields 1 · regions 5 · paths 4 · glyphs 7",
+        "paths": "path_auth_to_decision (bottom→top, bends 0); path_decision_to_deny (right→top, bends 1); path_decision_to_grant (bottom→top, bends 0); path_request_to_auth (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F1-flow.png",
+      "T1-F1-flow.svg",
+      "T1-F1-flow.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F1-swimlane",
+    "cell": "F1·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:swimlane (F1)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "922.84×225.6",
+        "entities": "fields 1 · regions 6 · paths 3 · glyphs 8",
+        "paths": "path_order_to_validate (bottom→left, bends 1); path_ship_to_notify (right→bottom, bends 1); path_validate_to_ship (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F1-swimlane.png",
+      "T1-F1-swimlane.svg",
+      "T1-F1-swimlane.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F2-sequence",
+    "cell": "F2·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:auth-sequence (F2)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "570.24×365.6",
+        "entities": "fields 1 · regions 6 · paths 6 · glyphs 6",
+        "paths": "path_lifeline_api (bottom→center, bends 0); path_lifeline_client (bottom→center, bends 0); path_msg_m1_login (right→left, bends 0); path_msg_m2_self_validate (right→right, bends 2); path_msg_m3_self_done (right→right, bends 2); path_msg_m4_jwt (left→right, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F2-sequence.png",
+      "T1-F2-sequence.svg",
+      "T1-F2-sequence.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F3-class",
+    "cell": "F3·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:class-model (F3)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "833.57×822.4",
+        "entities": "fields 1 · regions 14 · paths 3 · glyphs 14",
+        "paths": "path_note_note_pkce_to_oauth_client (bottom→top, bends 0); path_rel_implements (right→top, bends 1); path_rel_owns (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F3-class.png",
+      "T1-F3-class.svg",
+      "T1-F3-class.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F3-component",
+    "cell": "F3·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:component-model (F3)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "625.36×133.6",
+        "entities": "fields 1 · regions 7 · paths 2 · glyphs 8",
+        "paths": "path_api_to_db (right→left, bends 0); path_web_to_api (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F3-component.png",
+      "T1-F3-component.svg",
+      "T1-F3-component.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F4-usecase",
+    "cell": "F4·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:uml-usecase (F4)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "1527.65×386.03",
+        "entities": "fields 1 · regions 7 · paths 7 · glyphs 11",
+        "paths": "path_checkout_to_browse (right→top, bends 1); path_checkout_to_pay (right→left, bends 0); path_customer_to_browse (right→left, bends 0); path_customer_to_checkout (right→bottom, bends 1); path_customer_to_express_checkout (right→bottom, bends 1); path_express_checkout_to_checkout (right→top, bends 1); path_pay_to_payment_gateway (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F4-usecase.png",
+      "T1-F4-usecase.svg",
+      "T1-F4-usecase.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F4-activity",
+    "cell": "F4·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:uml-activity (F4)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "409.5×1020",
+        "entities": "fields 1 · regions 15 · paths 15 · glyphs 15",
+        "paths": "path_backorder_to_merge_stock (bottom→top, bends 0); path_check_to_backorder (right→top, bends 1); path_check_to_ship (bottom→top, bends 0); path_confirm_to_delivered (bottom→top, bends 0); path_delivered_to_aborted (right→top, bends 1); path_delivered_to_done (bottom→top, bends 0); path_fork1_to_invoice (bottom→top, bends 0); path_fork1_to_notify (bottom→top, bends 0); path_invoice_to_join1 (bottom→top, bends 0); path_join1_to_confirm (bottom→top, bends 0); path_merge_stock_to_fork1 (bottom→top, bends 0); path_notify_to_join1 (bottom→top, bends 0); path_receive_to_check (bottom→top, bends 0); path_ship_to_merge_stock (bottom→left, bends 1); path_start_to_receive (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F4-activity.png",
+      "T1-F4-activity.svg",
+      "T1-F4-activity.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F4-state",
+    "cell": "F4·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:uml-state (F4)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "354.57×856.29",
+        "entities": "fields 2 · regions 9 · paths 8 · glyphs 15",
+        "paths": "path_check_to_processing (bottom→top, bends 0); path_check_to_resume (right→top, bends 1); path_commit_to_validate (bottom→top, bends 0); path_idle_to_check (bottom→top, bends 0); path_idle_to_idle (right→right, bends 2); path_processing_to_done (bottom→top, bends 0); path_start_to_idle (bottom→top, bends 0); path_validate_to_commit (top→bottom, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F4-state.png",
+      "T1-F4-state.svg",
+      "T1-F4-state.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F5-communication",
+    "cell": "F5·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:uml-communication (F5)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "969.52×136.8",
+        "entities": "fields 1 · regions 4 · paths 3 · glyphs 9",
+        "paths": "path_link_auth_to_auth (bottom→left, bends 2); path_link_client_to_gateway (right→left, bends 0); path_link_gateway_to_auth (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F5-communication.png",
+      "T1-F5-communication.svg",
+      "T1-F5-communication.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F5-timing",
+    "cell": "F5·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:uml-timing (F5)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "1381.67×636.8",
+        "entities": "fields 1 · regions 43 · paths 11 · glyphs 32",
+        "paths": "path_msg_ack (top→bottom, bends 0); path_msg_dispatch (bottom→top, bends 0); path_msg_req (bottom→top, bends 0); path_trans_client_0 (right→left, bends 0); path_trans_client_1 (right→left, bends 0); path_trans_client_3 (right→left, bends 0); path_trans_gateway_0 (right→left, bends 0); path_trans_gateway_1 (right→left, bends 0); path_trans_gateway_2 (right→left, bends 0); path_trans_worker_0 (right→left, bends 0); path_trans_worker_1 (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F5-timing.png",
+      "T1-F5-timing.svg",
+      "T1-F5-timing.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F6-tree",
+    "cell": "F6·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:org-chart (F6)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "1301.41×375.2",
+        "entities": "fields 1 · regions 13 · paths 9 · glyphs 14",
+        "paths": "path_ceo_to_vp_design (bottom→top, bends 2); path_ceo_to_vp_eng (bottom→top, bends 2); path_ceo_to_vp_prod (bottom→top, bends 0); path_vp_design_to_ds_lead (bottom→top, bends 2); path_vp_design_to_ux_lead (bottom→top, bends 2); path_vp_eng_to_data_lead (bottom→top, bends 2); path_vp_eng_to_platform_lead (bottom→top, bends 2); path_vp_prod_to_ent_pm (bottom→top, bends 2); path_vp_prod_to_growth_pm (bottom→top, bends 2)"
+      }
+    ],
+    "artifacts": [
+      "T1-F6-tree.png",
+      "T1-F6-tree.svg",
+      "T1-F6-tree.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F7-ring",
+    "cell": "F7·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:ring (F7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "334.35×438",
+        "entities": "fields 1 · regions 7 · paths 5 · glyphs 8",
+        "paths": "path_build_to_verify (bottom→bottom, bends 0); path_guardrail_to_plan (bottom→top, bends 2); path_guardrail_to_verify (bottom→top, bends 2); path_plan_to_build (right→right, bends 0); path_verify_to_plan (left→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F7-ring.png",
+      "T1-F7-ring.svg",
+      "T1-F7-ring.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F7-radar",
+    "cell": "F7·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "corpus:radar (F7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "543.93×480.8",
+        "entities": "fields 1 · regions 10 · paths 8 · glyphs 5",
+        "paths": "path_d0 (center→center, bends 0); path_d1 (center→center, bends 0); path_d2 (center→center, bends 0); path_d3 (center→center, bends 0); path_spoke0 (center→center, bends 0); path_spoke1 (center→center, bends 0); path_spoke2 (center→center, bends 0); path_spoke3 (center→center, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F7-radar.png",
+      "T1-F7-radar.svg",
+      "T1-F7-radar.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F8-venn",
+    "cell": "F8·C4",
+    "tier": 1,
+    "status": "deferred"
+  },
+  {
+    "id": "T1-F8-sankey",
+    "cell": "F8·C4",
+    "tier": 1,
+    "status": "deferred"
+  },
+  {
+    "id": "T1-F8-matrix",
+    "cell": "F8·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "recipe:flush-track-swimlanes-matrices (F8)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "432.66×266.6",
+        "entities": "fields 1 · regions 6 · paths 0 · glyphs 6",
+        "paths": "(none)"
+      }
+    ],
+    "artifacts": [
+      "T1-F8-matrix.png",
+      "T1-F8-matrix.svg",
+      "T1-F8-matrix.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F8-pyramid",
+    "cell": "F8·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "recipe:cartesian-pyramids-trapezoid-tiers (F8)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "459.32×226.4",
+        "entities": "fields 1 · regions 4 · paths 0 · glyphs 3",
+        "paths": "(none)"
+      }
+    ],
+    "artifacts": [
+      "T1-F8-pyramid.png",
+      "T1-F8-pyramid.svg",
+      "T1-F8-pyramid.udsg.json"
+    ]
+  },
+  {
+    "id": "T1-F9-atomic",
+    "cell": "F9·C4",
+    "tier": 1,
+    "status": "ran",
+    "provenance": "authored raw composition (F9)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "430.14×144.8",
+        "entities": "fields 1 · regions 4 · paths 2 · glyphs 3",
+        "paths": "path_a_b (right→left, bends 0); path_b_c (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T1-F9-atomic.png",
+      "T1-F9-atomic.svg",
+      "T1-F9-atomic.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-scripted-swimlane",
+    "cell": "F1·C4",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "S4 scripted: flowchart swimlane + tokenOverrides patch",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "922.84×225.6",
+        "entities": "fields 1 · regions 6 · paths 3 · glyphs 8",
+        "paths": "path_order_to_validate (bottom→left, bends 1); path_ship_to_notify (right→bottom, bends 1); path_validate_to_ship (right→left, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "922.84×225.6",
+        "entities": "fields 1 · regions 6 · paths 3 · glyphs 8",
+        "paths": "path_order_to_validate (bottom→left, bends 1); path_ship_to_notify (right→bottom, bends 1); path_validate_to_ship (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-scripted-swimlane.png",
+      "T2-scripted-swimlane.svg",
+      "T2-scripted-swimlane.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-scripted-structure-ports",
+    "cell": "F3·C4",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "S4 scripted (corrected): structure components + ports",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "216.23×251.2",
+        "entities": "fields 1 · regions 6 · paths 1 · glyphs 6",
+        "paths": "path_api_to_web (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-scripted-structure-ports.png",
+      "T2-scripted-structure-ports.svg",
+      "T2-scripted-structure-ports.udsg.json"
+    ]
+  },
+  {
+    "id": "T3-collinear",
+    "cell": "F1·C8",
+    "tier": 3,
+    "status": "ran",
+    "provenance": "flowchart LR — three parallel connectors",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "324.18×306.4",
+        "entities": "fields 1 · regions 6 · paths 3 · glyphs 6",
+        "paths": "path_a1_to_b1 (right→left, bends 0); path_a2_to_b2 (right→left, bends 0); path_a3_to_b3 (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T3-collinear.png",
+      "T3-collinear.svg",
+      "T3-collinear.udsg.json"
+    ]
+  },
+  {
+    "id": "T3-ranking",
+    "cell": "F1·C8",
+    "tier": 3,
+    "status": "ran",
+    "provenance": "flowchart LR — 13 nodes, two rework loops",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "1846.76×302.2",
+        "entities": "fields 1 · regions 13 · paths 15 · glyphs 13",
+        "paths": "path_backorder_to_notify (right→left, bends 0); path_fraud_to_manual (right→bottom, bends 1); path_fraud_to_pay (bottom→top, bends 2); path_notify_to_restock (right→left, bends 0); path_order_in_to_fraud (left→right, bends 0); path_pack_to_ship (right→left, bends 0); path_pay_to_order_in (top→left, bends 1); path_pay_to_stock (right→left, bends 0); path_pick_to_pack (right→left, bends 0); path_restock_to_pick (right→left, bends 0); path_ship_ok_to_done (right→left, bends 0); path_ship_ok_to_pack (left→right, bends 0); path_ship_to_ship_ok (right→left, bends 0); path_stock_to_backorder (right→left, bends 0); path_stock_to_pick (right→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T3-ranking.png",
+      "T3-ranking.svg",
+      "T3-ranking.udsg.json"
+    ]
+  },
+  {
+    "id": "T3-arrow-vertex",
+    "cell": "F1·C8",
+    "tier": 3,
+    "status": "ran",
+    "provenance": "flowchart TB — box → diamond → outcomes",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "268.97×348.4",
+        "entities": "fields 1 · regions 4 · paths 3 · glyphs 6",
+        "paths": "path_check_to_deny (bottom→top, bends 0); path_check_to_grant (bottom→top, bends 0); path_start_to_check (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T3-arrow-vertex.png",
+      "T3-arrow-vertex.svg",
+      "T3-arrow-vertex.udsg.json"
+    ]
+  },
+  {
+    "id": "T3-label-density",
+    "cell": "F1·C7",
+    "tier": 3,
+    "status": "ran",
+    "provenance": "authored 3×4 track grid of small labelled cards",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "413.95×202.4",
+        "entities": "fields 1 · regions 12 · paths 0 · glyphs 12",
+        "paths": "(none)"
+      }
+    ],
+    "artifacts": [
+      "T3-label-density.png",
+      "T3-label-density.svg",
+      "T3-label-density.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P1",
+    "cell": "F1·C1/C2",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P1-flowchart (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "288.2×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_N1_to_N2 (bottom→top, bends 0); path_N1_to_N3 (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "A-P1.png",
+      "A-P1.svg",
+      "A-P1.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P2",
+    "cell": "F1·C2",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P2-package (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "551.82×409",
+        "entities": "fields 1 · regions 9 · paths 0 · glyphs 6",
+        "paths": "(none)"
+      }
+    ],
+    "artifacts": [
+      "A-P2.png",
+      "A-P2.svg",
+      "A-P2.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P3",
+    "cell": "F3·C4",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P3-component (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "665.53×133.6",
+        "entities": "fields 1 · regions 6 · paths 1 · glyphs 6",
+        "paths": "path_u_to_v (left→right, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "A-P3.png",
+      "A-P3.svg",
+      "A-P3.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P4",
+    "cell": "F1·C3",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P4-flowchart (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "519.05×373.6",
+        "entities": "fields 1 · regions 4 · paths 3 · glyphs 7",
+        "paths": "path_check_to_backorder (right→top, bends 1); path_check_to_proceed (bottom→top, bends 0); path_start_to_check (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "A-P4.png",
+      "A-P4.svg",
+      "A-P4.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P5",
+    "cell": "F4·C1",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P5-state (v1.3.7) + cross-field align (expected rejection)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "253.15×326.4",
+        "entities": "fields 2 · regions 3 · paths 1 · glyphs 3",
+        "paths": "path_idle_to_processing (bottom→top, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": "[UDSG ReferentialIntegrity] /operators/constraints/3/entityIds/1 -> \"reg_state_validate\" (AlignConstraint entityId fieldId \"field_state_processing\" does not match anchor entityId \"reg_state_idle\" fieldId \"field_root\")",
+        "warnings": null,
+        "canvas": null,
+        "entities": null,
+        "paths": null
+      }
+    ],
+    "artifacts": [
+      "A-P5.png",
+      "A-P5.svg",
+      "A-P5.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P6",
+    "cell": "F1·C3",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P6-flowchart (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[{\"code\":\"PATH_COLLINEAR_OVERLAP\",\"message\":\"Paths \\\"path_root_to_a\\\" and \\\"path_root_to_b\\\" share collinear overlapping segments.\",\"entityIds\":[\"path_root_to_a\",\"path_root_to_b\"],\"indices\":[1,2]},{\"code\":\"REGION_OVERLAP\",\"message\":\"Regions \\\"reg_a\\\" and \\\"reg_b\\\" overlap by ~1959.5px².\",\"entityIds\":[\"reg_a\",\"reg_b\"]}]",
+        "canvas": "160.46×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_root_to_a (bottom→top, bends 2); path_root_to_b (bottom→top, bends 2)"
+      }
+    ],
+    "artifacts": [
+      "A-P6.png",
+      "A-P6.svg",
+      "A-P6.udsg.json"
+    ]
+  },
+  {
+    "id": "A-P7",
+    "cell": "F1·C8",
+    "tier": "anchor",
+    "status": "ran",
+    "provenance": "M23 P7-flowchart (v1.3.7)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "3105.6×388",
+        "entities": "fields 1 · regions 16 · paths 16 · glyphs 26",
+        "paths": "path_e1 (right→left, bends 0); path_e10 (right→left, bends 0); path_e11 (right→top, bends 1); path_e12 (right→bottom, bends 1); path_e13 (right→left, bends 0); path_e14 (right→left, bends 0); path_e15 (top→top, bends 2); path_e16 (right→bottom, bends 1); path_e2 (bottom→left, bends 1); path_e3 (right→left, bends 0); path_e4 (top→top, bends 2); path_e5 (right→left, bends 0); path_e6 (top→left, bends 1); path_e7 (right→left, bends 0); path_e8 (right→left, bends 0); path_e9 (bottom→top, bends 2)"
+      }
+    ],
+    "artifacts": [
+      "A-P7.png",
+      "A-P7.svg",
+      "A-P7.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-distribute-topological",
+    "cell": "F1·C1",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "flowchart (topological) + distribute constraint",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-distribute-topological.png",
+      "T2-distribute-topological.svg",
+      "T2-distribute-topological.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-align-polar",
+    "cell": "F7·C1",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "ring (polar) + align constraint",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "334.35×438",
+        "entities": "fields 1 · regions 7 · paths 5 · glyphs 8",
+        "paths": "path_build_to_verify (bottom→bottom, bends 0); path_guardrail_to_plan (bottom→top, bends 2); path_guardrail_to_verify (bottom→top, bends 2); path_plan_to_build (right→right, bends 0); path_verify_to_plan (left→left, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "334.35×438",
+        "entities": "fields 1 · regions 7 · paths 5 · glyphs 8",
+        "paths": "path_build_to_verify (bottom→bottom, bends 0); path_guardrail_to_plan (bottom→top, bends 2); path_guardrail_to_verify (bottom→top, bends 2); path_plan_to_build (right→right, bends 0); path_verify_to_plan (left→left, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-align-polar.png",
+      "T2-align-polar.svg",
+      "T2-align-polar.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-track-outside",
+    "cell": "F1·C1",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "pyramid (cartesian) + declared track + track constraint (silent no-op)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "459.32×226.4",
+        "entities": "fields 1 · regions 4 · paths 0 · glyphs 3",
+        "paths": "(none)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "459.32×226.4",
+        "entities": "fields 1 · regions 4 · paths 0 · glyphs 3",
+        "paths": "(none)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "459.32×226.4",
+        "entities": "fields 1 · regions 4 · paths 0 · glyphs 3",
+        "paths": "(none)"
+      }
+    ],
+    "artifacts": [
+      "T2-track-outside.png",
+      "T2-track-outside.svg",
+      "T2-track-outside.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-offset-order",
+    "cell": "F1·C2",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "flowchart + offset then align",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[{\"code\":\"PATH_CROSSING\",\"message\":\"Paths \\\"path_n1_to_n2\\\" and \\\"path_n1_to_n3\\\" cross at 1 interior segment intersection(s).\",\"entityIds\":[\"path_n1_to_n2\",\"path_n1_to_n3\"],\"indices\":[0,1]},{\"code\":\"PATH_THROUGH_LABEL\",\"message\":\"Path \\\"path_n1_to_n3\\\" crosses the label of node \\\"reg_n2\\\".\",\"entityIds\":[\"path_n1_to_n3\",\"reg_n2\"],\"indices\":[3]},{\"code\":\"REGION_OVERLAP\",\"message\":\"Regions \\\"reg_n2\\\" and \\\"reg_n3\\\" overlap by ~1600.17px².\",\"entityIds\":[\"reg_n2\",\"reg_n3\"]}]",
+        "canvas": "288.2×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→left, bends 3)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "288.2×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→left, bends 3)"
+      }
+    ],
+    "artifacts": [
+      "T2-offset-order.png",
+      "T2-offset-order.svg",
+      "T2-offset-order.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-align-same-field",
+    "cell": "F4·C1",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "uml-state + cross-field align (expected rejection)",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "354.57×856.29",
+        "entities": "fields 2 · regions 9 · paths 8 · glyphs 15",
+        "paths": "path_check_to_processing (bottom→top, bends 0); path_check_to_resume (right→top, bends 1); path_commit_to_validate (bottom→top, bends 0); path_idle_to_check (bottom→top, bends 0); path_idle_to_idle (right→right, bends 2); path_processing_to_done (bottom→top, bends 0); path_start_to_idle (bottom→top, bends 0); path_validate_to_commit (top→bottom, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": "[UDSG ReferentialIntegrity] /operators/constraints/12/entityIds/1 -> \"reg_state_validate\" (AlignConstraint entityId fieldId \"field_state_processing\" does not match anchor entityId \"reg_state_idle\" fieldId \"field_root\")",
+        "warnings": null,
+        "canvas": null,
+        "entities": null,
+        "paths": null
+      }
+    ],
+    "artifacts": [
+      "T2-align-same-field.png",
+      "T2-align-same-field.svg",
+      "T2-align-same-field.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-port-width",
+    "cell": "F3·C4",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "structure components + port-width patch",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "257×251.2",
+        "entities": "fields 1 · regions 6 · paths 1 · glyphs 6",
+        "paths": "path_u_to_v (bottom→top, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "337.77×251.2",
+        "entities": "fields 1 · regions 6 · paths 1 · glyphs 6",
+        "paths": "path_u_to_v (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-port-width.png",
+      "T2-port-width.svg",
+      "T2-port-width.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-multiturn-refine",
+    "cell": "F1·C6",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "flowchart + relabel & highlight patches",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      },
+      {
+        "tool": "patch_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "289.98×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-multiturn-refine.png",
+      "T2-multiturn-refine.svg",
+      "T2-multiturn-refine.udsg.json"
+    ]
+  },
+  {
+    "id": "T2-theme-swap",
+    "cell": "F1·C5",
+    "tier": 2,
+    "status": "ran",
+    "provenance": "flowchart + switch_theme",
+    "steps": [
+      {
+        "tool": "create_diagram",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      },
+      {
+        "tool": "switch_theme",
+        "error": null,
+        "warnings": "[]",
+        "canvas": "245.89×209.6",
+        "entities": "fields 1 · regions 3 · paths 2 · glyphs 3",
+        "paths": "path_n1_to_n2 (bottom→top, bends 0); path_n1_to_n3 (bottom→top, bends 0)"
+      }
+    ],
+    "artifacts": [
+      "T2-theme-swap.png",
+      "T2-theme-swap.svg",
+      "T2-theme-swap.udsg.json"
+    ]
+  }
+]

@@ -1,0 +1,2698 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_timing",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_timing": {
+        "id": "field_timing",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "tracks": [
+          {
+            "id": "track_x_ll",
+            "index": 0,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "track_x_levels",
+            "index": 1,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "track_t_t0",
+            "index": 2,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_t_t1",
+            "index": 3,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_t_t2",
+            "index": 4,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_t_t3",
+            "index": 5,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_t_t4",
+            "index": 6,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_t_t5",
+            "index": 7,
+            "axis": "x",
+            "size": 147
+          },
+          {
+            "id": "track_ll_client_0",
+            "index": 0,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_client_1",
+            "index": 1,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_client_2",
+            "index": 2,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_gateway_0",
+            "index": 3,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_gateway_1",
+            "index": 4,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_gateway_2",
+            "index": 5,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_worker_0",
+            "index": 6,
+            "axis": "y",
+            "size": 58
+          },
+          {
+            "id": "track_ll_worker_1",
+            "index": 7,
+            "axis": "y",
+            "size": 58
+          }
+        ],
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "timing"
+        }
+      }
+    },
+    "regions": {
+      "reg_ll_client_0": {
+        "id": "reg_ll_client_0",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "client",
+          "level": "Connected",
+          "levelIndex": 0
+        }
+      },
+      "reg_lvl_client_0": {
+        "id": "reg_lvl_client_0",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "client",
+          "level": "Connected"
+        }
+      },
+      "reg_ll_client_1": {
+        "id": "reg_ll_client_1",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "client",
+          "level": "Authenticating",
+          "levelIndex": 1
+        }
+      },
+      "reg_lvl_client_1": {
+        "id": "reg_lvl_client_1",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "client",
+          "level": "Authenticating"
+        }
+      },
+      "reg_ll_client_2": {
+        "id": "reg_ll_client_2",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "client",
+          "level": "Idle",
+          "levelIndex": 2
+        }
+      },
+      "reg_lvl_client_2": {
+        "id": "reg_lvl_client_2",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "client",
+          "level": "Idle"
+        }
+      },
+      "reg_ll_hdr_client": {
+        "id": "reg_ll_hdr_client",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_hdr_client"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "lifeline_header",
+          "lifelineId": "client"
+        }
+      },
+      "reg_ll_gateway_0": {
+        "id": "reg_ll_gateway_0",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "gateway",
+          "level": "Processing",
+          "levelIndex": 0
+        }
+      },
+      "reg_lvl_gateway_0": {
+        "id": "reg_lvl_gateway_0",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "gateway",
+          "level": "Processing"
+        }
+      },
+      "reg_ll_gateway_1": {
+        "id": "reg_ll_gateway_1",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "gateway",
+          "level": "Waiting",
+          "levelIndex": 1
+        }
+      },
+      "reg_lvl_gateway_1": {
+        "id": "reg_lvl_gateway_1",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "gateway",
+          "level": "Waiting"
+        }
+      },
+      "reg_ll_gateway_2": {
+        "id": "reg_ll_gateway_2",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "gateway",
+          "level": "Ready",
+          "levelIndex": 2
+        }
+      },
+      "reg_lvl_gateway_2": {
+        "id": "reg_lvl_gateway_2",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "gateway",
+          "level": "Ready"
+        }
+      },
+      "reg_ll_hdr_gateway": {
+        "id": "reg_ll_hdr_gateway",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_hdr_gateway"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "lifeline_header",
+          "lifelineId": "gateway"
+        }
+      },
+      "reg_ll_worker_0": {
+        "id": "reg_ll_worker_0",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "worker",
+          "level": "Busy",
+          "levelIndex": 0
+        }
+      },
+      "reg_lvl_worker_0": {
+        "id": "reg_lvl_worker_0",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "worker",
+          "level": "Busy"
+        }
+      },
+      "reg_ll_worker_1": {
+        "id": "reg_ll_worker_1",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_lane",
+          "lifelineId": "worker",
+          "level": "Standby",
+          "levelIndex": 1
+        }
+      },
+      "reg_lvl_worker_1": {
+        "id": "reg_lvl_worker_1",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "level_label",
+          "lifelineId": "worker",
+          "level": "Standby"
+        }
+      },
+      "reg_ll_hdr_worker": {
+        "id": "reg_ll_hdr_worker",
+        "kind": "region",
+        "zIndex": 5,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_hdr_worker"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "lifeline_header",
+          "lifelineId": "worker"
+        }
+      },
+      "reg_tick_t0": {
+        "id": "reg_tick_t0",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t0"
+        }
+      },
+      "reg_tickline_t0": {
+        "id": "reg_tickline_t0",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t0"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t0"
+        }
+      },
+      "reg_tick_t1": {
+        "id": "reg_tick_t1",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t1"
+        }
+      },
+      "reg_tickline_t1": {
+        "id": "reg_tickline_t1",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t1"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t1"
+        }
+      },
+      "reg_tick_t2": {
+        "id": "reg_tick_t2",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t2"
+        }
+      },
+      "reg_tickline_t2": {
+        "id": "reg_tickline_t2",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t2"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t2"
+        }
+      },
+      "reg_tick_t3": {
+        "id": "reg_tick_t3",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t3"
+        }
+      },
+      "reg_tickline_t3": {
+        "id": "reg_tickline_t3",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t3"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t3"
+        }
+      },
+      "reg_tick_t4": {
+        "id": "reg_tick_t4",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t4"
+        }
+      },
+      "reg_tickline_t4": {
+        "id": "reg_tickline_t4",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t4"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t4"
+        }
+      },
+      "reg_tick_t5": {
+        "id": "reg_tick_t5",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_spacer",
+          "tickId": "t5"
+        }
+      },
+      "reg_tickline_t5": {
+        "id": "reg_tickline_t5",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.frame",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_tickline_x_t5"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeDash": "{primitives.border.dash.dotted}",
+          "strokeWidth": "{primitives.border.width.hairline}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "tick_hairline",
+          "tickId": "t5"
+        }
+      },
+      "reg_pulse_client_0": {
+        "id": "reg_pulse_client_0",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_client_0"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "client",
+          "stateIndex": 0,
+          "from": "t0",
+          "to": "t1",
+          "level": "Idle"
+        }
+      },
+      "reg_pulse_client_1": {
+        "id": "reg_pulse_client_1",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_client_1"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "client",
+          "stateIndex": 1,
+          "from": "t1",
+          "to": "t2",
+          "level": "Authenticating"
+        }
+      },
+      "reg_pulse_client_2": {
+        "id": "reg_pulse_client_2",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_client_2"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "client",
+          "stateIndex": 2,
+          "from": "t2",
+          "to": "t3",
+          "level": "Connected"
+        }
+      },
+      "reg_pulse_client_3": {
+        "id": "reg_pulse_client_3",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_client_3"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "client",
+          "stateIndex": 3,
+          "from": "t3",
+          "to": "t4",
+          "level": "Connected"
+        }
+      },
+      "reg_pulse_client_4": {
+        "id": "reg_pulse_client_4",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_client_4"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "client",
+          "stateIndex": 4,
+          "from": "t4",
+          "to": "t5",
+          "level": "Idle"
+        }
+      },
+      "reg_pulse_gateway_0": {
+        "id": "reg_pulse_gateway_0",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_gateway_0"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "gateway",
+          "stateIndex": 0,
+          "from": "t0",
+          "to": "t1",
+          "level": "Ready"
+        }
+      },
+      "reg_pulse_gateway_1": {
+        "id": "reg_pulse_gateway_1",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_gateway_1"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "gateway",
+          "stateIndex": 1,
+          "from": "t1",
+          "to": "t3",
+          "level": "Processing"
+        }
+      },
+      "reg_pulse_gateway_2": {
+        "id": "reg_pulse_gateway_2",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.status.warning",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_gateway_2"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "gateway",
+          "stateIndex": 2,
+          "from": "t3",
+          "to": "t4",
+          "level": "Waiting"
+        }
+      },
+      "reg_pulse_gateway_3": {
+        "id": "reg_pulse_gateway_3",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_gateway_3"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "gateway",
+          "stateIndex": 3,
+          "from": "t4",
+          "to": "t5",
+          "level": "Ready"
+        }
+      },
+      "reg_pulse_worker_0": {
+        "id": "reg_pulse_worker_0",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_worker_0"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "worker",
+          "stateIndex": 0,
+          "from": "t0",
+          "to": "t2",
+          "level": "Standby"
+        }
+      },
+      "reg_pulse_worker_1": {
+        "id": "reg_pulse_worker_1",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.status.success",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_worker_1"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "worker",
+          "stateIndex": 1,
+          "from": "t2",
+          "to": "t4",
+          "level": "Busy"
+        }
+      },
+      "reg_pulse_worker_2": {
+        "id": "reg_pulse_worker_2",
+        "kind": "region",
+        "zIndex": 6,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_timing",
+        "definition": {
+          "mode": "derived",
+          "sourceOperatorId": "cst_iv_pulse_worker_2"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.sm}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "pulse",
+          "lifelineId": "worker",
+          "stateIndex": 2,
+          "from": "t4",
+          "to": "t5",
+          "level": "Standby"
+        }
+      }
+    },
+    "paths": {
+      "path_trans_client_0": {
+        "id": "path_trans_client_0",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_client_0"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_client_1"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "client",
+          "atTime": "t1",
+          "fromLevel": "Idle",
+          "toLevel": "Authenticating"
+        }
+      },
+      "path_trans_client_1": {
+        "id": "path_trans_client_1",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_client_1"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_client_2"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "client",
+          "atTime": "t2",
+          "fromLevel": "Authenticating",
+          "toLevel": "Connected"
+        }
+      },
+      "path_trans_client_3": {
+        "id": "path_trans_client_3",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_client_3"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_client_4"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "client",
+          "atTime": "t4",
+          "fromLevel": "Connected",
+          "toLevel": "Idle"
+        }
+      },
+      "path_trans_gateway_0": {
+        "id": "path_trans_gateway_0",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_gateway_0"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_gateway_1"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "gateway",
+          "atTime": "t1",
+          "fromLevel": "Ready",
+          "toLevel": "Processing"
+        }
+      },
+      "path_trans_gateway_1": {
+        "id": "path_trans_gateway_1",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_gateway_1"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_gateway_2"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "gateway",
+          "atTime": "t3",
+          "fromLevel": "Processing",
+          "toLevel": "Waiting"
+        }
+      },
+      "path_trans_gateway_2": {
+        "id": "path_trans_gateway_2",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_gateway_2"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_gateway_3"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "gateway",
+          "atTime": "t4",
+          "fromLevel": "Waiting",
+          "toLevel": "Ready"
+        }
+      },
+      "path_trans_worker_0": {
+        "id": "path_trans_worker_0",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_worker_0"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_worker_1"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "worker",
+          "atTime": "t2",
+          "fromLevel": "Standby",
+          "toLevel": "Busy"
+        }
+      },
+      "path_trans_worker_1": {
+        "id": "path_trans_worker_1",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_worker_1"
+          ],
+          "port": "right"
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_worker_2"
+          ],
+          "port": "left"
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "transition",
+          "lifelineId": "worker",
+          "atTime": "t4",
+          "fromLevel": "Busy",
+          "toLevel": "Standby"
+        }
+      },
+      "path_msg_req": {
+        "id": "path_msg_req",
+        "kind": "path",
+        "zIndex": 7,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_client_1"
+          ],
+          "port": "bottom",
+          "t": 0.05
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_gateway_1"
+          ],
+          "port": "top",
+          "t": 0.05
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "message",
+          "fromLifeline": "client",
+          "toLifeline": "gateway",
+          "atTime": "t1",
+          "toTime": "t1",
+          "kind": "sync"
+        }
+      },
+      "path_msg_dispatch": {
+        "id": "path_msg_dispatch",
+        "kind": "path",
+        "zIndex": 7,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_gateway_1"
+          ],
+          "port": "bottom",
+          "t": 0.5
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_worker_1"
+          ],
+          "port": "top",
+          "t": 0.05
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}"
+        },
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "message",
+          "fromLifeline": "gateway",
+          "toLifeline": "worker",
+          "atTime": "t2",
+          "toTime": "t2",
+          "kind": "async"
+        }
+      },
+      "path_msg_ack": {
+        "id": "path_msg_ack",
+        "kind": "path",
+        "zIndex": 7,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_timing",
+        "curveType": "linear",
+        "start": {
+          "targetIds": [
+            "reg_pulse_worker_1"
+          ],
+          "port": "top",
+          "t": 0.5
+        },
+        "end": {
+          "targetIds": [
+            "reg_pulse_client_4"
+          ],
+          "port": "bottom",
+          "t": 0.05
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "timing",
+          "role": "message",
+          "fromLifeline": "worker",
+          "toLifeline": "client",
+          "atTime": "t3",
+          "toTime": "t4",
+          "kind": "sync"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_lvl_client_0": {
+        "id": "glyph_lvl_client_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Connected",
+          "align": "right"
+        }
+      },
+      "glyph_lvl_client_1": {
+        "id": "glyph_lvl_client_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Authenticating",
+          "align": "right"
+        }
+      },
+      "glyph_lvl_client_2": {
+        "id": "glyph_lvl_client_2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Idle",
+          "align": "right"
+        }
+      },
+      "glyph_ll_client": {
+        "id": "glyph_ll_client",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "HTTP Client",
+          "align": "center"
+        }
+      },
+      "glyph_lvl_gateway_0": {
+        "id": "glyph_lvl_gateway_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Processing",
+          "align": "right"
+        }
+      },
+      "glyph_lvl_gateway_1": {
+        "id": "glyph_lvl_gateway_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Waiting",
+          "align": "right"
+        }
+      },
+      "glyph_lvl_gateway_2": {
+        "id": "glyph_lvl_gateway_2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Ready",
+          "align": "right"
+        }
+      },
+      "glyph_ll_gateway": {
+        "id": "glyph_ll_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "API Gateway",
+          "align": "center"
+        }
+      },
+      "glyph_lvl_worker_0": {
+        "id": "glyph_lvl_worker_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Busy",
+          "align": "right"
+        }
+      },
+      "glyph_lvl_worker_1": {
+        "id": "glyph_lvl_worker_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Standby",
+          "align": "right"
+        }
+      },
+      "glyph_ll_worker": {
+        "id": "glyph_ll_worker",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Worker Pool",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t0": {
+        "id": "glyph_tick_t0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "0ms",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t1": {
+        "id": "glyph_tick_t1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "10ms",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t2": {
+        "id": "glyph_tick_t2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "25ms",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t3": {
+        "id": "glyph_tick_t3",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "40ms",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t4": {
+        "id": "glyph_tick_t4",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "60ms",
+          "align": "center"
+        }
+      },
+      "glyph_tick_t5": {
+        "id": "glyph_tick_t5",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "80ms",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_client_0": {
+        "id": "glyph_pulse_client_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Standby",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_client_1": {
+        "id": "glyph_pulse_client_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "TLS Handshake",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_client_2": {
+        "id": "glyph_pulse_client_2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Active",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_client_3": {
+        "id": "glyph_pulse_client_3",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Streaming",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_client_4": {
+        "id": "glyph_pulse_client_4",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Closed",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_gateway_0": {
+        "id": "glyph_pulse_gateway_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Listen",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_gateway_1": {
+        "id": "glyph_pulse_gateway_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Verify Token",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_gateway_2": {
+        "id": "glyph_pulse_gateway_2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Await Upstream",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_gateway_3": {
+        "id": "glyph_pulse_gateway_3",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Idle",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_worker_0": {
+        "id": "glyph_pulse_worker_0",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Warm",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_worker_1": {
+        "id": "glyph_pulse_worker_1",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Execute Job",
+          "align": "center"
+        }
+      },
+      "glyph_pulse_worker_2": {
+        "id": "glyph_pulse_worker_2",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "Warm",
+          "align": "center"
+        }
+      },
+      "glyph_msg_req": {
+        "id": "glyph_msg_req",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "CONNECT",
+          "align": "center"
+        }
+      },
+      "glyph_msg_dispatch": {
+        "id": "glyph_msg_dispatch",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "enqueue()",
+          "align": "center"
+        }
+      },
+      "glyph_msg_ack": {
+        "id": "glyph_msg_ack",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_timing",
+        "content": {
+          "contentType": "text",
+          "text": "200 Stream",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_tr_y_ll_client_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_client_0",
+        "trackId": "track_ll_client_0",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_client_0",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_client_0",
+        "childIds": [
+          "glyph_lvl_client_0"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_client_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_0",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_client_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_0",
+        "trackId": "track_ll_client_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_tr_y_ll_client_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_client_1",
+        "trackId": "track_ll_client_1",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_client_1",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_client_1",
+        "childIds": [
+          "glyph_lvl_client_1"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_client_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_1",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_client_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_1",
+        "trackId": "track_ll_client_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_tr_y_ll_client_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_client_2",
+        "trackId": "track_ll_client_2",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_client_2",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_client_2",
+        "childIds": [
+          "glyph_lvl_client_2"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_client_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_2",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_client_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_client_2",
+        "trackId": "track_ll_client_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_hdr_client",
+        "type": "contain",
+        "parentRegionId": "reg_ll_hdr_client",
+        "childIds": [
+          "glyph_ll_client"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      },
+      {
+        "id": "cst_tr_x_hdr_client",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_hdr_client",
+        "trackId": "track_x_ll",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_iv_hdr_client",
+        "type": "interval",
+        "targetRegionId": "reg_ll_hdr_client",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_client_2",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_ll_gateway_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_gateway_0",
+        "trackId": "track_ll_gateway_0",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_gateway_0",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_gateway_0",
+        "childIds": [
+          "glyph_lvl_gateway_0"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_gateway_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_0",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_gateway_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_0",
+        "trackId": "track_ll_gateway_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_tr_y_ll_gateway_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_gateway_1",
+        "trackId": "track_ll_gateway_1",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_gateway_1",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_gateway_1",
+        "childIds": [
+          "glyph_lvl_gateway_1"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_gateway_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_1",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_gateway_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_1",
+        "trackId": "track_ll_gateway_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_tr_y_ll_gateway_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_gateway_2",
+        "trackId": "track_ll_gateway_2",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_gateway_2",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_gateway_2",
+        "childIds": [
+          "glyph_lvl_gateway_2"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_gateway_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_2",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_gateway_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_gateway_2",
+        "trackId": "track_ll_gateway_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_dist_ll_gap_0",
+        "type": "distribute",
+        "entityIds": [
+          "reg_ll_client_2",
+          "reg_ll_gateway_0"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.md"
+      },
+      {
+        "id": "cst_contain_hdr_gateway",
+        "type": "contain",
+        "parentRegionId": "reg_ll_hdr_gateway",
+        "childIds": [
+          "glyph_ll_gateway"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      },
+      {
+        "id": "cst_tr_x_hdr_gateway",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_hdr_gateway",
+        "trackId": "track_x_ll",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_iv_hdr_gateway",
+        "type": "interval",
+        "targetRegionId": "reg_ll_hdr_gateway",
+        "axis": "y",
+        "startRefId": "reg_ll_gateway_0",
+        "endRefId": "reg_ll_gateway_2",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_ll_worker_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_worker_0",
+        "trackId": "track_ll_worker_0",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_worker_0",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_worker_0",
+        "childIds": [
+          "glyph_lvl_worker_0"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_worker_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_worker_0",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_worker_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_worker_0",
+        "trackId": "track_ll_worker_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_tr_y_ll_worker_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_worker_1",
+        "trackId": "track_ll_worker_1",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_contain_lvl_worker_1",
+        "type": "contain",
+        "parentRegionId": "reg_lvl_worker_1",
+        "childIds": [
+          "glyph_lvl_worker_1"
+        ],
+        "layout": "stack_v",
+        "align": "end",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "cst_tr_x_lvl_worker_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_worker_1",
+        "trackId": "track_x_levels",
+        "alignInTrack": "end"
+      },
+      {
+        "id": "cst_tr_y_lvl_worker_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_lvl_worker_1",
+        "trackId": "track_ll_worker_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_dist_ll_gap_1",
+        "type": "distribute",
+        "entityIds": [
+          "reg_ll_gateway_2",
+          "reg_ll_worker_0"
+        ],
+        "axis": "y",
+        "monotonic": true,
+        "gapToken": "space.md"
+      },
+      {
+        "id": "cst_contain_hdr_worker",
+        "type": "contain",
+        "parentRegionId": "reg_ll_hdr_worker",
+        "childIds": [
+          "glyph_ll_worker"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      },
+      {
+        "id": "cst_tr_x_hdr_worker",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_ll_hdr_worker",
+        "trackId": "track_x_ll",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_iv_hdr_worker",
+        "type": "interval",
+        "targetRegionId": "reg_ll_hdr_worker",
+        "axis": "y",
+        "startRefId": "reg_ll_worker_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t0",
+        "trackId": "track_t_t0",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t0",
+        "type": "anchor",
+        "entityId": "glyph_tick_t0",
+        "targetId": "reg_tick_t0",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t0",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t0",
+        "axis": "x",
+        "startRefId": "reg_tick_t0",
+        "endRefId": "reg_tick_t0",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t0",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t0",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t1",
+        "trackId": "track_t_t1",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t1",
+        "type": "anchor",
+        "entityId": "glyph_tick_t1",
+        "targetId": "reg_tick_t1",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t1",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t1",
+        "axis": "x",
+        "startRefId": "reg_tick_t1",
+        "endRefId": "reg_tick_t1",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t1",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t1",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t2",
+        "trackId": "track_t_t2",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t2",
+        "type": "anchor",
+        "entityId": "glyph_tick_t2",
+        "targetId": "reg_tick_t2",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t2",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t2",
+        "axis": "x",
+        "startRefId": "reg_tick_t2",
+        "endRefId": "reg_tick_t2",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t2",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t2",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t3",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t3",
+        "trackId": "track_t_t3",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t3",
+        "type": "anchor",
+        "entityId": "glyph_tick_t3",
+        "targetId": "reg_tick_t3",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t3",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t3",
+        "axis": "x",
+        "startRefId": "reg_tick_t3",
+        "endRefId": "reg_tick_t3",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t3",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t3",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t4",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t4",
+        "trackId": "track_t_t4",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t4",
+        "type": "anchor",
+        "entityId": "glyph_tick_t4",
+        "targetId": "reg_tick_t4",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t4",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t4",
+        "axis": "x",
+        "startRefId": "reg_tick_t4",
+        "endRefId": "reg_tick_t4",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t4",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t4",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_tr_x_tick_t5",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_tick_t5",
+        "trackId": "track_t_t5",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_tick_t5",
+        "type": "anchor",
+        "entityId": "glyph_tick_t5",
+        "targetId": "reg_tick_t5",
+        "position": "top"
+      },
+      {
+        "id": "cst_iv_tickline_x_t5",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t5",
+        "axis": "x",
+        "startRefId": "reg_tick_t5",
+        "endRefId": "reg_tick_t5",
+        "spanMode": "center",
+        "thickness": 1.5
+      },
+      {
+        "id": "cst_iv_tickline_y_t5",
+        "type": "interval",
+        "targetRegionId": "reg_tickline_t5",
+        "axis": "y",
+        "startRefId": "reg_ll_client_0",
+        "endRefId": "reg_ll_worker_1",
+        "thickness": "space.none",
+        "paddingToken": "space.lg"
+      },
+      {
+        "id": "cst_iv_pulse_client_0",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_client_0",
+        "axis": "x",
+        "startRefId": "reg_tick_t0",
+        "endRefId": "reg_tick_t1",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_client_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_client_0",
+        "trackId": "track_ll_client_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_client_0",
+        "type": "anchor",
+        "entityId": "glyph_pulse_client_0",
+        "targetId": "reg_pulse_client_0",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_client_1",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_client_1",
+        "axis": "x",
+        "startRefId": "reg_tick_t1",
+        "endRefId": "reg_tick_t2",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_client_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_client_1",
+        "trackId": "track_ll_client_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_client_1",
+        "type": "anchor",
+        "entityId": "glyph_pulse_client_1",
+        "targetId": "reg_pulse_client_1",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_client_2",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_client_2",
+        "axis": "x",
+        "startRefId": "reg_tick_t2",
+        "endRefId": "reg_tick_t3",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_client_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_client_2",
+        "trackId": "track_ll_client_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_client_2",
+        "type": "anchor",
+        "entityId": "glyph_pulse_client_2",
+        "targetId": "reg_pulse_client_2",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_client_3",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_client_3",
+        "axis": "x",
+        "startRefId": "reg_tick_t3",
+        "endRefId": "reg_tick_t4",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_client_3",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_client_3",
+        "trackId": "track_ll_client_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_client_3",
+        "type": "anchor",
+        "entityId": "glyph_pulse_client_3",
+        "targetId": "reg_pulse_client_3",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_client_4",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_client_4",
+        "axis": "x",
+        "startRefId": "reg_tick_t4",
+        "endRefId": "reg_tick_t5",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_client_4",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_client_4",
+        "trackId": "track_ll_client_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_client_4",
+        "type": "anchor",
+        "entityId": "glyph_pulse_client_4",
+        "targetId": "reg_pulse_client_4",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_gateway_0",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_gateway_0",
+        "axis": "x",
+        "startRefId": "reg_tick_t0",
+        "endRefId": "reg_tick_t1",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_gateway_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_gateway_0",
+        "trackId": "track_ll_gateway_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_gateway_0",
+        "type": "anchor",
+        "entityId": "glyph_pulse_gateway_0",
+        "targetId": "reg_pulse_gateway_0",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_gateway_1",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_gateway_1",
+        "axis": "x",
+        "startRefId": "reg_tick_t1",
+        "endRefId": "reg_tick_t3",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_gateway_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_gateway_1",
+        "trackId": "track_ll_gateway_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_gateway_1",
+        "type": "anchor",
+        "entityId": "glyph_pulse_gateway_1",
+        "targetId": "reg_pulse_gateway_1",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_gateway_2",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_gateway_2",
+        "axis": "x",
+        "startRefId": "reg_tick_t3",
+        "endRefId": "reg_tick_t4",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_gateway_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_gateway_2",
+        "trackId": "track_ll_gateway_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_gateway_2",
+        "type": "anchor",
+        "entityId": "glyph_pulse_gateway_2",
+        "targetId": "reg_pulse_gateway_2",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_gateway_3",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_gateway_3",
+        "axis": "x",
+        "startRefId": "reg_tick_t4",
+        "endRefId": "reg_tick_t5",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_gateway_3",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_gateway_3",
+        "trackId": "track_ll_gateway_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_gateway_3",
+        "type": "anchor",
+        "entityId": "glyph_pulse_gateway_3",
+        "targetId": "reg_pulse_gateway_3",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_worker_0",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_worker_0",
+        "axis": "x",
+        "startRefId": "reg_tick_t0",
+        "endRefId": "reg_tick_t2",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_worker_0",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_worker_0",
+        "trackId": "track_ll_worker_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_worker_0",
+        "type": "anchor",
+        "entityId": "glyph_pulse_worker_0",
+        "targetId": "reg_pulse_worker_0",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_worker_1",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_worker_1",
+        "axis": "x",
+        "startRefId": "reg_tick_t2",
+        "endRefId": "reg_tick_t4",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_worker_1",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_worker_1",
+        "trackId": "track_ll_worker_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_worker_1",
+        "type": "anchor",
+        "entityId": "glyph_pulse_worker_1",
+        "targetId": "reg_pulse_worker_1",
+        "position": "center"
+      },
+      {
+        "id": "cst_iv_pulse_worker_2",
+        "type": "interval",
+        "targetRegionId": "reg_pulse_worker_2",
+        "axis": "x",
+        "startRefId": "reg_tick_t4",
+        "endRefId": "reg_tick_t5",
+        "thickness": "space.lg"
+      },
+      {
+        "id": "cst_tr_y_pulse_worker_2",
+        "type": "track",
+        "fieldId": "field_timing",
+        "entityId": "reg_pulse_worker_2",
+        "trackId": "track_ll_worker_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_pulse_worker_2",
+        "type": "anchor",
+        "entityId": "glyph_pulse_worker_2",
+        "targetId": "reg_pulse_worker_2",
+        "position": "center"
+      },
+      {
+        "id": "cst_anchor_msg_req",
+        "type": "anchor",
+        "entityId": "glyph_msg_req",
+        "targetId": "path_msg_req",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_msg_dispatch",
+        "type": "anchor",
+        "entityId": "glyph_msg_dispatch",
+        "targetId": "path_msg_dispatch",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_msg_ack",
+        "type": "anchor",
+        "entityId": "glyph_msg_ack",
+        "targetId": "path_msg_ack",
+        "position": 0.5
+      }
+    ]
+  }
+}

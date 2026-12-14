@@ -1,0 +1,385 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "LR",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "communication"
+        }
+      }
+    },
+    "regions": {
+      "reg_obj_client": {
+        "id": "reg_obj_client",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "stroke": "none"
+        },
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "participant",
+          "participantId": "client",
+          "kind": "actor"
+        }
+      },
+      "reg_obj_gateway": {
+        "id": "reg_obj_gateway",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "participant",
+          "participantId": "gateway",
+          "kind": "object"
+        }
+      },
+      "reg_header_row_gateway": {
+        "id": "reg_header_row_gateway",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "fill": "none",
+          "strokeWidth": "{primitives.border.width.none}"
+        },
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "header_row",
+          "participantId": "gateway"
+        }
+      },
+      "reg_obj_auth": {
+        "id": "reg_obj_auth",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "participant",
+          "participantId": "auth",
+          "kind": "object"
+        }
+      }
+    },
+    "paths": {
+      "path_link_client_to_gateway": {
+        "id": "path_link_client_to_gateway",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_obj_client"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_obj_gateway"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "bidirectional_link",
+          "from": "client",
+          "to": "gateway",
+          "messageCount": 2
+        }
+      },
+      "path_link_gateway_to_auth": {
+        "id": "path_link_gateway_to_auth",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_obj_gateway"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_obj_auth"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "none",
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "bidirectional_link",
+          "from": "gateway",
+          "to": "auth",
+          "messageCount": 2
+        }
+      },
+      "path_link_auth_to_auth": {
+        "id": "path_link_auth_to_auth",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_obj_auth"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_obj_auth"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "communication",
+          "role": "self_link",
+          "from": "auth",
+          "to": "auth",
+          "messageCount": 1
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_icon_client": {
+        "id": "glyph_icon_client",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "person",
+          "aspectRatio": 1
+        },
+        "tokenOverrides": {
+          "size": 28
+        }
+      },
+      "glyph_obj_client": {
+        "id": "glyph_obj_client",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": ":Client",
+          "align": "center",
+          "decoration": "none"
+        }
+      },
+      "glyph_stereo_gateway": {
+        "id": "glyph_stereo_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹boundary›",
+          "align": "center"
+        }
+      },
+      "glyph_icon_gateway": {
+        "id": "glyph_icon_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.icon.default",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "vector_icon",
+          "iconKey": "globe",
+          "aspectRatio": 1
+        }
+      },
+      "glyph_obj_gateway": {
+        "id": "glyph_obj_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "gw: ApiGateway",
+          "align": "center",
+          "decoration": "underline"
+        }
+      },
+      "glyph_obj_auth": {
+        "id": "glyph_obj_auth",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "auth: AuthService",
+          "align": "center",
+          "decoration": "underline"
+        }
+      },
+      "glyph_link_client_to_gateway": {
+        "id": "glyph_link_client_to_gateway",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "→ 1: login(creds)\n← 4: 200 OK",
+          "align": "left"
+        }
+      },
+      "glyph_link_gateway_to_auth": {
+        "id": "glyph_link_gateway_to_auth",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "→ 2: verifyToken()\n← 3: claims",
+          "align": "left"
+        }
+      },
+      "glyph_link_auth_to_auth": {
+        "id": "glyph_link_auth_to_auth",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "2.1: decodeJwt()",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_obj_client",
+        "type": "contain",
+        "parentRegionId": "reg_obj_client",
+        "childIds": [
+          "glyph_icon_client",
+          "glyph_obj_client"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_header_row_gateway",
+        "type": "contain",
+        "parentRegionId": "reg_header_row_gateway",
+        "childIds": [
+          "glyph_icon_gateway",
+          "glyph_obj_gateway"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.none",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_obj_gateway",
+        "type": "contain",
+        "parentRegionId": "reg_obj_gateway",
+        "childIds": [
+          "glyph_stereo_gateway",
+          "reg_header_row_gateway"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_obj_auth",
+        "type": "contain",
+        "parentRegionId": "reg_obj_auth",
+        "childIds": [
+          "glyph_obj_auth"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_anchor_link_client_to_gateway",
+        "type": "anchor",
+        "entityId": "glyph_link_client_to_gateway",
+        "targetId": "path_link_client_to_gateway",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_link_gateway_to_auth",
+        "type": "anchor",
+        "entityId": "glyph_link_gateway_to_auth",
+        "targetId": "path_link_gateway_to_auth",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_link_auth_to_auth",
+        "type": "anchor",
+        "entityId": "glyph_link_auth_to_auth",
+        "targetId": "path_link_auth_to_auth",
+        "position": 0.5
+      }
+    ]
+  }
+}

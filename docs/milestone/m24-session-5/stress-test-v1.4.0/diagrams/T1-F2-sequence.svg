@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 570.24 365.6" width="570.24" height="365.6">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+    <marker id="marker_arrow_open_end_8_1p5_hex_3B82F6" viewBox="0 0 8 8" refX="7.1" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0.9 1.2 L 7.1 4 L 0.9 6.8" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="570.24" height="365.6" fill="#F8FAFC"/>
+  <path id="path_lifeline_api" d="M 366.88 80.8 L 366.88 333.6" fill="none" stroke="#94A3B8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+  <path id="path_lifeline_client" d="M 97.76 80.8 L 97.76 333.6" fill="none" stroke="#94A3B8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4"/>
+  <rect id="reg_act_api_m1_login" x="362.88" y="130" width="8" height="179.6" rx="2" ry="2" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_act_api_m2_self_validate" x="370.88" y="179.2" width="8" height="65.2" rx="2" ry="2" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <path id="path_msg_m1_login" d="M 97.76 130 L 362.88 130" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_msg_m2_self_validate" d="M 370.88 179.2 L 406.88 179.2 L 406.88 193.2 L 378.88 193.2" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_msg_m3_self_done" d="M 378.88 230.4 L 406.88 230.4 L 406.88 244.4 L 370.88 244.4" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <path id="path_msg_m4_jwt" d="M 362.88 309.6 L 97.76 309.6" fill="none" stroke="#3B82F6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_open_end_8_1p5_hex_3B82F6)"/>
+  <rect id="reg_part_api" x="304.08" y="32" width="125.6" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_part_client" x="41.51" y="32" width="112.49" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_part_api" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="366.88" y="61.3">API Gateway</tspan></text>
+  <text id="glyph_part_client" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="97.76" y="61.3">SPA Client</tspan></text>
+  <g id="glyph_msg_m1_login" data-glyph="edge-label"><rect x="169.28" y="107.8" width="122.07" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="230.32" y="120.25">POST /oauth/token</tspan></text></g>
+  <g id="glyph_msg_m2_self_validate" data-glyph="edge-label"><rect x="415.88" y="173.6" width="88.52" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="460.14" y="186.05">verifyPKCE()</tspan></text></g>
+  <g id="glyph_msg_m3_self_done" data-glyph="edge-label"><rect x="415.88" y="232.8" width="115.36" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="473.56" y="245.25">pkceValid = true</tspan></text></g>
+  <g id="glyph_msg_m4_jwt" data-glyph="edge-label"><rect x="149.15" y="287.4" width="162.33" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="230.32" y="299.85">200 OK { access_token }</tspan></text></g>
+</svg>

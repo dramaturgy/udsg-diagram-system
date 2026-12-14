@@ -1,0 +1,696 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_grid",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_grid": {
+        "id": "field_grid",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "tracks": [
+          {
+            "id": "col_0",
+            "index": 0,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "col_1",
+            "index": 1,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "col_2",
+            "index": 2,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "col_3",
+            "index": 3,
+            "axis": "x",
+            "size": "auto"
+          },
+          {
+            "id": "row_0",
+            "index": 0,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "row_1",
+            "index": 1,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "row_2",
+            "index": 2,
+            "axis": "y",
+            "size": "auto"
+          }
+        ],
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_c0_0": {
+        "id": "reg_c0_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c0_1": {
+        "id": "reg_c0_1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c0_2": {
+        "id": "reg_c0_2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c0_3": {
+        "id": "reg_c0_3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c1_0": {
+        "id": "reg_c1_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c1_1": {
+        "id": "reg_c1_1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c1_2": {
+        "id": "reg_c1_2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c1_3": {
+        "id": "reg_c1_3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c2_0": {
+        "id": "reg_c2_0",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c2_1": {
+        "id": "reg_c2_1",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c2_2": {
+        "id": "reg_c2_2",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_c2_3": {
+        "id": "reg_c2_3",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_grid",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      }
+    },
+    "paths": {},
+    "glyphs": {
+      "g_c0_0": {
+        "id": "g_c0_0",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 1.1",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c0_1": {
+        "id": "g_c0_1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 1.2",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c0_2": {
+        "id": "g_c0_2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 1.3",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c0_3": {
+        "id": "g_c0_3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 1.4",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c1_0": {
+        "id": "g_c1_0",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 2.1",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c1_1": {
+        "id": "g_c1_1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 2.2",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c1_2": {
+        "id": "g_c1_2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 2.3",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c1_3": {
+        "id": "g_c1_3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 2.4",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c2_0": {
+        "id": "g_c2_0",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 3.1",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c2_1": {
+        "id": "g_c2_1",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 3.2",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c2_2": {
+        "id": "g_c2_2",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 3.3",
+          "align": "center",
+          "maxWidth": 72
+        }
+      },
+      "g_c2_3": {
+        "id": "g_c2_3",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_grid",
+        "content": {
+          "contentType": "text",
+          "text": "Cell 3.4",
+          "align": "center",
+          "maxWidth": 72
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "c_c0_0",
+        "type": "contain",
+        "parentRegionId": "reg_c0_0",
+        "childIds": [
+          "g_c0_0"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c0_0_x",
+        "type": "track",
+        "entityId": "reg_c0_0",
+        "fieldId": "field_grid",
+        "trackId": "col_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c0_0_y",
+        "type": "track",
+        "entityId": "reg_c0_0",
+        "fieldId": "field_grid",
+        "trackId": "row_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c0_1",
+        "type": "contain",
+        "parentRegionId": "reg_c0_1",
+        "childIds": [
+          "g_c0_1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c0_1_x",
+        "type": "track",
+        "entityId": "reg_c0_1",
+        "fieldId": "field_grid",
+        "trackId": "col_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c0_1_y",
+        "type": "track",
+        "entityId": "reg_c0_1",
+        "fieldId": "field_grid",
+        "trackId": "row_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c0_2",
+        "type": "contain",
+        "parentRegionId": "reg_c0_2",
+        "childIds": [
+          "g_c0_2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c0_2_x",
+        "type": "track",
+        "entityId": "reg_c0_2",
+        "fieldId": "field_grid",
+        "trackId": "col_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c0_2_y",
+        "type": "track",
+        "entityId": "reg_c0_2",
+        "fieldId": "field_grid",
+        "trackId": "row_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c0_3",
+        "type": "contain",
+        "parentRegionId": "reg_c0_3",
+        "childIds": [
+          "g_c0_3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c0_3_x",
+        "type": "track",
+        "entityId": "reg_c0_3",
+        "fieldId": "field_grid",
+        "trackId": "col_3",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c0_3_y",
+        "type": "track",
+        "entityId": "reg_c0_3",
+        "fieldId": "field_grid",
+        "trackId": "row_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c1_0",
+        "type": "contain",
+        "parentRegionId": "reg_c1_0",
+        "childIds": [
+          "g_c1_0"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c1_0_x",
+        "type": "track",
+        "entityId": "reg_c1_0",
+        "fieldId": "field_grid",
+        "trackId": "col_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c1_0_y",
+        "type": "track",
+        "entityId": "reg_c1_0",
+        "fieldId": "field_grid",
+        "trackId": "row_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c1_1",
+        "type": "contain",
+        "parentRegionId": "reg_c1_1",
+        "childIds": [
+          "g_c1_1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c1_1_x",
+        "type": "track",
+        "entityId": "reg_c1_1",
+        "fieldId": "field_grid",
+        "trackId": "col_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c1_1_y",
+        "type": "track",
+        "entityId": "reg_c1_1",
+        "fieldId": "field_grid",
+        "trackId": "row_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c1_2",
+        "type": "contain",
+        "parentRegionId": "reg_c1_2",
+        "childIds": [
+          "g_c1_2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c1_2_x",
+        "type": "track",
+        "entityId": "reg_c1_2",
+        "fieldId": "field_grid",
+        "trackId": "col_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c1_2_y",
+        "type": "track",
+        "entityId": "reg_c1_2",
+        "fieldId": "field_grid",
+        "trackId": "row_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c1_3",
+        "type": "contain",
+        "parentRegionId": "reg_c1_3",
+        "childIds": [
+          "g_c1_3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c1_3_x",
+        "type": "track",
+        "entityId": "reg_c1_3",
+        "fieldId": "field_grid",
+        "trackId": "col_3",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c1_3_y",
+        "type": "track",
+        "entityId": "reg_c1_3",
+        "fieldId": "field_grid",
+        "trackId": "row_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c2_0",
+        "type": "contain",
+        "parentRegionId": "reg_c2_0",
+        "childIds": [
+          "g_c2_0"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c2_0_x",
+        "type": "track",
+        "entityId": "reg_c2_0",
+        "fieldId": "field_grid",
+        "trackId": "col_0",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c2_0_y",
+        "type": "track",
+        "entityId": "reg_c2_0",
+        "fieldId": "field_grid",
+        "trackId": "row_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c2_1",
+        "type": "contain",
+        "parentRegionId": "reg_c2_1",
+        "childIds": [
+          "g_c2_1"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c2_1_x",
+        "type": "track",
+        "entityId": "reg_c2_1",
+        "fieldId": "field_grid",
+        "trackId": "col_1",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c2_1_y",
+        "type": "track",
+        "entityId": "reg_c2_1",
+        "fieldId": "field_grid",
+        "trackId": "row_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c2_2",
+        "type": "contain",
+        "parentRegionId": "reg_c2_2",
+        "childIds": [
+          "g_c2_2"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c2_2_x",
+        "type": "track",
+        "entityId": "reg_c2_2",
+        "fieldId": "field_grid",
+        "trackId": "col_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c2_2_y",
+        "type": "track",
+        "entityId": "reg_c2_2",
+        "fieldId": "field_grid",
+        "trackId": "row_2",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "c_c2_3",
+        "type": "contain",
+        "parentRegionId": "reg_c2_3",
+        "childIds": [
+          "g_c2_3"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs"
+      },
+      {
+        "id": "t_c2_3_x",
+        "type": "track",
+        "entityId": "reg_c2_3",
+        "fieldId": "field_grid",
+        "trackId": "col_3",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "t_c2_3_y",
+        "type": "track",
+        "entityId": "reg_c2_3",
+        "fieldId": "field_grid",
+        "trackId": "row_2",
+        "alignInTrack": "center"
+      }
+    ]
+  }
+}

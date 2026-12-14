@@ -1,0 +1,205 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "state"
+        }
+      },
+      "field_state_processing": {
+        "id": "field_state_processing",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": "reg_state_processing",
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "state",
+          "role": "composite_field",
+          "nodeId": "processing"
+        }
+      }
+    },
+    "regions": {
+      "reg_state_idle": {
+        "id": "reg_state_idle",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.lg}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "idle",
+          "kind": "state"
+        }
+      },
+      "reg_state_processing": {
+        "id": "reg_state_processing",
+        "kind": "region",
+        "zIndex": 2,
+        "semanticRole": "zone.boundary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "processing",
+          "kind": "composite",
+          "role": "composite_state"
+        }
+      },
+      "reg_state_validate": {
+        "id": "reg_state_validate",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_state_processing",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.lg}"
+        },
+        "meta": {
+          "sourceMacro": "state",
+          "nodeId": "validate",
+          "kind": "state"
+        }
+      }
+    },
+    "paths": {
+      "path_idle_to_processing": {
+        "id": "path_idle_to_processing",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_state_idle"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_state_processing"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "state",
+          "transitionId": "idle_to_processing",
+          "from": "idle",
+          "to": "processing",
+          "selfTransition": false
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_state_idle": {
+        "id": "glyph_state_idle",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Idle",
+          "align": "center"
+        }
+      },
+      "glyph_state_processing": {
+        "id": "glyph_state_processing",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Processing",
+          "align": "center"
+        }
+      },
+      "glyph_state_validate": {
+        "id": "glyph_state_validate",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_state_processing",
+        "content": {
+          "contentType": "text",
+          "text": "Validate",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_idle",
+        "type": "contain",
+        "parentRegionId": "reg_state_idle",
+        "childIds": [
+          "glyph_state_idle"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_processing",
+        "type": "contain",
+        "parentRegionId": "reg_state_processing",
+        "childIds": [
+          "glyph_state_processing"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_validate",
+        "type": "contain",
+        "parentRegionId": "reg_state_validate",
+        "childIds": [
+          "glyph_state_validate"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      }
+    ]
+  }
+}

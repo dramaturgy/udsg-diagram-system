@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 324.18 306.4" width="324.18" height="306.4">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="324.18" height="306.4" fill="#F8FAFC"/>
+  <path id="path_a1_to_b1" d="M 138.09 56.4 L 186.09 56.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_a2_to_b2" d="M 138.09 153.2 L 186.09 153.2" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_a3_to_b3" d="M 138.09 250 L 186.09 250" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <rect id="reg_a1" x="32" y="32" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_a2" x="32" y="128.8" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_a3" x="32" y="225.6" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_b1" x="186.09" y="32" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_b2" x="186.09" y="128.8" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_b3" x="186.09" y="225.6" width="106.09" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="glyph_a1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="85.05" y="61.3">Enqueue A</tspan></text>
+  <text id="glyph_a2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="85.05" y="158.1">Enqueue B</tspan></text>
+  <text id="glyph_a3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="85.05" y="254.9">Enqueue C</tspan></text>
+  <text id="glyph_b1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="239.14" y="61.3">Process A</tspan></text>
+  <text id="glyph_b2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="239.14" y="158.1">Process B</tspan></text>
+  <text id="glyph_b3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="239.14" y="254.9">Process C</tspan></text>
+</svg>

@@ -732,14 +732,26 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "F1·C1",
       "F1·C2",
       "F1·C3",
+      "F1·C5",
+      "F1·C6",
       "F1·C8",
       "F3·C4",
       "F4·C1",
       "F7·C1",
+      "F8·C4",
+      "F9·C4",
     ]) {
       expect(playbookMd).toContain(cell);
     }
     expect(playbookMd).toMatch(/not yet documented/i);
+
+    // M24 §5 — battery-filled entries (expanded in lockstep with the shipped
+    // playbook; each is grounded in a captured, re-verified clean-room artifact).
+    expect(playbookMd).toContain("does not follow a theme change");
+    expect(playbookMd).toContain("refine with patches, not a rebuild");
+    expect(playbookMd).toContain("needs a per-node `kind`");
+    expect(playbookMd).toContain("no built-in macro for quantitative / set diagrams");
+    expect(playbookMd).toContain("connectors between tightly-packed cards warn `SHORT_SEGMENT`");
 
     // AGENTS.md §5 external-user contract: the distributed reference must carry NO
     // release versions, internal repo paths, solver symbols, probe ids, or process labels.

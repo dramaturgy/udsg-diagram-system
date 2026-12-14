@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432.66 266.6" width="432.66" height="266.6">
+  <rect id="canvas_bg" x="0" y="0" width="432.66" height="266.6" fill="#F8FAFC"/>
+  <rect id="reg_band_bot" x="32" y="133.74" width="368.66" height="100.86" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_band_top" x="32" y="32" width="368.66" height="101.74" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <text id="g_row_hi" transform="rotate(-90 48.4 82.87)" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="48.4" y="87.77">High Impact</tspan></text>
+  <text id="g_row_lo" transform="rotate(-90 48.4 184.17)" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="48.4" y="189.07">Low Impact</tspan></text>
+  <rect id="reg_q1" x="80.8" y="58.47" width="112.2" height="48.8" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_q2" x="225" y="58.47" width="143.65" height="48.8" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_q3" x="94.69" y="159.77" width="84.42" height="48.8" rx="8" ry="8" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_q4" x="259.28" y="159.77" width="75.1" height="48.8" rx="8" ry="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <text id="g_q1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="136.9" y="87.77">Quick Wins</tspan></text>
+  <text id="g_q2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="296.83" y="87.77">Strategic Bets</tspan></text>
+  <text id="g_q3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="136.9" y="189.07">Fill-Ins</tspan></text>
+  <text id="g_q4" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="296.83" y="189.07">Defer</tspan></text>
+</svg>

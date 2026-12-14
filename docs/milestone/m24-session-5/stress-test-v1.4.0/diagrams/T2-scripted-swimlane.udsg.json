@@ -1,0 +1,456 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "track",
+        "direction": "LR",
+        "tracks": [
+          {
+            "id": "track_lane_customer",
+            "index": 0,
+            "axis": "y",
+            "size": "auto"
+          },
+          {
+            "id": "track_lane_fulfilment",
+            "index": 1,
+            "axis": "y",
+            "size": "auto"
+          }
+        ],
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_lane_customer": {
+        "id": "reg_lane_customer",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "role": "swimlane",
+          "laneId": "customer"
+        }
+      },
+      "reg_lane_fulfilment": {
+        "id": "reg_lane_fulfilment",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "zone.lane",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "role": "swimlane",
+          "laneId": "fulfilment"
+        }
+      },
+      "reg_order": {
+        "id": "reg_order",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.accent",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "order"
+        }
+      },
+      "reg_validate": {
+        "id": "reg_validate",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "validate"
+        }
+      },
+      "reg_ship": {
+        "id": "reg_ship",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "ship"
+        },
+        "tokenOverrides": {
+          "fill": "{primitives.color.rose.50}"
+        }
+      },
+      "reg_notify": {
+        "id": "reg_notify",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "notify"
+        }
+      }
+    },
+    "paths": {
+      "path_order_to_validate": {
+        "id": "path_order_to_validate",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_order"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_validate"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "order",
+          "to": "validate"
+        }
+      },
+      "path_validate_to_ship": {
+        "id": "path_validate_to_ship",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_validate"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_ship"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "validate",
+          "to": "ship"
+        }
+      },
+      "path_ship_to_notify": {
+        "id": "path_ship_to_notify",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_ship"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_notify"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "ship",
+          "to": "notify"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_lane_customer": {
+        "id": "glyph_lane_customer",
+        "kind": "glyph",
+        "zIndex": 2,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Customer",
+          "align": "left"
+        }
+      },
+      "glyph_lane_fulfilment": {
+        "id": "glyph_lane_fulfilment",
+        "kind": "glyph",
+        "zIndex": 2,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Fulfilment",
+          "align": "left"
+        }
+      },
+      "glyph_order": {
+        "id": "glyph_order",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Place Order",
+          "align": "center"
+        }
+      },
+      "glyph_validate": {
+        "id": "glyph_validate",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Validate Stock",
+          "align": "center"
+        }
+      },
+      "glyph_ship": {
+        "id": "glyph_ship",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Ship Order",
+          "align": "center"
+        }
+      },
+      "glyph_notify": {
+        "id": "glyph_notify",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Notify Customer",
+          "align": "center"
+        }
+      },
+      "glyph_edge_order_to_validate": {
+        "id": "glyph_edge_order_to_validate",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "submit",
+          "align": "center"
+        }
+      },
+      "glyph_edge_ship_to_notify": {
+        "id": "glyph_edge_ship_to_notify",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "tracking",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_track_lane_customer",
+        "type": "track",
+        "entityId": "reg_lane_customer",
+        "fieldId": "field_root",
+        "trackId": "track_lane_customer",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_lane_customer",
+        "type": "anchor",
+        "entityId": "glyph_lane_customer",
+        "targetId": "reg_lane_customer",
+        "position": "left"
+      },
+      {
+        "id": "cst_track_lane_fulfilment",
+        "type": "track",
+        "entityId": "reg_lane_fulfilment",
+        "fieldId": "field_root",
+        "trackId": "track_lane_fulfilment",
+        "alignInTrack": "stretch"
+      },
+      {
+        "id": "cst_anchor_lane_fulfilment",
+        "type": "anchor",
+        "entityId": "glyph_lane_fulfilment",
+        "targetId": "reg_lane_fulfilment",
+        "position": "left"
+      },
+      {
+        "id": "cst_contain_order",
+        "type": "contain",
+        "parentRegionId": "reg_order",
+        "childIds": [
+          "glyph_order"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_order",
+        "type": "track",
+        "entityId": "reg_order",
+        "fieldId": "field_root",
+        "trackId": "track_lane_customer",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_validate",
+        "type": "contain",
+        "parentRegionId": "reg_validate",
+        "childIds": [
+          "glyph_validate"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_validate",
+        "type": "track",
+        "entityId": "reg_validate",
+        "fieldId": "field_root",
+        "trackId": "track_lane_fulfilment",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_ship",
+        "type": "contain",
+        "parentRegionId": "reg_ship",
+        "childIds": [
+          "glyph_ship"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_ship",
+        "type": "track",
+        "entityId": "reg_ship",
+        "fieldId": "field_root",
+        "trackId": "track_lane_fulfilment",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_contain_notify",
+        "type": "contain",
+        "parentRegionId": "reg_notify",
+        "childIds": [
+          "glyph_notify"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_track_node_notify",
+        "type": "track",
+        "entityId": "reg_notify",
+        "fieldId": "field_root",
+        "trackId": "track_lane_customer",
+        "alignInTrack": "center"
+      },
+      {
+        "id": "cst_anchor_edge_order_to_validate",
+        "type": "anchor",
+        "entityId": "glyph_edge_order_to_validate",
+        "targetId": "path_order_to_validate",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_ship_to_notify",
+        "type": "anchor",
+        "entityId": "glyph_edge_ship_to_notify",
+        "targetId": "path_ship_to_notify",
+        "position": 0.5
+      },
+      {
+        "id": "cst_distribute_columns",
+        "type": "distribute",
+        "entityIds": [
+          "reg_order",
+          "reg_validate",
+          "reg_ship",
+          "reg_notify"
+        ],
+        "axis": "x",
+        "monotonic": true,
+        "gapToken": "space.xxl"
+      }
+    ]
+  }
+}

@@ -1,0 +1,306 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_start": {
+        "id": "reg_start",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "start"
+        }
+      },
+      "reg_check": {
+        "id": "reg_check",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "diamond"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "check"
+        }
+      },
+      "reg_grant": {
+        "id": "reg_grant",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "grant"
+        }
+      },
+      "reg_deny": {
+        "id": "reg_deny",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "deny"
+        }
+      }
+    },
+    "paths": {
+      "path_start_to_check": {
+        "id": "path_start_to_check",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_start"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_check"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "start",
+          "to": "check"
+        }
+      },
+      "path_check_to_grant": {
+        "id": "path_check_to_grant",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_check"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_grant"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "check",
+          "to": "grant"
+        }
+      },
+      "path_check_to_deny": {
+        "id": "path_check_to_deny",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_check"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_deny"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "check",
+          "to": "deny"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_start": {
+        "id": "glyph_start",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Receive Request",
+          "align": "center"
+        }
+      },
+      "glyph_check": {
+        "id": "glyph_check",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Authorized?",
+          "align": "center"
+        }
+      },
+      "glyph_grant": {
+        "id": "glyph_grant",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Grant",
+          "align": "center"
+        }
+      },
+      "glyph_deny": {
+        "id": "glyph_deny",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Deny",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_grant": {
+        "id": "glyph_edge_check_to_grant",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "yes",
+          "align": "center"
+        }
+      },
+      "glyph_edge_check_to_deny": {
+        "id": "glyph_edge_check_to_deny",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.edge",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "no",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_start",
+        "type": "contain",
+        "parentRegionId": "reg_start",
+        "childIds": [
+          "glyph_start"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_check",
+        "type": "contain",
+        "parentRegionId": "reg_check",
+        "childIds": [
+          "glyph_check"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_grant",
+        "type": "contain",
+        "parentRegionId": "reg_grant",
+        "childIds": [
+          "glyph_grant"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_deny",
+        "type": "contain",
+        "parentRegionId": "reg_deny",
+        "childIds": [
+          "glyph_deny"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_anchor_edge_check_to_grant",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_grant",
+        "targetId": "path_check_to_grant",
+        "position": 0.5
+      },
+      {
+        "id": "cst_anchor_edge_check_to_deny",
+        "type": "anchor",
+        "entityId": "glyph_edge_check_to_deny",
+        "targetId": "path_check_to_deny",
+        "position": 0.5
+      }
+    ]
+  }
+}

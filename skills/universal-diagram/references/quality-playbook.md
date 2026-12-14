@@ -36,7 +36,7 @@ A companion to `SKILL.md` and `references/udsg-spec.md`: a catalogue of **docume
 | `C8` | Quality bar & visual composition (warnings-free defects: collinear pass-throughs, ranking instability, arrow-at-vertex) |
 | `C9` | Discoverability (selecting the right primitive / constraint / shape) |
 
-**Coverage so far:** `F1·C1`, `F1·C2`, `F1·C3`, `F1·C8`, `F3·C4`, `F4·C1`, `F7·C1`. Every other `family × concern` combination is not yet documented here.
+**Coverage so far:** `F1·C1`, `F1·C2`, `F1·C3`, `F1·C5`, `F1·C6`, `F1·C8`, `F3·C4`, `F4·C1`, `F7·C1`, `F8·C4`, `F9·C4`. Every other `family × concern` combination is not yet documented here.
 
 ---
 
@@ -50,15 +50,15 @@ A companion to `SKILL.md` and `references/udsg-spec.md`: a catalogue of **docume
 
 ## `F1·C1` — `track` has no effect outside a `track` / `polar` field
 
-- **Symptom:** A `track` constraint authored in a `cartesian` or `topological` field has no effect and raises no warning.
-- **Cause:** A `track` constraint pins an entity to a track band from the field's `tracks[]`. Only `track` and `polar` fields define track bands; `cartesian` and `topological` have no bands to pin to.
+- **Symptom:** A `track` constraint authored in a `cartesian` or `topological` field either does nothing (no warning) or is rejected outright with a "track … does not exist on field" error.
+- **Cause:** A `track` constraint pins an entity to a **named** band in the field's `tracks[]`, and the `trackId` must exist on that field — so a field that declares no `tracks[]` rejects the constraint. Even when a band is declared, only `track` and `polar` fields actually place entities onto bands, so a `cartesian` / `topological` field ignores the constraint.
 - **Fix:** Use a `track` field (swimlanes / matrices) or a `polar` field (radial / angular tracks) when you need `track`; otherwise position with `contain`, `align`, `hierarchy`, or `offset`.
 - **Reference:** `references/udsg-spec.md` §3.A (`Field.tracks`) and §4.B.
 - **Worked example:** `references/corpus/` — the swimlane and radar examples.
 
 ## `F1·C2` — `offset` is measured before later alignment and wrapping
 
-- **Symptom:** An `offset` delta (for example `{ "dx": 0, "dy": 285 }`) places the entity at a different relative position than authored — the value behaves as if it were tuned to where the reference entity sat *earlier* in the solve, not where it ends up.
+- **Symptom:** An `offset` delta (for example `{ "dx": 0, "dy": 285 }`) places the entity at a different relative position than authored — the value behaves as if it were tuned to where the reference entity sat *earlier* in the solve, not where it ends up. Adding the `offset` *before* a later `align` can also collide the offset target with a sibling (`REGION_OVERLAP`, plus collateral `PATH_CROSSING` / `PATH_THROUGH_LABEL`).
 - **Cause:** In a `topological` field, `offset` (top-left → top-left) is applied **before** `align`, before `free`-container wrapping, and before `mount` / `enclose` finalize geometry. A later `align` or wrap can move the reference's top-left *after* the offset target has already been placed, so the effective delta drifts.
 - **Fix:** Do not tune an offset against a reference that a later `align` or wrap will move. Establish the relationship from the graph (edges, `contain`, `track`, `hierarchy`) instead, or re-apply the offset once the geometry has settled.
 - **Reference:** `references/udsg-spec.md` §4.B (*`topological` evaluation order*).
@@ -111,3 +111,43 @@ A companion to `SKILL.md` and `references/udsg-spec.md`: a catalogue of **docume
 - **Fix:** for radial layouts position with `track` pins (radial + angular) and angular `distribute`; put an `interval`/`hierarchy` on the axis-oriented field they belong to (for example a `track` field behind a ring).
 - **Reference:** `references/udsg-spec.md` §4.B (*Field-mode applicability*).
 - **Worked example:** `references/corpus/` — the radar / ring example.
+
+## `F1·C5` — a literal override color does not follow a theme change
+
+- **Symptom:** after switching a diagram to another theme, one node keeps its old color while everything else recolors.
+- **Cause:** an explicit `tokenOverrides` value that is a **literal** (for example a hex color) is applied verbatim; a theme change only re-resolves `semanticRole` bindings, so the literal stays fixed.
+- **Fix:** style nodes with `semanticRole` (or a token alias such as `{primitives.color.rose.50}`) instead of a literal, and reserve literal `tokenOverrides` for values that must not change with the theme.
+- **Reference:** `references/semantic-roles.md` (*Choosing between `entity.primary` and `entity.accent`*) and `references/udsg-spec.md` (token resolution).
+- **Worked example:** `references/corpus/` — the flowchart example.
+
+## `F1·C6` — a rejected edit writes nothing; refine with patches, not a rebuild
+
+- **Symptom:** a follow-up edit seems to have no effect, or a rebuild loses an earlier relabel / highlight.
+- **Cause:** edits are applied as **sidecar JSON patches**. A patch that breaks a cross-reference is rejected **atomically** — no partial write — and regenerating the whole diagram from scratch discards every prior patch.
+- **Fix:** keep iteration as targeted patches (relabel a node, add a `tokenOverrides` highlight) rather than regenerating; if a patch is rejected, read the pointer in the error, fix the reference, and re-send it — nothing was applied.
+- **Reference:** `SKILL.md` (patch discipline / per-turn call budget).
+- **Worked example:** `references/corpus/` — the flowchart example.
+
+## `F3·C4` — the `structure` macro needs a per-node `kind`
+
+- **Symptom:** a `structure` build is rejected with "node … has invalid kind" and nothing renders.
+- **Cause:** every node in a `structure` diagram must carry its own `kind` (`class` / `component` / `package` / `node` / …). A diagram-wide `kind` given at the top level is ignored, so the nodes end up with no kind.
+- **Fix:** set `kind` on each node (`{ "id": "api", "kind": "component", … }`), and nest nodes with `parent` when a package / component / node should contain them.
+- **Reference:** `references/macros-catalog.md` §5 (`structure`).
+- **Worked example:** `references/corpus/` — the class / component example.
+
+## `F8·C4` — there is no built-in macro for quantitative / set diagrams
+
+- **Symptom:** a matrix, pyramid, Venn, or Sankey request has no matching macro, and a flow macro produces the wrong shape.
+- **Cause:** these families are composed from raw fields and primitives — a matrix is a two-axis `track` field, a pyramid is `cartesian` tiers of `trapezoid` regions, set overlaps use the boolean operators, and a Sankey is `boundary_driven` ribbons.
+- **Fix:** start from the ready-made snippets in `references/recipes/` (flush `track` matrices; `cartesian` pyramid tiers) and adapt them, rather than forcing a flow macro.
+- **Reference:** `references/udsg-spec.md` §3 (field modes and shapes) and `references/macros-catalog.md`.
+- **Worked example:** `references/recipes/` — the matrix and pyramid snippets.
+
+## `F9·C4` — connectors between tightly-packed cards warn `SHORT_SEGMENT`
+
+- **Symptom:** a container of three small cards wired left-to-right flags `SHORT_SEGMENT` on every connector, even though nothing overlaps.
+- **Cause:** the routed length between adjacent cards is the container's gap; when that gap is below the minimum connector length (48px), each connector is too short.
+- **Fix:** widen the container's `gapToken` (for example `space.xxl`) so adjacent cards sit at least 48px apart, or connect across a larger span.
+- **Reference:** `references/udsg-spec.md` §5 (`SHORT_SEGMENT`).
+- **Worked example:** `references/recipes/` — the nested-container snippet.

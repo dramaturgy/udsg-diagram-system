@@ -1,0 +1,345 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "RL",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "structure"
+        }
+      }
+    },
+    "regions": {
+      "reg_node_u": {
+        "id": "reg_node_u",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "u",
+          "kind": "component"
+        }
+      },
+      "reg_port_u_left": {
+        "id": "reg_port_u_left",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 160,
+          "height": 26
+        },
+        "clipChildren": false,
+        "tokenOverrides": {},
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "port",
+          "nodeId": "u",
+          "portId": "left"
+        }
+      },
+      "reg_node_v": {
+        "id": "reg_node_v",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "v",
+          "kind": "component"
+        }
+      },
+      "reg_comp_tab_v_0": {
+        "id": "reg_comp_tab_v_0",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 12,
+          "height": 6
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "component_tab",
+          "nodeId": "v",
+          "tabIndex": 0
+        }
+      },
+      "reg_comp_tab_v_1": {
+        "id": "reg_comp_tab_v_1",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 12,
+          "height": 6
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "component_tab",
+          "nodeId": "v",
+          "tabIndex": 1
+        }
+      },
+      "reg_port_v_right": {
+        "id": "reg_port_v_right",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 160,
+          "height": 26
+        },
+        "clipChildren": false,
+        "tokenOverrides": {},
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "port",
+          "nodeId": "v",
+          "portId": "right"
+        }
+      }
+    },
+    "paths": {
+      "path_u_to_v": {
+        "id": "path_u_to_v",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_port_u_left"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_port_v_right"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "relationshipId": "u_to_v",
+          "from": "u.left",
+          "to": "v.right",
+          "kind": "dependency"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_stereo_u": {
+        "id": "glyph_stereo_u",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹component›",
+          "align": "center"
+        }
+      },
+      "glyph_node_u": {
+        "id": "glyph_node_u",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "u",
+          "align": "center",
+          "maxWidth": 60
+        }
+      },
+      "glyph_port_u_left": {
+        "id": "glyph_port_u_left",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "left",
+          "align": "center"
+        }
+      },
+      "glyph_stereo_v": {
+        "id": "glyph_stereo_v",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹component›",
+          "align": "center"
+        }
+      },
+      "glyph_node_v": {
+        "id": "glyph_node_v",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "v",
+          "align": "center",
+          "maxWidth": 60
+        }
+      },
+      "glyph_port_v_right": {
+        "id": "glyph_port_v_right",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "right",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_node_u",
+        "type": "contain",
+        "parentRegionId": "reg_node_u",
+        "childIds": [
+          "glyph_stereo_u",
+          "glyph_node_u"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_port_u_left",
+        "type": "contain",
+        "parentRegionId": "reg_port_u_left",
+        "childIds": [
+          "glyph_port_u_left"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_port_u_left",
+        "type": "mount",
+        "entityId": "reg_port_u_left",
+        "parentRegionId": "reg_node_u",
+        "position": "left"
+      },
+      {
+        "id": "cst_contain_node_v",
+        "type": "contain",
+        "parentRegionId": "reg_node_v",
+        "childIds": [
+          "glyph_stereo_v",
+          "glyph_node_v"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_comp_tab_v_0",
+        "type": "mount",
+        "entityId": "reg_comp_tab_v_0",
+        "parentRegionId": "reg_node_v",
+        "position": "left",
+        "at": 0.22
+      },
+      {
+        "id": "cst_mount_comp_tab_v_1",
+        "type": "mount",
+        "entityId": "reg_comp_tab_v_1",
+        "parentRegionId": "reg_node_v",
+        "position": "left",
+        "at": 0.4
+      },
+      {
+        "id": "cst_contain_port_v_right",
+        "type": "contain",
+        "parentRegionId": "reg_port_v_right",
+        "childIds": [
+          "glyph_port_v_right"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_port_v_right",
+        "type": "mount",
+        "entityId": "reg_port_v_right",
+        "parentRegionId": "reg_node_v",
+        "position": "right"
+      }
+    ]
+  }
+}

@@ -1,0 +1,339 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "TB",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "structure"
+        }
+      }
+    },
+    "regions": {
+      "reg_node_api": {
+        "id": "reg_node_api",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "api",
+          "kind": "component"
+        }
+      },
+      "reg_port_api_left": {
+        "id": "reg_port_api_left",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {},
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "port",
+          "nodeId": "api",
+          "portId": "left"
+        }
+      },
+      "reg_node_web": {
+        "id": "reg_node_web",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "nodeId": "web",
+          "kind": "component"
+        }
+      },
+      "reg_comp_tab_web_0": {
+        "id": "reg_comp_tab_web_0",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 12,
+          "height": 6
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "component_tab",
+          "nodeId": "web",
+          "tabIndex": 0
+        }
+      },
+      "reg_comp_tab_web_1": {
+        "id": "reg_comp_tab_web_1",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle",
+          "width": 12,
+          "height": 6
+        },
+        "clipChildren": false,
+        "tokenOverrides": {
+          "cornerRadius": "{primitives.radius.none}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "component_tab",
+          "nodeId": "web",
+          "tabIndex": 1
+        }
+      },
+      "reg_port_web_right": {
+        "id": "reg_port_web_right",
+        "kind": "region",
+        "zIndex": 11,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "tokenOverrides": {},
+        "meta": {
+          "sourceMacro": "structure",
+          "role": "port",
+          "nodeId": "web",
+          "portId": "right"
+        }
+      }
+    },
+    "paths": {
+      "path_api_to_web": {
+        "id": "path_api_to_web",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_node_api"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_node_web"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_open",
+        "tokenOverrides": {
+          "strokeDash": "{primitives.border.dash.dashed}"
+        },
+        "meta": {
+          "sourceMacro": "structure",
+          "relationshipId": "api_to_web",
+          "from": "api",
+          "to": "web",
+          "kind": "dependency"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_stereo_api": {
+        "id": "glyph_stereo_api",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹component›",
+          "align": "center"
+        }
+      },
+      "glyph_node_api": {
+        "id": "glyph_node_api",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "API",
+          "align": "center"
+        }
+      },
+      "glyph_port_api_left": {
+        "id": "glyph_port_api_left",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "in",
+          "align": "center"
+        }
+      },
+      "glyph_stereo_web": {
+        "id": "glyph_stereo_web",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "‹component›",
+          "align": "center"
+        }
+      },
+      "glyph_node_web": {
+        "id": "glyph_node_web",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Web",
+          "align": "center"
+        }
+      },
+      "glyph_port_web_right": {
+        "id": "glyph_port_web_right",
+        "kind": "glyph",
+        "zIndex": 12,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "out",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_node_api",
+        "type": "contain",
+        "parentRegionId": "reg_node_api",
+        "childIds": [
+          "glyph_stereo_api",
+          "glyph_node_api"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_port_api_left",
+        "type": "contain",
+        "parentRegionId": "reg_port_api_left",
+        "childIds": [
+          "glyph_port_api_left"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_port_api_left",
+        "type": "mount",
+        "entityId": "reg_port_api_left",
+        "parentRegionId": "reg_node_api",
+        "position": "left"
+      },
+      {
+        "id": "cst_contain_node_web",
+        "type": "contain",
+        "parentRegionId": "reg_node_web",
+        "childIds": [
+          "glyph_stereo_web",
+          "glyph_node_web"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_comp_tab_web_0",
+        "type": "mount",
+        "entityId": "reg_comp_tab_web_0",
+        "parentRegionId": "reg_node_web",
+        "position": "left",
+        "at": 0.22
+      },
+      {
+        "id": "cst_mount_comp_tab_web_1",
+        "type": "mount",
+        "entityId": "reg_comp_tab_web_1",
+        "parentRegionId": "reg_node_web",
+        "position": "left",
+        "at": 0.4
+      },
+      {
+        "id": "cst_contain_port_web_right",
+        "type": "contain",
+        "parentRegionId": "reg_port_web_right",
+        "childIds": [
+          "glyph_port_web_right"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.xs",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_mount_port_web_right",
+        "type": "mount",
+        "entityId": "reg_port_web_right",
+        "parentRegionId": "reg_node_web",
+        "position": "right"
+      }
+    ]
+  }
+}

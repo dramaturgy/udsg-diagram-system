@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1381.67 636.8" width="1381.67" height="636.8">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="1381.67" height="636.8" fill="#F8FAFC"/>
+  <rect id="reg_ll_client_0" x="32" y="76.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_client_1" x="32" y="134.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_client_2" x="32" y="192.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_gateway_0" x="32" y="266.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_gateway_1" x="32" y="324.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_gateway_2" x="32" y="382.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_worker_0" x="32" y="456.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <rect id="reg_ll_worker_1" x="32" y="514.8" width="1317.67" height="58" fill="#F1F5F9" fill-opacity="0.45" stroke="#94A3B8" stroke-width="1"/>
+  <line id="reg_tickline_t0" x1="429.17" y1="81.8" x2="429.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <line id="reg_tickline_t1" x1="592.17" y1="81.8" x2="592.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <line id="reg_tickline_t2" x1="755.17" y1="81.8" x2="755.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <line id="reg_tickline_t3" x1="918.17" y1="81.8" x2="918.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <line id="reg_tickline_t4" x1="1081.17" y1="81.8" x2="1081.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <line id="reg_tickline_t5" x1="1244.17" y1="81.8" x2="1244.17" y2="567.8" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 3" stroke-linecap="round"/>
+  <rect id="reg_ll_hdr_client" x="49.31" y="81.8" width="106.98" height="164" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_ll_hdr_gateway" x="48" y="271.8" width="109.6" height="164" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <rect id="reg_ll_hdr_worker" x="49.02" y="461.8" width="107.56" height="106" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+  <path id="path_trans_client_0" d="M 592.17 221.8 L 592.17 163.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_client_1" d="M 755.17 163.8 L 755.17 105.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_client_3" d="M 1081.17 105.8 L 1081.17 221.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_gateway_0" d="M 592.17 411.8 L 592.17 295.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_gateway_1" d="M 918.17 295.8 L 918.17 353.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_gateway_2" d="M 1081.17 353.8 L 1081.17 411.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_worker_0" d="M 755.17 543.8 L 755.17 485.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_trans_worker_1" d="M 1081.17 485.8 L 1081.17 543.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect id="reg_pulse_client_0" x="429.17" y="209.8" width="163" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pulse_client_1" x="592.17" y="151.8" width="163" height="24" rx="4" ry="4" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_pulse_client_2" x="755.17" y="93.8" width="163" height="24" rx="4" ry="4" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_pulse_client_3" x="918.17" y="93.8" width="163" height="24" rx="4" ry="4" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_pulse_client_4" x="1081.17" y="209.8" width="163" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pulse_gateway_0" x="429.17" y="399.8" width="163" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pulse_gateway_1" x="592.17" y="283.8" width="326" height="24" rx="4" ry="4" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <rect id="reg_pulse_gateway_2" x="918.17" y="341.8" width="163" height="24" rx="4" ry="4" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <rect id="reg_pulse_gateway_3" x="1081.17" y="399.8" width="163" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pulse_worker_0" x="429.17" y="531.8" width="326" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <rect id="reg_pulse_worker_1" x="755.17" y="473.8" width="326" height="24" rx="4" ry="4" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_pulse_worker_2" x="1081.17" y="531.8" width="163" height="24" rx="4" ry="4" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <path id="path_msg_ack" d="M 918.17 473.8 L 1089.32 233.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_msg_dispatch" d="M 755.17 307.8 L 771.47 473.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_msg_req" d="M 600.32 175.8 L 608.47 283.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <text id="glyph_ll_client" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="102.8" y="168.7">HTTP Client</tspan></text>
+  <text id="glyph_ll_gateway" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="102.8" y="358.7">API Gateway</tspan></text>
+  <text id="glyph_ll_worker" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="102.8" y="519.7">Worker Pool</tspan></text>
+  <text id="glyph_lvl_client_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="110.7">Connected</tspan></text>
+  <text id="glyph_lvl_client_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="168.7">Authenticating</tspan></text>
+  <text id="glyph_lvl_client_2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="226.7">Idle</tspan></text>
+  <text id="glyph_lvl_gateway_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="300.7">Processing</tspan></text>
+  <text id="glyph_lvl_gateway_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.68" y="358.7">Waiting</tspan></text>
+  <text id="glyph_lvl_gateway_2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="416.7">Ready</tspan></text>
+  <text id="glyph_lvl_worker_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="490.7">Busy</tspan></text>
+  <text id="glyph_lvl_worker_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end"><tspan x="335.67" y="548.7">Standby</tspan></text>
+  <g id="glyph_msg_ack" data-glyph="edge-label"><rect x="1041.98" y="297.2" width="75.1" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="1079.53" y="309.65">200 Stream</tspan></text></g>
+  <g id="glyph_msg_dispatch" data-glyph="edge-label"><rect x="773.14" y="390.5" width="68.39" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="807.34" y="402.95">enqueue()</tspan></text></g>
+  <g id="glyph_msg_req" data-glyph="edge-label"><rect x="613.4" y="221.2" width="54.97" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="640.89" y="233.65">CONNECT</tspan></text></g>
+  <text id="glyph_pulse_client_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="510.67" y="226.7">Standby</tspan></text>
+  <text id="glyph_pulse_client_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="673.67" y="168.7">TLS Handshake</tspan></text>
+  <text id="glyph_pulse_client_2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="836.68" y="110.7">Active</tspan></text>
+  <text id="glyph_pulse_client_3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="999.68" y="110.7">Streaming</tspan></text>
+  <text id="glyph_pulse_client_4" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1162.68" y="226.7">Closed</tspan></text>
+  <text id="glyph_pulse_gateway_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="510.67" y="416.7">Listen</tspan></text>
+  <text id="glyph_pulse_gateway_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="755.18" y="300.7">Verify Token</tspan></text>
+  <text id="glyph_pulse_gateway_2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="999.68" y="358.7">Await Upstream</tspan></text>
+  <text id="glyph_pulse_gateway_3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1162.68" y="416.7">Idle</tspan></text>
+  <text id="glyph_pulse_worker_0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="592.18" y="548.7">Warm</tspan></text>
+  <text id="glyph_pulse_worker_1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="918.17" y="490.7">Execute Job</tspan></text>
+  <text id="glyph_pulse_worker_2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1162.68" y="548.7">Warm</tspan></text>
+  <text id="glyph_tick_t0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="429.18" y="53.3">0ms</tspan></text>
+  <text id="glyph_tick_t1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="592.17" y="53.3">10ms</tspan></text>
+  <text id="glyph_tick_t2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="755.18" y="53.3">25ms</tspan></text>
+  <text id="glyph_tick_t3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="918.18" y="53.3">40ms</tspan></text>
+  <text id="glyph_tick_t4" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1081.18" y="53.3">60ms</tspan></text>
+  <text id="glyph_tick_t5" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="1244.18" y="53.3">80ms</tspan></text>
+</svg>

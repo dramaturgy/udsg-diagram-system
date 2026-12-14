@@ -1,0 +1,200 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "cartesian",
+        "collisionPolicy": "permeable"
+      }
+    },
+    "regions": {
+      "reg_pipeline": {
+        "id": "reg_pipeline",
+        "kind": "region",
+        "zIndex": 1,
+        "semanticRole": "entity.secondary",
+        "fieldId": "field_root",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_step_a": {
+        "id": "reg_step_a",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_step_b": {
+        "id": "reg_step_b",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      },
+      "reg_step_c": {
+        "id": "reg_step_c",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "clipChildren": false,
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        }
+      }
+    },
+    "paths": {
+      "path_a_b": {
+        "id": "path_a_b",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_step_a"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_step_b"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled"
+      },
+      "path_b_c": {
+        "id": "path_b_c",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_step_b"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_step_c"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled"
+      }
+    },
+    "glyphs": {
+      "g_step_a": {
+        "id": "g_step_a",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Extract",
+          "align": "center"
+        }
+      },
+      "g_step_b": {
+        "id": "g_step_b",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Transform",
+          "align": "center"
+        }
+      },
+      "g_step_c": {
+        "id": "g_step_c",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Load",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "c_pipeline",
+        "type": "contain",
+        "parentRegionId": "reg_pipeline",
+        "childIds": [
+          "reg_step_a",
+          "reg_step_b",
+          "reg_step_c"
+        ],
+        "layout": "stack_h",
+        "align": "center",
+        "paddingToken": "space.lg",
+        "gapToken": "space.xxl"
+      },
+      {
+        "id": "c_step_a",
+        "type": "contain",
+        "parentRegionId": "reg_step_a",
+        "childIds": [
+          "g_step_a"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      },
+      {
+        "id": "c_step_b",
+        "type": "contain",
+        "parentRegionId": "reg_step_b",
+        "childIds": [
+          "g_step_b"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      },
+      {
+        "id": "c_step_c",
+        "type": "contain",
+        "parentRegionId": "reg_step_c",
+        "childIds": [
+          "g_step_c"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.sm"
+      }
+    ]
+  }
+}

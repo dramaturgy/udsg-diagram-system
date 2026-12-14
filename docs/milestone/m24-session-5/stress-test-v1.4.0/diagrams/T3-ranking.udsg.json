@@ -1,0 +1,928 @@
+{
+  "version": "1.0.0",
+  "rootFieldId": "field_root",
+  "themeId": "blueprint-light",
+  "entities": {
+    "fields": {
+      "field_root": {
+        "id": "field_root",
+        "kind": "field",
+        "zIndex": 0,
+        "semanticRole": "canvas.root",
+        "parentRegionId": null,
+        "mode": "topological",
+        "direction": "LR",
+        "collisionPolicy": "permeable",
+        "meta": {
+          "sourceMacro": "flowchart"
+        }
+      }
+    },
+    "regions": {
+      "reg_order_in": {
+        "id": "reg_order_in",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "order_in"
+        }
+      },
+      "reg_fraud": {
+        "id": "reg_fraud",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "fraud"
+        }
+      },
+      "reg_manual": {
+        "id": "reg_manual",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "manual"
+        }
+      },
+      "reg_pay": {
+        "id": "reg_pay",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "pay"
+        }
+      },
+      "reg_stock": {
+        "id": "reg_stock",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "stock"
+        }
+      },
+      "reg_backorder": {
+        "id": "reg_backorder",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "backorder"
+        }
+      },
+      "reg_notify": {
+        "id": "reg_notify",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "notify"
+        }
+      },
+      "reg_restock": {
+        "id": "reg_restock",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "restock"
+        }
+      },
+      "reg_pick": {
+        "id": "reg_pick",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "pick"
+        }
+      },
+      "reg_pack": {
+        "id": "reg_pack",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "pack"
+        }
+      },
+      "reg_ship": {
+        "id": "reg_ship",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "ship"
+        }
+      },
+      "reg_ship_ok": {
+        "id": "reg_ship_ok",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "ship_ok"
+        }
+      },
+      "reg_done": {
+        "id": "reg_done",
+        "kind": "region",
+        "zIndex": 10,
+        "semanticRole": "entity.primary",
+        "fieldId": "field_root",
+        "definition": {
+          "mode": "parametric",
+          "shape": "rectangle"
+        },
+        "clipChildren": false,
+        "meta": {
+          "sourceMacro": "flowchart",
+          "nodeId": "done"
+        }
+      }
+    },
+    "paths": {
+      "path_order_in_to_fraud": {
+        "id": "path_order_in_to_fraud",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_order_in"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_fraud"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "order_in",
+          "to": "fraud"
+        }
+      },
+      "path_fraud_to_manual": {
+        "id": "path_fraud_to_manual",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_fraud"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_manual"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "fraud",
+          "to": "manual"
+        }
+      },
+      "path_fraud_to_pay": {
+        "id": "path_fraud_to_pay",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_fraud"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_pay"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "fraud",
+          "to": "pay"
+        }
+      },
+      "path_pay_to_order_in": {
+        "id": "path_pay_to_order_in",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_pay"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_order_in"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "pay",
+          "to": "order_in"
+        }
+      },
+      "path_pay_to_stock": {
+        "id": "path_pay_to_stock",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_pay"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_stock"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "pay",
+          "to": "stock"
+        }
+      },
+      "path_stock_to_backorder": {
+        "id": "path_stock_to_backorder",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_stock"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_backorder"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "stock",
+          "to": "backorder"
+        }
+      },
+      "path_backorder_to_notify": {
+        "id": "path_backorder_to_notify",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_backorder"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_notify"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "backorder",
+          "to": "notify"
+        }
+      },
+      "path_notify_to_restock": {
+        "id": "path_notify_to_restock",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_notify"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_restock"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "notify",
+          "to": "restock"
+        }
+      },
+      "path_restock_to_pick": {
+        "id": "path_restock_to_pick",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_restock"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_pick"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "restock",
+          "to": "pick"
+        }
+      },
+      "path_stock_to_pick": {
+        "id": "path_stock_to_pick",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_stock"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_pick"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "stock",
+          "to": "pick"
+        }
+      },
+      "path_pick_to_pack": {
+        "id": "path_pick_to_pack",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_pick"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_pack"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "pick",
+          "to": "pack"
+        }
+      },
+      "path_pack_to_ship": {
+        "id": "path_pack_to_ship",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_pack"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_ship"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "pack",
+          "to": "ship"
+        }
+      },
+      "path_ship_to_ship_ok": {
+        "id": "path_ship_to_ship_ok",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_ship"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_ship_ok"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "ship",
+          "to": "ship_ok"
+        }
+      },
+      "path_ship_ok_to_done": {
+        "id": "path_ship_ok_to_done",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_ship_ok"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_done"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "ship_ok",
+          "to": "done"
+        }
+      },
+      "path_ship_ok_to_pack": {
+        "id": "path_ship_ok_to_pack",
+        "kind": "path",
+        "zIndex": 5,
+        "semanticRole": "connector.sync",
+        "fieldId": "field_root",
+        "curveType": "orthogonal",
+        "start": {
+          "targetIds": [
+            "reg_ship_ok"
+          ]
+        },
+        "end": {
+          "targetIds": [
+            "reg_pack"
+          ]
+        },
+        "startMarker": "none",
+        "endMarker": "arrow_filled",
+        "meta": {
+          "sourceMacro": "flowchart",
+          "from": "ship_ok",
+          "to": "pack"
+        }
+      }
+    },
+    "glyphs": {
+      "glyph_order_in": {
+        "id": "glyph_order_in",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Order In",
+          "align": "center"
+        }
+      },
+      "glyph_fraud": {
+        "id": "glyph_fraud",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Fraud Check",
+          "align": "center"
+        }
+      },
+      "glyph_manual": {
+        "id": "glyph_manual",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Manual Review",
+          "align": "center"
+        }
+      },
+      "glyph_pay": {
+        "id": "glyph_pay",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Take Payment",
+          "align": "center"
+        }
+      },
+      "glyph_stock": {
+        "id": "glyph_stock",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Check Stock",
+          "align": "center"
+        }
+      },
+      "glyph_backorder": {
+        "id": "glyph_backorder",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Backorder",
+          "align": "center"
+        }
+      },
+      "glyph_notify": {
+        "id": "glyph_notify",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Notify Customer",
+          "align": "center"
+        }
+      },
+      "glyph_restock": {
+        "id": "glyph_restock",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Restock",
+          "align": "center"
+        }
+      },
+      "glyph_pick": {
+        "id": "glyph_pick",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Pick Items",
+          "align": "center"
+        }
+      },
+      "glyph_pack": {
+        "id": "glyph_pack",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Pack",
+          "align": "center"
+        }
+      },
+      "glyph_ship": {
+        "id": "glyph_ship",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Ship",
+          "align": "center"
+        }
+      },
+      "glyph_ship_ok": {
+        "id": "glyph_ship_ok",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Shipment Confirmed",
+          "align": "center"
+        }
+      },
+      "glyph_done": {
+        "id": "glyph_done",
+        "kind": "glyph",
+        "zIndex": 11,
+        "semanticRole": "glyph.label.node",
+        "fieldId": "field_root",
+        "content": {
+          "contentType": "text",
+          "text": "Order Fulfilled",
+          "align": "center"
+        }
+      }
+    }
+  },
+  "operators": {
+    "booleans": [],
+    "constraints": [
+      {
+        "id": "cst_contain_order_in",
+        "type": "contain",
+        "parentRegionId": "reg_order_in",
+        "childIds": [
+          "glyph_order_in"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_fraud",
+        "type": "contain",
+        "parentRegionId": "reg_fraud",
+        "childIds": [
+          "glyph_fraud"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_manual",
+        "type": "contain",
+        "parentRegionId": "reg_manual",
+        "childIds": [
+          "glyph_manual"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pay",
+        "type": "contain",
+        "parentRegionId": "reg_pay",
+        "childIds": [
+          "glyph_pay"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_stock",
+        "type": "contain",
+        "parentRegionId": "reg_stock",
+        "childIds": [
+          "glyph_stock"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_backorder",
+        "type": "contain",
+        "parentRegionId": "reg_backorder",
+        "childIds": [
+          "glyph_backorder"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_notify",
+        "type": "contain",
+        "parentRegionId": "reg_notify",
+        "childIds": [
+          "glyph_notify"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_restock",
+        "type": "contain",
+        "parentRegionId": "reg_restock",
+        "childIds": [
+          "glyph_restock"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pick",
+        "type": "contain",
+        "parentRegionId": "reg_pick",
+        "childIds": [
+          "glyph_pick"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_pack",
+        "type": "contain",
+        "parentRegionId": "reg_pack",
+        "childIds": [
+          "glyph_pack"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_ship",
+        "type": "contain",
+        "parentRegionId": "reg_ship",
+        "childIds": [
+          "glyph_ship"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_ship_ok",
+        "type": "contain",
+        "parentRegionId": "reg_ship_ok",
+        "childIds": [
+          "glyph_ship_ok"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      },
+      {
+        "id": "cst_contain_done",
+        "type": "contain",
+        "parentRegionId": "reg_done",
+        "childIds": [
+          "glyph_done"
+        ],
+        "layout": "stack_v",
+        "align": "center",
+        "paddingToken": "space.md",
+        "gapToken": "space.xs"
+      }
+    ]
+  }
+}
