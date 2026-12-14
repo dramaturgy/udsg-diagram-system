@@ -334,6 +334,17 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toMatch(
       /If warnings persist after that budget, present the draft/i
     );
+    // §3 ships a scannable Family → macro table
+    expect(skillMd).toContain("| Family | Macro | Key options |");
+    // §5 orders warnings most-common-first
+    expect(skillMd.indexOf("| `LABEL_OVERLAP`")).toBeLessThan(
+      skillMd.indexOf("| `WAYPOINT_STALE`")
+    );
+    expect(skillMd.indexOf("| `REGION_OVERLAP`")).toBeLessThan(
+      skillMd.indexOf("| `LABEL_ON_HAIRLINE`")
+    );
+    // Stage 2 ships a canonical `create_diagram` argument example
+    expect(skillMd).toContain('"outputPath": "docs/flow"');
     expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
     expect(skillMd).toContain("*transient* reference position");
   });

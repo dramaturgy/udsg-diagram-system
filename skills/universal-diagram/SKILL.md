@@ -12,17 +12,20 @@ Generate diagrams by emitting **declarative semantic intent** — never raw `(x,
 > **(ALWAYS)** = mandate · **(NEVER)** = hard prohibition · **(PREFER)** = default — deviate only with a stated reason. Ordered by priority: the top rules most often decide whether a diagram is correct.
 
 **Foundations** — build & edit correctly.
+
 1. **(ALWAYS) Zero Spatial Math.** Never compute `(x, y)`, widths, heights, or Bézier control points. Use a **Macro** for standard diagrams, or **Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`) for custom layouts.
 2. **(ALWAYS) Token-Driven Styling Only.** Give every element a canonical `semanticRole` (e.g. `entity.primary`, `connector.async`); use `tokenOverrides` only when the user explicitly asks for a custom color/emphasis on one item.
 3. **(ALWAYS) Sidecar State Preservation (`.udsg.json`).** Every `<path>.svg` / `<path>.png` render relies on its companion `<path>.udsg.json`. To change an existing diagram, **patch that `.udsg.json`** (additive/local edits) instead of regenerating from scratch.
 4. **(NEVER) Strict MCP Tool & Repo Hygiene.** **NEVER** read repository source (`packages/`, `src/`, `node_modules/`), **NEVER** inspect `.opencode/`, and **NEVER** run `bash` / `node` / `python` scripts to build, validate, or edit JSON. Use only the UDSG MCP tools — `inspect_tokens`, `create_diagram`, `switch_theme`, `patch_diagram`: **at most 2 calls per turn** normally, **up to 3 calls per turn when resolving reported `warnings[]`** (batch related RFC 6902 ops into one `patch` array).
 
 **Connector & layout quality** — make it read cleanly.
+
 5. **(ALWAYS) Inspect `layout` & `warnings[]` Telemetry (Never Read `.svg`).** Every `create_diagram` / `patch_diagram` / `switch_theme` response carries a compact `layout` summary (`regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`) and a top-level `warnings[]`. Verify geometry and target patches from that telemetry **instead of reading or grepping the rendered `.svg`**, and resolve every warning silently before presenting — the 10 codes and their fixes are in **§5**.
 6. **(PREFER) Prefer `port` Over `waypoints`.** Steer connectors declaratively with `start.port` / `end.port` (`"top" | "bottom" | "left" | "right" | "center" | "auto"`) — the solver picks deterministic, obstacle-aware cardinal ports. `waypoints` override only the auto route *between* the resolved ports and never move an endpoint off its port; reserve `waypoints` for targeted `patch_diagram` overrides **only after** positions settle. Prefer `port`, `AlignConstraint`, and `FlowchartNode.column`; never hand-author pixel routes.
 7. **(PREFER) Straighten `bendCount >= 2` Staircases with Alignment and Ports First.** Before `waypoints`, prefer `AlignConstraint`s (authoritative in `topological`, `track`, and `cartesian` fields) and explicit `start.port` / `end.port` locks in `patch_diagram`. `FlowchartNode.column` grouping is **all-or-none** (if any node sets `column`, every node must).
 
 **Output hygiene** — ship only what was asked.
+
 8. **(PREFER) Circular Step & Milestone Badges.** For numbered step/milestone badges always use `shape: 'circle'` (`"shape": "circle"`) so they render 1:1, not stretched pills.
 9. **(NEVER) No Unsolicited Titles or Footers.** **NEVER** emit title headers, subtitles, captions, or legend footers unless the user explicitly asks.
 
@@ -39,7 +42,10 @@ Fix a shared vocabulary of short IDs (`L1`..`Ln` containers/lanes, `N1`..`Nn` no
 
 ### Stage 2 — Render a clean baseline
 1. **Build:** a **Macro JSON** payload per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` + `references/udsg-spec.md`, keeping the Stage 1 IDs; map elements to `references/semantic-roles.md`.
-2. **Compile & solve:** `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
+2. **Compile & solve:** call `create_diagram` with the Stage 1 payload — canonical arguments (macro shown; pass a UDSG scene graph for non-macro families):
+   ```json
+   { "input": { "macro": "flowchart", "direction": "LR", "nodes": [{ "id": "a", "label": "Start" }, { "id": "b", "label": "Done" }], "edges": [{ "from": "a", "to": "b" }] }, "outputPath": "docs/flow", "themeId": "blueprint-light", "formats": ["svg", "png"] }
+   ```
 3. **Clean silently, then stop.** Inspect `layout` + `warnings[]`; resolve warnings and avoidable `bendCount >= 2` staircases with **up to 2 batched `patch_diagram` calls** (fixes per **§5**). **If warnings persist after that budget, present the draft anyway and state the remaining warning(s) and what you tried** — do not keep patching.
 4. **Present:** the PNG plus the updated **Connections / Layout** table (resolved `Ports` / `Bends` from `layout`), with 2–3 ID-referenced polish options.
 
@@ -71,14 +77,17 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 | `glyph.label.node` / `.edge` / `.icon.default` | In-region text / edge label / registry icon |
 
 **Family → macro** (schemas in `references/macros-catalog.md`):
-- **Flow & swimlanes** — `flowchart` (`topological`, or `lanes[]` → `track`; `groups[]` clustering; per-node `column` ordering).
-- **Temporal** — `sequence` (participants; `sync`/`async`/`return`; `fragments[]` `alt`/`opt`/`loop`/`par`/`critical`/`break`/`ref`/`seq`/`strict`/`ignore`/`assert`; nest by containment, connect **adjacent** participants only).
-- **Structural** — `structure` (`kind` default `class`; `compartments[]`, `parent` nesting, `ports[]`, `tabs`, `notes[]`, and 10 preset relationships: `inheritance`→`triangle_hollow`, `composition`→`diamond`, `aggregation`→`diamond_hollow`, `realization`/`dependency`/`deploy`→dashed).
-- **Behavioral** — `usecase` (transparent `person`/`globe` actors + dashed `zone.boundary` system frame + `shape: "ellipse"` use cases + `association`/`include`/`extend`/`generalization`); `activity` (`initial`/`final`/`finalFlow`, `action`, `decision`/`merge` diamonds, `fork`/`join` bars, opaque `ref` frame — the **Interaction Overview** node); `state` (`state` + `entry`/`exit`/`do`, `initial`/`final`/`choice`/`history` (`H`/`H*`), `composite` nesting a `permeable` `topological` field, right-face self-transitions). Orthogonal composite-state regions (a nested `track` field) are **not** supported.
-- **Interaction** — `communication` (transparent `actor` stick-figures + sharp underlined object rects, one `Path` per unordered pair with stacked `→`/`←` labels); `timing` (`track` lifelines × state-level lanes, `1.5px` dotted gridlines, labeled pulse bars, inter-lifeline `sync`/`async`).
-- **Hierarchies** — `tree` (`orientation` `TB`/`LR`, optional `tiers[]`, `branchTokenOverrides`, `subtitle`).
-- **Cyclic / polar** — `ring` (co-circular `arc`s, `spacingMode: "equal-gap"`, outer satellite callouts).
-- **Quantitative / set / raw** — no macro; compose Venn / Sankey / radar / matrix / pyramid from `references/udsg-recipes.md`.
+
+| Family | Macro | Key options |
+| :--- | :--- | :--- |
+| Flow & swimlanes | `flowchart` | `topological`; `lanes[]` → `track`; `groups[]` clustering; per-node `column` |
+| Temporal | `sequence` | `sync`/`async`/`return`; `fragments[]` `alt`/`opt`/`loop`/`par`/`critical`/`break`/`ref`/`seq`/`strict`/`ignore`/`assert` (nest by containment; connect **adjacent** participants only) |
+| Structural | `structure` | `kind` (default `class`); `compartments[]`, `parent`, `ports[]`, `tabs`, `notes[]`; 10 presets (`inheritance`→`triangle_hollow`, `composition`→`diamond`, `aggregation`→`diamond_hollow`, `realization`/`dependency`/`deploy`→dashed) |
+| Behavioral | `usecase` · `activity` · `state` | actors + dashed `zone.boundary` frame + `shape: "ellipse"` use cases + `association`/`include`/`extend`/`generalization`; action graph (`initial`/`final`/`finalFlow`, `decision`/`merge`, `fork`/`join`, `ref` = the **Interaction Overview** node); states (`entry`/`exit`/`do`, `choice`/`history` (`H`/`H*`), `composite` nesting a `permeable` `topological` field) |
+| Interaction | `communication` · `timing` | one `Path` per unordered participant pair with stacked `→`/`←` labels; `track` lifelines × level lanes + `1.5px` tick gridlines |
+| Hierarchies | `tree` | `orientation` `TB`/`LR`; `tiers[]`; `branchTokenOverrides`; `subtitle` |
+| Cyclic / polar | `ring` | co-circular `arc`s; `spacingMode: "equal-gap"`; outer satellite callouts |
+| Quantitative / set / raw | — | compose Venn / Sankey / radar / matrix / pyramid from `references/udsg-recipes.md` |
 
 **Shapes.** `shape: 'circle'` for badges; `"trapezoid"` + `topWidthRatio` (default `0.6`; `0<=r<=1` upright frustum, `r=0` apex, `r>1` inverted funnel) for pyramid/funnel tiers; `"folded_corner"` + `foldRatio` (default `0.18`) for folded-note surfaces; `"cut_corner"` + `cutRatio`/`cutCorner` for one-corner-cut pentagons (UML frame tabs; **no crease**).
 
@@ -102,20 +111,20 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 
 ## 5. Layout Warnings & Remedies
 
-`warnings[]` entries are non-fatal diagnostics. Resolve each silently with a targeted `patch_diagram` (never read the `.svg`); fix the highest-impact ones first, and if the 2–3-call turn budget can't clear one, present the draft and report it rather than looping. Full field rules are in `references/udsg-spec.md` §5.
+`warnings[]` entries are non-fatal diagnostics; listed **most-common first**. Resolve each silently with a targeted `patch_diagram` (never read the `.svg`); if the 2–3-call turn budget can't clear one, present the draft and report it rather than looping. Full field rules are in `references/udsg-spec.md` §5.
 
 | Code | Remedy |
 | :--- | :--- |
 | `LABEL_OVERLAP` | Move the anchor `t`/`position`, add an additive `AnchorConstraint.offset` (`{dx, dy}`), or shorten the text. Also fires when a mounted port's label overlaps a **non-descendant** host label. |
-| `LABEL_ON_HAIRLINE` | Nudge with `AnchorConstraint.offset` (`dy` on horizontal lanes, `dx` on vertical). |
-| `WAYPOINT_STALE` | Delete the out-of-bounds `waypoints[]` entry; steer with `port` / `AlignConstraint` / `column`. |
-| `SEGMENT_ON_BORDER` | Change `start.port` / `end.port` or re-anchor the connected nodes. |
+| `REGION_OVERLAP` | Two peer `Region`s intersect (overlap `> 1px²`). **An authored `AlignConstraint` can *cause* this** — it always snaps, so aligning a same-rank sibling onto a centered anchor collides, and the stack then drives collateral routing warnings (e.g. `PATH_COLLINEAR_OVERLAP`). Fix the *cause*, not the align: give the cards a rank/containment relationship first (edge, `contain`, or `track` lane), add a separating `OffsetConstraint` **after** the align, widen padding/gaps, shorten labels, or switch to a `ring`/polar layout. Containment (`contain`, nested `Field`s), `derived`/`boundary_driven` (Venn) Regions, mount-straddle ports, and single-zone groupings are exempt. See `references/quality-playbook.md` (`F1·C3`). |
 | `PATH_COLLINEAR_OVERLAP` | Re-target a port so the routes diverge. |
 | `PATH_CROSSING` | Swap/reassign `start.port` / `end.port` on the crossing connectors. |
-| `PATH_THROUGH_PORT` | Move the port (`mount.at`) or the connector's `start.port` / `end.port`. |
+| `SEGMENT_ON_BORDER` | Change `start.port` / `end.port` or re-anchor the connected nodes. |
 | `PATH_THROUGH_LABEL` | Reroute (`start.port` / `end.port`) or move/shorten the label. |
+| `PATH_THROUGH_PORT` | Move the port (`mount.at`) or the connector's `start.port` / `end.port`. |
+| `LABEL_ON_HAIRLINE` | Nudge with `AnchorConstraint.offset` (`dy` on horizontal lanes, `dx` on vertical). |
 | `SHORT_SEGMENT` | Widen node/lane spacing or adjust `start.port` / `end.port`. |
-| `REGION_OVERLAP` | Two peer `Region`s intersect (overlap `> 1px²`). **An authored `AlignConstraint` can *cause* this** — it always snaps, so aligning a same-rank sibling onto a centered anchor collides, and the stack then drives collateral routing warnings (e.g. `PATH_COLLINEAR_OVERLAP`). Fix the *cause*, not the align: give the cards a rank/containment relationship first (edge, `contain`, or `track` lane), add a separating `OffsetConstraint` **after** the align, widen padding/gaps, shorten labels, or switch to a `ring`/polar layout. Containment (`contain`, nested `Field`s), `derived`/`boundary_driven` (Venn) Regions, mount-straddle ports, and single-zone groupings are exempt. See `references/quality-playbook.md` (`F1·C3`). |
+| `WAYPOINT_STALE` | Delete the out-of-bounds `waypoints[]` entry; steer with `port` / `AlignConstraint` / `column`. |
 
 ## 6. Anti-Patterns
 
