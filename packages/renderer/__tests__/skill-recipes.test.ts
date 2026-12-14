@@ -313,7 +313,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     // folds the offset/align ordering gotcha into the Solver Gotchas section.
     expect(skillMd).toContain("## 1. Core Invariants");
     expect(skillMd).toContain("## 2. Collaborative Co-Design Workflow");
-    expect(skillMd).toContain("## 3. Semantic Roles, Shapes & Visual Idioms");
+    expect(skillMd).toContain("## 3. Roles, Shapes & Visual Idioms");
     expect(skillMd).toContain("## 4. Solver Gotchas");
     expect(skillMd).toContain("## 5. Reference Map");
     expect(skillMd).toContain("## 6. Pre-Delivery Checklist");
