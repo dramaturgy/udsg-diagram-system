@@ -139,10 +139,12 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 
 ## 7. Reference Map
 
+Ordered by how often you'll reach for them:
+
 - `references/macros-catalog.md` — exact JSON schemas for all 10 built-in macros + non-macro domain compositions.
+- `references/semantic-roles.md` — full token definitions and role selection.
 - `references/udsg-spec.md` — scene-graph spec: 4 primitives, 2 operators, field-mode applicability matrix, warning table.
 - `references/udsg-recipes.md` — copy-ready non-macro `UniversalDiagramSceneGraph` JSON snippets.
-- `references/semantic-roles.md` — full token definitions and role selection.
 - `references/quality-playbook.md` — the `Family × Concern` catalogue of common pitfalls (start here when a layout looks off but `warnings: []`).
 - `references/corpus/` — canonical `warnings: []` reference scene graphs + SVGs (worked examples).
 - `references/clean-room-eval.md` — a harness-agnostic rubric + methodology for judging a diagram against the quality bar.

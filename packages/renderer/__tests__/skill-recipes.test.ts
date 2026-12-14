@@ -345,6 +345,20 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     );
     // Stage 2 ships a canonical `create_diagram` argument example
     expect(skillMd).toContain('"outputPath": "docs/flow"');
+    // §7 reference map is ordered most-used-first (scoped to the section)
+    const refMap = skillMd.slice(
+      skillMd.indexOf("## 7. Reference Map"),
+      skillMd.indexOf("## 8. Pre-Delivery Checklist")
+    );
+    expect(refMap.indexOf("references/macros-catalog.md")).toBeLessThan(
+      refMap.indexOf("references/semantic-roles.md")
+    );
+    expect(refMap.indexOf("references/semantic-roles.md")).toBeLessThan(
+      refMap.indexOf("references/udsg-spec.md")
+    );
+    expect(refMap.indexOf("references/quality-playbook.md")).toBeLessThan(
+      refMap.indexOf("references/clean-room-eval.md")
+    );
     expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
     expect(skillMd).toContain("*transient* reference position");
   });
