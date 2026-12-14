@@ -17,9 +17,9 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ## 2. Repository Map
 
-- `PLAN.md` — Engineering roadmap, completed milestones (`DONE`), verified invariants, and active milestone plans.
-- `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, and 4-pass solver.
-- `docs/milestone/` — Per-milestone/session development notes, session logs, and stress-test results.
+- `PLAN.md` — Thin engineering roadmap, current baseline, completed milestone index (`M01`–`M23`+), and active milestone splits/stop conditions.
+- `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, 4-pass solver invariants, and post-layout diagnostics.
+- `docs/milestone/` — Zero-padded per-milestone folders (`m01/`–`m22/` legacy archives; `m{NN}-session-planning/` and `m{NN}-session-{S}/` from `M23` onward) holding full planning specs, probes, execution reports, and stress-test artifacts.
 - `packages/schema/` (`@udsg/schema`) — `udsg.types.ts`, `udsg.schema.json`, and `Ajv2020` `validator.ts`.
 - `packages/tokens/` (`@udsg/tokens`) — `token-resolver.ts`, `theme-catalog.ts`, `token.schema.json`, and 4 built-in themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
 - `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`, `usecase`, `activity`, `state`, `communication`, `timing`).
@@ -34,11 +34,15 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 ---
 
-## 3. Milestone Workflow (`PLAN.md`)
+## 3. Milestone Workflow (`PLAN.md` & `docs/milestone/`)
 
-1. **Read `PLAN.md` First:** Review prior milestone decisions, confirmed guardrails, and any active implementation plan before editing engine code.
-2. **Pre-Verification Probes (Solver / Routing / Macro Work):** Before modifying layout, routing, or macro behavior, run read-only probes against the built `dist/` packages to confirm golden safety, edge cases, and assumptions.
-3. **Completion Bookkeeping:** When a milestone finishes, update `PLAN.md` with `DONE` status markers, commit hash(es), exact verification gate counts (`npm test`, `test:schema`, `test:golden`), and any justified deviations from the plan.
+1. **Startup Context (Mandatory):** At the start of every engineering session, read **`PLAN.md`** AND **`docs/architecture-note.md`** unconditionally. When executing an active milestone (`M24`+), also read its `docs/milestone/m{NN}-session-planning/plan.md` and any prior `docs/milestone/m{NN}-session-{S}/report.md` files. Only open legacy archives (`docs/milestone/m01/`–`m22/` and completed `m23-session-*`) on demand when investigating historical context.
+2. **Planning Sessions (`docs/milestone/m{NN}-session-planning/`):** Record full pre-verified findings, probes, and detailed per-section implementation specs in `docs/milestone/m{NN}-session-planning/plan.md` (alongside any planning artifacts in that folder). In `PLAN.md`, keep only the compact milestone summary, **Confirmed Decisions**, and a flexible **Execution Split + Stop Conditions** checklist (sized to the milestone's needs) linking to the planning folder.
+3. **Pre-Verification Probes (Solver / Routing / Macro Work):** Before modifying layout, routing, or macro behavior, run read-only probes against the built `dist/` packages to confirm golden safety, edge cases, and assumptions.
+4. **Implementation Sessions (`docs/milestone/m{NN}-session-{S}/`):** Follow the current split's stop conditions in `PLAN.md`. Record probes, `Delivered` summary, justified deviations, doc-drift audit, and exact verification gate counts (`npm test`, `test:schema`, `test:golden`) in `docs/milestone/m{NN}-session-{S}/report.md` (preserving plan/execution insight, alongside any session artifacts), and mark that session `DONE` with its commit hash and report link in `PLAN.md`.
+5. **Milestone Completion Bookkeeping:** When a milestone's final session finishes (`DONE`):
+   - Hoist any new enduring architectural invariants, solver pass rules, or warning semantics into `docs/architecture-note.md` (and update `AGENTS.md` §4 if cross-cutting checklists changed).
+   - Collapse the finished milestone block in `PLAN.md` into a single row in the **Completed Milestone Index** linking to its `docs/milestone/` folders, and update the **Current Baseline** in `PLAN.md`.
 
 ---
 

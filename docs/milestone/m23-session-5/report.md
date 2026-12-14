@@ -1,0 +1,20 @@
+# Milestone-23 (Session 5) — Golden Reconciliation, Docs Sync & `v1.3.7` Release (`skills/universal-diagram/`, `docs/architecture-note.md`, `packages/opencode-plugin/`) [Session 5] | status: DONE
+
+> **Parent Milestone:** [`../m23-session-planning/plan.md`](../m23-session-planning/plan.md)
+
+**Commit:** `fc3fba4` (docs sync + `v1.3.7` release)
+
+**Delivered:** Re-verified all **12** goldens `12/12` byte-parity (`git status examples/` clean — **zero** diff; no regeneration and no PNG inspection required). Synced the `§5`-scoped docs: `skills/universal-diagram/references/udsg-spec.md` §4.B.7 (`AlignConstraint` now evaluates across `topological` / `track` / `cartesian` fields — authoritative `entityIds[0]` snap, Pass A before / Pass B after `wrapFreeGroupContainers` with recursive `free`-wrapper descendant translation, same-`fieldId` integrity requirement — plus the guarded disjoint-face `1 ↔ 1` cross-rank straightening); `docs/architecture-note.md` §6 item 2 (Pass 2 — `solveTopologicalField` post-Dagre `AlignConstraint` evaluation + `straightenTopologicalChains` with M22 `outwardMountOverhang`-inclusive `>= 48px` peer clearance and `K = 4` deterministic passes); `SKILL.md` Invariant 9 now notes `AlignConstraint` is authoritative in `topological` fields too (Invariant 7 was already mode-agnostic, so left unchanged). Bumped `1.3.6` → `1.3.7` across every `AGENTS.md` §4 touchpoint — root `package.json`, `package-lock.json` (root + `""` + the 8 `packages/*` workspace entries only; zero dependency/`"libc"` churn), all **8** `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts` (header-alignment test name + assertion), and both `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` assertions — and all **5** `skills/universal-diagram/` headers → `v1.3.7`. `UniversalDiagramSceneGraph.version` stays `"1.0.0"`. `npm run build` re-bundled `packages/opencode-plugin/` (`dist/*` + `skills/universal-diagram/` mirrors synced at `v1.3.7`); no solver/compiler/renderer behavior changes, no new macros or `LayoutWarningCode`s.
+
+**Gate (`v1.3.7`, all 12 goldens byte-identical):** `npm run build` ✅ · `npm run typecheck` ✅ · `npm test` **42 files / 402 tests** ✅ · `npm run test:schema` **1 file / 21 tests** ✅ · `npm run test:golden` **1 file / 12 tests** ✅ (`git status examples/` clean — all **12** goldens byte-identical).
+
+- **Golden verification:** Run the 12-golden check; confirm expected `12/12` byte-parity (or regenerate + visually inspect PNGs only for any explicitly approved diff).
+- **Docs sync (`AGENTS.md` §4):**
+  - `skills/universal-diagram/references/udsg-spec.md` §4.B.7 (`AlignConstraint`): document that `AlignConstraint` now evaluates across `topological`, `track`, and `cartesian` fields (authoritative snap, recursive `free`-container descendant translation, same-`fieldId` requirement), plus guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+  - `docs/architecture-note.md` §6 item 2 (`Pass 2`): document `solveTopologicalField` post-Dagre `AlignConstraint` evaluation (Pass A before / Pass B after `wrapFreeGroupContainers`) and guarded disjoint-face `1 ↔ 1` cross-rank straightening.
+  - Bump all **5** `skills/universal-diagram/` headers `v1.3.6` → `v1.3.7`.
+- **Release bump (`1.3.6` → `1.3.7`) & re-bundle:**
+  - Bump root `package.json`, `package-lock.json` (workspace entries only), all 8 `packages/*/package.json`, `.claude-plugin/plugin.json`, `packages/cli/udsg.ts` (`CLI_VERSION`), `packages/mcp-server/index.ts` (`MCP_SERVER_VERSION`), `packages/renderer/__tests__/skill-recipes.test.ts`, and `packages/opencode-plugin/__tests__/plugin-bundle.test.ts` (keeping `UniversalDiagramSceneGraph.version` at `"1.0.0"`).
+  - Run `npm run build && npm run typecheck && npm test && npm run test:schema && npm run test:golden` (**12** goldens green), mark `§5` and Milestone-23 `status: DONE` with commit hash(es) and exact counts.
+
+**Session Artifacts:** [`stress-test-v1.3.7/`](stress-test-v1.3.7/insight-v1.3.7.md)

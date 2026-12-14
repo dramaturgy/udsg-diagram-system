@@ -201,7 +201,7 @@ Themes live in `packages/tokens/themes/` and map `semanticRole` keys (`entity.pr
 ```text
 udsg-diagram-system/
 ├── .claude-plugin/            # Claude Code plugin manifest (plugin.json)
-├── docs/                      # Canonical architecture & solver specification
+├── docs/                      # Canonical architecture spec & per-milestone session archives (`docs/milestone/`)
 ├── skills/universal-diagram/  # Open Agent Skill (SKILL.md + reference catalogs + scripts)
 ├── packages/
 │   ├── schema/                # TypeScript types & JSON Schema (Draft 2020-12)
@@ -214,7 +214,7 @@ udsg-diagram-system/
 │   └── cli/                   # Standalone `udsg` CLI binary
 ├── examples/                  # Reference macros, compiled .udsg.json graphs & golden SVGs/PNGs
 ├── opencode.json              # OpenCode local MCP server configuration
-├── PLAN.md                    # Engineering roadmap & completed milestone log
+├── PLAN.md                    # Engineering roadmap, active milestone splits & completed index
 └── AGENTS.md                  # Universal instructions for AI coding agents
 
 ```
