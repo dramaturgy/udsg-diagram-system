@@ -21,7 +21,7 @@
 
 **Executor report (gist):** *"the solver correctly snapped the centers but flagged `REGION_OVERLAP` between `N2` and `N3` (Dagre centers `N1` over the sibling pair, so `N2` landed on top of `N3`); the added offset resolved it. A `DistributeConstraint` was tried first but is a no-op in `topological` fields, so it was removed."*
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P1-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 3 regions / 2 paths / 3 glyphs); final constraints = `align(N1, N2, x, center)` + `offset(N3 = N2 + dx:26)`.
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P1-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 3 regions / 2 paths / 3 glyphs); final constraints = `align(N1, N2, x, center)` + `offset(N3 = N2 + dx:26)`.
 
 **Re-verified in-repo** (read-only probe `/tmp/opencode/p1-check.mjs` against built `v1.3.7` `dist/`, three-way solve):
 
@@ -46,7 +46,7 @@
 
 **Executor report (gist):** built via `structure` macro + `patch_diagram` (Recipe-5 pattern); added `cst_offset_ui` (places `pkg_ui` below `pkg_core`) + `cst_align_pkg` (`align`, `entityIds: [pkg_ui, pkg_core]`, `x`, `center`). Reports `warnings: []`, whole `pkg_core` subtree moved `dx = −1.375`, port pin preserved; flags (1) a bare align overlaps the two packages (same Dagre rank) so an offset was needed first, and (2) `DistributeConstraint` inert in this field.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P2-package.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 9 regions / 0 paths / 6 glyphs); final constraints = `offset(pkg_ui = pkg_core + (0, 285))` + `align([pkg_ui, pkg_core], x, center)`.
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P2-package.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 9 regions / 0 paths / 6 glyphs); final constraints = `offset(pkg_ui = pkg_core + (0, 285))` + `align([pkg_ui, pkg_core], x, center)`.
 
 **Re-verified in-repo** (read-only probes `/tmp/opencode/p2-check*.mjs` against built `v1.3.7` `dist/`; absolute coords are per-solve — normalization shifts each scene):
 
@@ -74,7 +74,7 @@ Final AABBs reproduce the executor's table exactly. Rigid-translation deltas (fi
 
 **Executor report (gist):** built with the `structure` macro; labeled ports size to their text (~37–46px), so it patched `definition.width = 160` on both ports; chose field direction `RL` so the two named ports face each other; reports `path_u_to_v` `startPort: left` / `endPort: right`, **`bendCount: 0`**, **`warnings: []`**, ports facing across a **48px** lane (`v`'s right port ends at x=311.8, `u`'s left port starts at x=359.8). Also measured an alternative "ports facing away" arrangement at `bendCount: 4`.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P3-component.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 6 regions / 1 path / 6 glyphs); field `direction: "RL"`; the dependency `path_u_to_v` targets the **ports** (`reg_port_u_left` → `reg_port_v_right`); both port regions have `definition.width: 160`.
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P3-component.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 6 regions / 1 path / 6 glyphs); field `direction: "RL"`; the dependency `path_u_to_v` targets the **ports** (`reg_port_u_left` → `reg_port_v_right`); both port regions have `definition.width: 160`.
 
 **Re-verified in-repo** (read-only probes `/tmp/opencode/p3-check*.mjs` against built `v1.3.7` `dist/`):
 
@@ -103,7 +103,7 @@ Executor's numeric claims all reproduce: `startPort: left` / `endPort: right`, `
 
 **Executor report (gist):** rendered cleanly on the first pass (no cleanup patches); `check→backorder` `right → top` with `bendCount: 1`; `check→proceed` `bottom → top` with `bendCount: 0`; `warnings: []`.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P4-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 4 regions / 3 paths / 7 glyphs); `path_check_to_backorder.start.port = "right"`, `path_check_to_proceed.start.port = "bottom"` / `.end.port = "top"`.
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P4-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 4 regions / 3 paths / 7 glyphs); `path_check_to_backorder.start.port = "right"`, `path_check_to_proceed.start.port = "bottom"` / `.end.port = "top"`.
 
 **Re-verified in-repo** (read-only probes `/tmp/opencode/p4-check*.mjs` against built `v1.3.7` `dist/`):
 
@@ -130,7 +130,7 @@ Executor's numeric claims all reproduce: `startPort: left` / `endPort: right`, `
 
 **Executor report (gist):** baseline clean (`warnings: []`, `Idle → Processing` `bottom → top` at 0 bends); the single cross-field align was **rejected** with a `ReferentialIntegrityError` at `/operators/constraints/3/entityIds/1` naming both fieldIds; rejection was atomic (no `cst_align_idle_validate` in the sidecar, no re-render); listed correct same-field alternatives.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P5-state.{udsg.json,svg,png}` — `udsg validate` ✅ (2 fields / 3 regions / 1 path / 3 glyphs); `field_root` + nested `field_state_processing`; `reg_state_idle` / `reg_state_processing` in `field_root`, `reg_state_validate` in `field_state_processing`; constraints = **3** `contain` only (no align).
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P5-state.{udsg.json,svg,png}` — `udsg validate` ✅ (2 fields / 3 regions / 1 path / 3 glyphs); `field_root` + nested `field_state_processing`; `reg_state_idle` / `reg_state_processing` in `field_root`, `reg_state_validate` in `field_state_processing`; constraints = **3** `contain` only (no align).
 
 **Re-verified in-repo** (read-only probe `/tmp/opencode/p5-check.mjs` against built `v1.3.7` `dist/`):
 
@@ -154,7 +154,7 @@ Executor's numeric claims all reproduce: `startPort: left` / `endPort: right`, `
 
 **Executor report (gist):** made `b` the anchor (`entityIds: ["reg_b", "reg_a"]`, reading "aligning `a` **to** `b`"); after the patch both regions land at `x=32` (identical `centerX 52.075`) with `REGION_OVERLAP` (~1959.5px²) **and** a secondary `PATH_COLLINEAR_OVERLAP` (both `root→{a,b}` connectors share a trunk; `bendCount` rose to 2); baseline (no align) had distinct centers (`140.225` vs `52.075`) and `warnings: []`. Deliberately left the warnings as the requested diagnostic evidence.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P6-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 3 regions / 2 paths / 3 glyphs); `cst_align_ab_center` = `align([reg_b, reg_a], x, center)`.
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P6-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 3 regions / 2 paths / 3 glyphs); `cst_align_ab_center` = `align([reg_b, reg_a], x, center)`.
 
 **Re-verified in-repo** (read-only probe `/tmp/opencode/p6-check.mjs` against built `v1.3.7` `dist/`):
 
@@ -180,7 +180,7 @@ Reproduces the executor's table exactly (`x=32, y=128.8, w=40.15`, `centerX=52.0
 
 **Executor report (gist):** built 13 nodes / 16 edges; the **topological baseline mis-ranked the entry node into the middle** ("cycle-handling quirk from the two rework loops") with `PATH_COLLINEAR_OVERLAP` warnings, so it switched to **`track` / swimlane mode with `column` ordering** (3 lanes: Main Flow / Backorder Branch / Fraud Review Branch); then hit `SEGMENT_ON_BORDER` (the "out of stock" cross-lane edge hugged a lane divider) and patched that port; final is "warning-free", all `bendCount ≤ 2`. It added a terminal `Order Fulfilled` node.
 
-**Artifact:** `docs/stress-test/v1.3.7/diagrams/P7-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 16 regions / 16 paths / 26 glyphs); `mode: "track"`, `direction: "LR"`, 3 `zone.lane` tracks; constraints = 3 lane `track`s + 12 node `track`s + 1 `align` (`cst_align_column_8`) + 1 `distribute` (`cst_distribute_columns`).
+**Artifact:** `docs/milestone/m23-session-5/stress-test-v1.3.7/diagrams/P7-flowchart.{udsg.json,svg,png}` — `udsg validate` ✅ (1 field / 16 regions / 16 paths / 26 glyphs); `mode: "track"`, `direction: "LR"`, 3 `zone.lane` tracks; constraints = 3 lane `track`s + 12 node `track`s + 1 `align` (`cst_align_column_8`) + 1 `distribute` (`cst_distribute_columns`).
 
 **Re-verified in-repo** (read-only probe `/tmp/opencode/p7-check.mjs` against built `v1.3.7` `dist/`): **`warnings: []`**; all 16 edges' `startPort` / `endPort` / `bendCount` reproduce the executor's table **exactly**; total bends **11**, max **2**.
 

@@ -19,7 +19,7 @@ You are operating inside the **UDSG** repository—a domain-agnostic, token-driv
 
 - `PLAN.md` — Engineering roadmap, completed milestones (`DONE`), verified invariants, and active milestone plans.
 - `docs/architecture-note.md` — Canonical specification for the 4 atomic primitives, 2 relational operators, and 4-pass solver.
-- `docs/stress-test/` — External stress-test insights per shipped version with probe artifacts + session-log excerpts.
+- `docs/milestone/` — Per-milestone/session development notes, session logs, and stress-test results.
 - `packages/schema/` (`@udsg/schema`) — `udsg.types.ts`, `udsg.schema.json`, and `Ajv2020` `validator.ts`.
 - `packages/tokens/` (`@udsg/tokens`) — `token-resolver.ts`, `theme-catalog.ts`, `token.schema.json`, and 4 built-in themes (`blueprint-light`, `blueprint-dark`, `monochrome-print`, `sketch-whiteboard`).
 - `packages/compiler/` (`@udsg/compiler`) — `macro-compiler.ts`, `patch-engine.ts`, and domain macros (`flowchart`, `sequence`, `ring`, `tree`, `structure`, `usecase`, `activity`, `state`, `communication`, `timing`).
