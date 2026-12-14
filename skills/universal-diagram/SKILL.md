@@ -9,15 +9,22 @@ Generate diagrams by emitting **declarative semantic intent** — never raw `(x,
 
 ## 1. Core Invariants
 
-1. **Zero Spatial Math.** Never compute `(x, y)`, widths, heights, or Bézier control points. Use a **Macro** for standard diagrams, or **Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`) for custom layouts.
-2. **Token-Driven Styling Only.** Give every element a canonical `semanticRole` (e.g. `entity.primary`, `connector.async`); use `tokenOverrides` only when the user explicitly asks for a custom color/emphasis on one item.
-3. **Sidecar State Preservation (`.udsg.json`).** Every `<path>.svg` / `<path>.png` render relies on its companion `<path>.udsg.json`. To change an existing diagram, **patch that `.udsg.json`** (additive/local edits) instead of regenerating from scratch.
-4. **Strict MCP Tool & Repo Hygiene.** **NEVER** read repository source (`packages/`, `src/`, `node_modules/`), **NEVER** inspect `.opencode/`, and **NEVER** run `bash` / `node` / `python` scripts to build, validate, or edit JSON. Use only the UDSG MCP tools — `inspect_tokens`, `create_diagram`, `switch_theme`, `patch_diagram`: **at most 2 calls per turn** normally, **up to 3 calls per turn when resolving reported `warnings[]`** (batch related RFC 6902 ops into one `patch` array).
-5. **Inspect `layout` & `warnings[]` Telemetry (Never Read `.svg`).** Every `create_diagram` / `patch_diagram` / `switch_theme` response carries a compact `layout` summary (`regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`) and a top-level `warnings[]`. Verify geometry and target patches from that telemetry **instead of reading or grepping the rendered `.svg`**, and resolve every warning silently before presenting — the 10 codes and their fixes are in **§5**.
-6. **Prefer `port` Over `waypoints`.** Steer connectors declaratively with `start.port` / `end.port` (`"top" | "bottom" | "left" | "right" | "center" | "auto"`) — the solver picks deterministic, obstacle-aware cardinal ports. `waypoints` override only the auto route *between* the resolved ports and never move an endpoint off its port; reserve `waypoints` for targeted `patch_diagram` overrides **only after** positions settle. Prefer `port`, `AlignConstraint`, and `FlowchartNode.column`; never hand-author pixel routes.
-7. **Straighten `bendCount >= 2` Staircases with Alignment and Ports First.** Before `waypoints`, prefer `AlignConstraint`s (authoritative in `topological`, `track`, and `cartesian` fields) and explicit `start.port` / `end.port` locks in `patch_diagram`. `FlowchartNode.column` grouping is **all-or-none** (if any node sets `column`, every node must).
-8. **Circular Step & Milestone Badges.** For numbered step/milestone badges always use `shape: 'circle'` (`"shape": "circle"`) so they render 1:1, not stretched pills.
-9. **No Unsolicited Titles or Footers.** **NEVER** emit title headers, subtitles, captions, or legend footers unless the user explicitly asks.
+> **(ALWAYS)** = mandate · **(NEVER)** = hard prohibition · **(PREFER)** = default — deviate only with a stated reason. Ordered by priority: the top rules most often decide whether a diagram is correct.
+
+**Foundations** — build & edit correctly.
+1. **(ALWAYS) Zero Spatial Math.** Never compute `(x, y)`, widths, heights, or Bézier control points. Use a **Macro** for standard diagrams, or **Spatial Constraints** (`contain`, `track`, `anchor`, `interval`, `offset`, `distribute`, `align`, `hierarchy`, `mount`, `enclose`) for custom layouts.
+2. **(ALWAYS) Token-Driven Styling Only.** Give every element a canonical `semanticRole` (e.g. `entity.primary`, `connector.async`); use `tokenOverrides` only when the user explicitly asks for a custom color/emphasis on one item.
+3. **(ALWAYS) Sidecar State Preservation (`.udsg.json`).** Every `<path>.svg` / `<path>.png` render relies on its companion `<path>.udsg.json`. To change an existing diagram, **patch that `.udsg.json`** (additive/local edits) instead of regenerating from scratch.
+4. **(NEVER) Strict MCP Tool & Repo Hygiene.** **NEVER** read repository source (`packages/`, `src/`, `node_modules/`), **NEVER** inspect `.opencode/`, and **NEVER** run `bash` / `node` / `python` scripts to build, validate, or edit JSON. Use only the UDSG MCP tools — `inspect_tokens`, `create_diagram`, `switch_theme`, `patch_diagram`: **at most 2 calls per turn** normally, **up to 3 calls per turn when resolving reported `warnings[]`** (batch related RFC 6902 ops into one `patch` array).
+
+**Connector & layout quality** — make it read cleanly.
+5. **(ALWAYS) Inspect `layout` & `warnings[]` Telemetry (Never Read `.svg`).** Every `create_diagram` / `patch_diagram` / `switch_theme` response carries a compact `layout` summary (`regions`/`glyphs` AABBs + per-path `startPort`/`endPort`/`bendCount`) and a top-level `warnings[]`. Verify geometry and target patches from that telemetry **instead of reading or grepping the rendered `.svg`**, and resolve every warning silently before presenting — the 10 codes and their fixes are in **§5**.
+6. **(PREFER) Prefer `port` Over `waypoints`.** Steer connectors declaratively with `start.port` / `end.port` (`"top" | "bottom" | "left" | "right" | "center" | "auto"`) — the solver picks deterministic, obstacle-aware cardinal ports. `waypoints` override only the auto route *between* the resolved ports and never move an endpoint off its port; reserve `waypoints` for targeted `patch_diagram` overrides **only after** positions settle. Prefer `port`, `AlignConstraint`, and `FlowchartNode.column`; never hand-author pixel routes.
+7. **(PREFER) Straighten `bendCount >= 2` Staircases with Alignment and Ports First.** Before `waypoints`, prefer `AlignConstraint`s (authoritative in `topological`, `track`, and `cartesian` fields) and explicit `start.port` / `end.port` locks in `patch_diagram`. `FlowchartNode.column` grouping is **all-or-none** (if any node sets `column`, every node must).
+
+**Output hygiene** — ship only what was asked.
+8. **(PREFER) Circular Step & Milestone Badges.** For numbered step/milestone badges always use `shape: 'circle'` (`"shape": "circle"`) so they render 1:1, not stretched pills.
+9. **(NEVER) No Unsolicited Titles or Footers.** **NEVER** emit title headers, subtitles, captions, or legend footers unless the user explicitly asks.
 
 ## 2. Collaborative Co-Design Workflow
 
@@ -33,7 +40,7 @@ Fix a shared vocabulary of short IDs (`L1`..`Ln` containers/lanes, `N1`..`Nn` no
 ### Stage 2 — Render a clean baseline
 1. **Build:** a **Macro JSON** payload per `references/macros-catalog.md`, or a **UDSG Scene Graph** per `references/udsg-recipes.md` + `references/udsg-spec.md`, keeping the Stage 1 IDs; map elements to `references/semantic-roles.md`.
 2. **Compile & solve:** `create_diagram` with `{ input, outputPath, themeId: "blueprint-light", formats: ["svg", "png"] }`.
-3. **Clean silently:** inspect `layout` + `warnings[]`; resolve any warning or avoidable `bendCount >= 2` staircase with **up to 2 batched `patch_diagram` calls** *before* presenting (fixes per **§5**).
+3. **Clean silently, then stop.** Inspect `layout` + `warnings[]`; resolve warnings and avoidable `bendCount >= 2` staircases with **up to 2 batched `patch_diagram` calls** (fixes per **§5**). **If warnings persist after that budget, present the draft anyway and state the remaining warning(s) and what you tried** — do not keep patching.
 4. **Present:** the PNG plus the updated **Connections / Layout** table (resolved `Ports` / `Bends` from `layout`), with 2–3 ID-referenced polish options.
 
 ### Stage 3 — Refine (`patch_diagram` / `switch_theme`)
@@ -95,7 +102,7 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 
 ## 5. Layout Warnings & Remedies
 
-`warnings[]` entries are non-fatal diagnostics. Resolve each silently with a targeted `patch_diagram` (never read the `.svg`); full field rules are in `references/udsg-spec.md` §5.
+`warnings[]` entries are non-fatal diagnostics. Resolve each silently with a targeted `patch_diagram` (never read the `.svg`); fix the highest-impact ones first, and if the 2–3-call turn budget can't clear one, present the draft and report it rather than looping. Full field rules are in `references/udsg-spec.md` §5.
 
 | Code | Remedy |
 | :--- | :--- |
@@ -110,7 +117,18 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 | `SHORT_SEGMENT` | Widen node/lane spacing or adjust `start.port` / `end.port`. |
 | `REGION_OVERLAP` | Two peer `Region`s intersect (overlap `> 1px²`). **An authored `AlignConstraint` can *cause* this** — it always snaps, so aligning a same-rank sibling onto a centered anchor collides, and the stack then drives collateral routing warnings (e.g. `PATH_COLLINEAR_OVERLAP`). Fix the *cause*, not the align: give the cards a rank/containment relationship first (edge, `contain`, or `track` lane), add a separating `OffsetConstraint` **after** the align, widen padding/gaps, shorten labels, or switch to a `ring`/polar layout. Containment (`contain`, nested `Field`s), `derived`/`boundary_driven` (Venn) Regions, mount-straddle ports, and single-zone groupings are exempt. See `references/quality-playbook.md` (`F1·C3`). |
 
-## 6. Reference Map
+## 6. Anti-Patterns
+
+- **Reading or grepping the rendered `.svg`** for geometry — use the `layout` / `warnings[]` telemetry instead (Invariant 5).
+- **Hand-authoring `waypoints` / pixel routes** on the first render — steer with `port` / `AlignConstraint` / `column`; pin `waypoints` only after positions settle.
+- **Regenerating a diagram from scratch** for a small edit — patch the existing `.udsg.json`.
+- **Adding unsolicited title / footer chrome.**
+- **Reaching for a constraint in a field mode where it silently no-ops** — `distribute` in `topological`, `align` in `polar`, `track` outside `track`/`polar` (see §4).
+- **Silencing a warning by deleting its cause** — e.g. dropping an `AlignConstraint` to clear a `REGION_OVERLAP`; fix the rank/containment instead (see §5).
+- **Looping past the turn budget** to chase the last warning — present the draft and report it.
+- **Unbounded label text** in a dense scene — set `maxWidth` (and shorten) so labels don't clip or overlap.
+
+## 7. Reference Map
 
 - `references/macros-catalog.md` — exact JSON schemas for all 10 built-in macros + non-macro domain compositions.
 - `references/udsg-spec.md` — scene-graph spec: 4 primitives, 2 operators, field-mode applicability matrix, warning table.
@@ -120,7 +138,7 @@ Load `references/semantic-roles.md` (tokens), `references/udsg-spec.md` (solver 
 - `references/corpus/` — canonical `warnings: []` reference scene graphs + SVGs (worked examples).
 - `references/clean-room-eval.md` — a harness-agnostic rubric + methodology for judging a diagram against the quality bar.
 
-## 7. Pre-Delivery Checklist
+## 8. Pre-Delivery Checklist
 
 1. **Artifacts exist.** `create_diagram` / `patch_diagram` succeeded without schema errors and wrote `<name>.svg`, `<name>.png`, and `<name>.udsg.json`.
 2. **Telemetry first, PNG second.** Inspect the `layout` summary and top-level `warnings[]` — never read or grep the rendered `.svg`. Confirm `warnings: []`, then check the PNG for zero text clipping, clean routing, no title/footer chrome, and `shape: 'circle'` on numbered badges. Verify composition, not just the count: `ring` diagrams need evenly spaced cards (equal-gap) joined by co-circular arcs, satellites clear of the ring, and no overlapping peers.

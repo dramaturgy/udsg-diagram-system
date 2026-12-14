@@ -316,11 +316,23 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toContain("## 3. Roles, Shapes & Visual Idioms");
     expect(skillMd).toContain("## 4. Solver Gotchas");
     expect(skillMd).toContain("## 5. Layout Warnings & Remedies");
-    expect(skillMd).toContain("## 6. Reference Map");
-    expect(skillMd).toContain("## 7. Pre-Delivery Checklist");
-    // Invariant 8 keeps the *rule* and defers the catalog to its own section
+    expect(skillMd).toContain("## 6. Anti-Patterns");
+    expect(skillMd).toContain("## 7. Reference Map");
+    expect(skillMd).toContain("## 8. Pre-Delivery Checklist");
+    // The telemetry invariant keeps the *rule* and defers the catalog to its section
     expect(skillMd).toContain(
       "the 10 codes and their fixes are in **§5**"
+    );
+    // Invariants are grouped by priority bucket with explicit strength labels
+    expect(skillMd).toContain("**Foundations**");
+    expect(skillMd).toContain("**Connector & layout quality**");
+    expect(skillMd).toContain("**Output hygiene**");
+    expect(skillMd).toContain("**(ALWAYS)**");
+    expect(skillMd).toContain("**(NEVER)**");
+    expect(skillMd).toContain("**(PREFER)**");
+    // The cleanup loop is bounded — present and report if the budget can't clear it
+    expect(skillMd).toMatch(
+      /If warnings persist after that budget, present the draft/i
     );
     expect(skillMd).toMatch(/before\*\* `align` and `free`-container wrapping/i);
     expect(skillMd).toContain("*transient* reference position");
