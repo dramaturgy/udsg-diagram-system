@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 543.93 480.8" width="543.93" height="480.8">
+  <rect id="canvas_bg" x="0" y="0" width="543.93" height="480.8" fill="#F8FAFC"/>
+  <path id="path_spoke0" d="M 270 224.4 L 270 136.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_spoke1" d="M 270 224.4 L 374 240.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_spoke2" d="M 270 224.4 L 270 304.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_spoke3" d="M 270 224.4 L 206 240.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_d0" d="M 270 136.4 L 374 240.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_d1" d="M 374 240.4 L 270 304.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_d2" d="M 270 304.4 L 206 240.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="path_d3" d="M 206 240.4 L 270 136.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="reg_radar_series" d="M 270 136.4 L 374 240.4 L 270 304.4 L 206 240.4 Z" fill-rule="evenodd" fill="#10B981" fill-opacity="0.25" stroke="#047857" stroke-width="2" stroke-linejoin="round"/>
+  <circle id="reg_hub" cx="270" cy="224.4" r="23" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <circle id="reg_v0" cx="270" cy="136.4" r="7" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <circle id="reg_v1" cx="374" cy="240.4" r="7" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <circle id="reg_v2" cx="270" cy="304.4" r="7" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <circle id="reg_v3" cx="206" cy="240.4" r="7" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <text id="g_ax0" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="270" y="45.3">Latency</tspan></text>
+  <text id="g_ax1" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="470.01" y="245.3">Throughput</tspan></text>
+  <text id="g_ax2" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="270" y="445.3">Cost</tspan></text>
+  <text id="g_ax3" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="70" y="245.3">Reliability</tspan></text>
+  <text id="g_hub" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="270" y="229.3">Core</tspan></text>
+</svg>

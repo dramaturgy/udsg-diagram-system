@@ -202,6 +202,22 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
         readFileSync(resolve(canonicalSkillDir, rel), "utf8")
       );
     }
+
+    // M24-S3 — every reference-corpus artifact (the index plus each per-entry
+    // `.udsg.json` / `.svg`) is bundled byte-identically. Directory-driven, so a
+    // newly added corpus file is auto-checked without editing this list.
+    const corpusDir = resolve(canonicalSkillDir, "references/corpus");
+    for (const corpusFile of readdirSync(corpusDir).sort()) {
+      const rel = `references/corpus/${corpusFile}`;
+      const bundledCorpus = resolve(bundledSkillDir, rel);
+      expect(existsSync(bundledCorpus)).toBe(true);
+      expect(
+        Buffer.compare(
+          readFileSync(bundledCorpus),
+          readFileSync(resolve(canonicalSkillDir, rel))
+        )
+      ).toBe(0);
+    }
   });
 
   it("registers bundled MCP server and universal-diagram skill in both OpenCode V2 (setup) and V1 (server/config)", async () => {
@@ -350,6 +366,97 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
       expect(dims.height).toBeGreaterThan(0);
       expect(Buffer.compare(pngBytes, expectedPng)).toBe(0);
       expect(Buffer.compare(readFileSync(pngPath), expectedPng)).toBe(0);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("runs an out-of-tree create_diagram → layout telemetry → patch_diagram workflow from an isolated /tmp workdir", async () => {
+    const isolatedWorkdir = createIsolatedTmpDir("udsg-mcp-workflow-");
+
+    // Fixed macro input whose routed bend counts are deterministic on the frozen dist.
+    const swimlaneMacro = {
+      macro: "flowchart",
+      themeId: "blueprint-light",
+      direction: "LR",
+      lanes: [
+        { id: "customer", label: "Customer" },
+        { id: "fulfilment", label: "Fulfilment" },
+      ],
+      nodes: [
+        { id: "order", label: "Place Order", laneId: "customer", semanticRole: "entity.accent", column: 0 },
+        { id: "validate", label: "Validate Stock", laneId: "fulfilment", column: 1 },
+        { id: "ship", label: "Ship Order", laneId: "fulfilment", column: 2 },
+        { id: "notify", label: "Notify Customer", laneId: "customer", column: 3 },
+      ],
+      edges: [
+        { from: "order", to: "validate", label: "submit" },
+        { from: "validate", to: "ship" },
+        { from: "ship", to: "notify", label: "tracking" },
+      ],
+    };
+    const expectedBendCounts: Record<string, number> = {
+      path_order_to_validate: 1,
+      path_validate_to_ship: 0,
+      path_ship_to_notify: 1,
+    };
+    const bendCountsOf = (metadata: Record<string, unknown>): Record<string, number> => {
+      const layout = metadata.layout as {
+        paths: Record<string, { bendCount: number }>;
+      };
+      return Object.fromEntries(
+        Object.entries(layout.paths).map(([id, summary]) => [id, summary.bendCount])
+      );
+    };
+
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [DIST_MCP_SERVER_JS],
+      cwd: isolatedWorkdir,
+      stderr: "pipe",
+    });
+    const client = new Client({
+      name: "out-of-tree-workflow-client",
+      version: "1.0.0",
+    });
+
+    await client.connect(transport);
+    try {
+      const createRes = (await client.callTool({
+        name: "create_diagram",
+        arguments: {
+          input: swimlaneMacro,
+          outputPath: "workflow/swimlane",
+          formats: ["svg", "png"],
+        },
+      })) as CallToolResult;
+      const { metadata } = extractMcpDiagramArtifacts(createRes);
+
+      // `layout` telemetry is consumed directly; `warnings[]` must be clean.
+      expect(metadata.warnings).toEqual([]);
+      expect(bendCountsOf(metadata)).toEqual(expectedBendCounts);
+
+      const udsgPath = resolve(isolatedWorkdir, "workflow/swimlane.udsg.json");
+      expect(existsSync(udsgPath)).toBe(true);
+
+      // A geometry-neutral patch re-solves cleanly with identical bend counts.
+      const patchRes = (await client.callTool({
+        name: "patch_diagram",
+        arguments: {
+          udsgPath,
+          patch: [
+            {
+              op: "add",
+              path: "/entities/regions/reg_ship/tokenOverrides",
+              value: { fill: "{primitives.color.rose.50}" },
+            },
+          ],
+          formats: ["svg", "png"],
+        },
+      })) as CallToolResult;
+      const { metadata: patchedMetadata } = extractMcpDiagramArtifacts(patchRes);
+      expect(patchedMetadata.warnings).toEqual([]);
+      expect(bendCountsOf(patchedMetadata)).toEqual(expectedBendCounts);
     } finally {
       await client.close();
     }

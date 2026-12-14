@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 364.94 445.2" width="364.94" height="445.2">
+  <defs>
+    <marker id="marker_arrow_filled_end_8_1p5_hex_334155" viewBox="0 0 8 8" refX="7.33" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 0.96 L 8 4 L 0 7.04 Z" fill="#334155" stroke="none"/></marker>
+  </defs>
+  <rect id="canvas_bg" x="0" y="0" width="364.94" height="445.2" fill="#F8FAFC"/>
+  <path id="path_auth_to_decision" d="M 184.51 177.6 L 184.51 225.6" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_decision_to_deny" d="M 287 258.4 L 271.75 258.4 L 271.75 364.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_decision_to_grant" d="M 140.89 277.24 L 140.89 364.4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <path id="path_request_to_auth" d="M 184.51 80.8 L 184.51 128.8" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#marker_arrow_filled_end_8_1p5_hex_334155)"/>
+  <rect id="reg_auth" x="120.03" y="128.8" width="128.97" height="48.8" rx="8" ry="8" fill="#FFFFFF" stroke="#334155" stroke-width="1.5"/>
+  <path id="reg_decision" d="M 184.51 225.6 L 287 258.4 L 184.51 291.2 L 82.02 258.4 Z" fill-rule="evenodd" fill="#FFFFFF" stroke="#334155" stroke-width="1.5" stroke-linejoin="round"/>
+  <rect id="reg_deny" x="210.55" y="364.4" width="122.4" height="48.8" rx="8" ry="8" fill="#FFF1F2" stroke="#F43F5E" stroke-width="1.5"/>
+  <rect id="reg_grant" x="32" y="364.4" width="130.55" height="48.8" rx="8" ry="8" fill="#ECFDF5" stroke="#10B981" stroke-width="1.5"/>
+  <rect id="reg_request" x="111.08" y="32" width="146.86" height="48.8" rx="8" ry="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2"/>
+  <text id="glyph_auth" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="184.52" y="158.1">Authenticate</tspan></text>
+  <text id="glyph_decision" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="184.52" y="263.3">Authorized?</tspan></text>
+  <text id="glyph_deny" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="271.75" y="393.7">Deny Access</tspan></text>
+  <text id="glyph_grant" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="97.28" y="393.7">Grant Access</tspan></text>
+  <text id="glyph_request" font-family="Inter, Inter 18pt, -apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="middle"><tspan x="184.51" y="61.3">Access Request</tspan></text>
+  <g id="glyph_edge_decision_to_deny" data-glyph="edge-label"><rect x="275.75" y="295.17" width="21.42" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="286.46" y="307.62">no</tspan></text></g>
+  <g id="glyph_edge_decision_to_grant" data-glyph="edge-label"><rect x="144.89" y="312.22" width="28.13" height="17.2" rx="4" ry="4" fill="#F8FAFC" stroke="none"/><text font-family="JetBrains Mono, Fira Code, monospace" font-size="11" font-weight="500" fill="#334155" text-anchor="middle"><tspan x="158.95" y="324.67">yes</tspan></text></g>
+</svg>

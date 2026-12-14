@@ -25,6 +25,8 @@ const PLAYBOOK_MD_PATH = resolve(
   SKILL_DIR,
   "references/quality-playbook.md"
 );
+const CORPUS_DIR = resolve(SKILL_DIR, "references/corpus");
+const CORPUS_README_PATH = resolve(CORPUS_DIR, "README.md");
 
 // M24-S2 Additional Scope — each recipe is its own file under `references/recipes/`;
 // `references/udsg-recipes.md` is the stamped index that links to them.
@@ -769,5 +771,68 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     expect(skillMd).toMatch(/`AlignConstraint` can \*cause\* this/i);
     expect(skillMd).toMatch(/collateral routing warnings/i);
     expect(skillMd).toContain("PATH_COLLINEAR_OVERLAP");
+  });
+
+  // ---------------------------------------------------------------------------
+  // M24 §3 — shipped reference corpus: byte-reproducible canonical artifacts +
+  // an unstamped index that resolves the quality playbook's worked examples.
+  // ---------------------------------------------------------------------------
+
+  it("reproduces every reference-corpus scene graph byte-for-byte with zero warnings", () => {
+    const slugs = readdirSync(CORPUS_DIR)
+      .filter((name) => name.endsWith(".udsg.json"))
+      .map((name) => name.replace(/\.udsg\.json$/, ""))
+      .sort();
+    // Coverage floor: the corpus spans the family spine (macro + non-macro kinds).
+    expect(slugs.length).toBeGreaterThanOrEqual(10);
+
+    for (const slug of slugs) {
+      const graph = JSON.parse(
+        readFileSync(resolve(CORPUS_DIR, `${slug}.udsg.json`), "utf8")
+      ) as UniversalDiagramSceneGraph;
+
+      // Canonical sidecar contract.
+      expect(graph.version).toBe("1.0.0");
+      assertValidSceneGraph(graph);
+      assertReferentialIntegrity(graph);
+
+      const resolver = new DesignTokenResolver(
+        loadThemeDictionary(graph.themeId)
+      );
+      const solved = solveSceneGraph(graph, resolver);
+      expect(solved.warnings).toEqual([]);
+
+      // The shipped `.svg` is exactly what re-solving + rendering produces.
+      const shippedSvg = readFileSync(resolve(CORPUS_DIR, `${slug}.svg`), "utf8");
+      expect(renderSvg(solved)).toBe(shippedSvg);
+    }
+  });
+
+  it("ships an unstamped corpus index that resolves the playbook's worked examples", () => {
+    const indexMd = readFileSync(CORPUS_README_PATH, "utf8");
+
+    // The index is a distributed, user-facing artifact: no release version header.
+    expect(indexMd).not.toMatch(/`v\d+\.\d+\.\d+`/);
+
+    // Every corpus artifact is linked from the index.
+    for (const name of readdirSync(CORPUS_DIR).filter((n) =>
+      n.endsWith(".udsg.json")
+    )) {
+      expect(indexMd).toContain(name);
+    }
+
+    // Hard coverage floor: the diagram kinds the quality playbook points at must
+    // all resolve to a shipped entry.
+    for (const slug of [
+      "swimlane",
+      "flowchart",
+      "radar",
+      "ring",
+      "class-model",
+      "component-model",
+      "uml-state",
+    ]) {
+      expect(indexMd).toContain(slug);
+    }
   });
 });

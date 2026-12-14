@@ -138,6 +138,13 @@ async function buildPluginPackage() {
     );
   }
 
+  const expectedCorpusProbe = resolve(SKILL_DEST_DIR, "references/corpus/README.md");
+  if (!existsSync(expectedCorpusProbe)) {
+    throw new Error(
+      `[opencode-plugin-udsg] Missing bundled reference corpus after copy: ${expectedCorpusProbe}`
+    );
+  }
+
   for (const bundlePath of [pluginIndexOutfile, mcpOutfile, cliOutfile]) {
     const code = readFileSync(bundlePath, "utf8");
     if (/from\s+["']@udsg\//.test(code) || /import\(["']@udsg\//.test(code)) {
