@@ -177,6 +177,7 @@ describe("Distributable OpenCode Plugin Package (opencode-plugin-udsg)", () => {
     const canonicalSkillDir = resolve(REPO_ROOT, "skills/universal-diagram");
     for (const relSkillAsset of [
       "SKILL.md",
+      "references/clean-room-eval.md",
       "references/macros-catalog.md",
       "references/quality-playbook.md",
       "references/semantic-roles.md",

@@ -27,6 +27,10 @@ const PLAYBOOK_MD_PATH = resolve(
 );
 const CORPUS_DIR = resolve(SKILL_DIR, "references/corpus");
 const CORPUS_README_PATH = resolve(CORPUS_DIR, "README.md");
+const CLEAN_ROOM_EVAL_PATH = resolve(
+  SKILL_DIR,
+  "references/clean-room-eval.md"
+);
 
 // M24-S2 Additional Scope — each recipe is its own file under `references/recipes/`;
 // `references/udsg-recipes.md` is the stamped index that links to them.
@@ -51,6 +55,78 @@ function extractJsonBlocks(markdown: string): unknown[] {
     blocks.push(JSON.parse(match[1]!));
   }
   return blocks;
+}
+
+// ---------------------------------------------------------------------------
+// M24 §4 — closed-surface enumeration (source of truth → shipped docs parity).
+// These read the schema/compiler/token sources directly so a new member cannot
+// be added to the engine without a shipped-doc reference (and vice versa).
+// ---------------------------------------------------------------------------
+
+/** Reads a repo-relative source file as text. */
+function readRepoSource(relPath: string): string {
+  return readFileSync(resolve(REPO_ROOT, relPath), "utf8");
+}
+
+/** String-literal members of a TypeScript string-union type alias. */
+function stringUnionMembers(src: string, alias: string): string[] {
+  const match = src.match(new RegExp(`export type ${alias}\\s*=([\\s\\S]*?);`));
+  if (!match) throw new Error(`Union "${alias}" not found in source`);
+  return [...match[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/** The parametric `Region` shape union from `RegionDefinition`. */
+function parametricShapeMembers(src: string): string[] {
+  const match = src.match(/shape:\s*((?:\s*\|\s*"[^"]+")+)\s*;/);
+  if (!match) throw new Error("Parametric shape union not found in source");
+  return [...match[1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/** The `type` discriminant of every member of the `SpatialConstraint` union. */
+function constraintTypeMembers(src: string): string[] {
+  const union = src.match(/export type SpatialConstraint\s*=([\s\S]*?);/);
+  if (!union) throw new Error("SpatialConstraint union not found in source");
+  const interfaceNames = [...union[1]!.matchAll(/(\w+Constraint)/g)].map(
+    (m) => m[1]!
+  );
+  return interfaceNames.map((name) => {
+    const body = src.match(
+      new RegExp(`export interface ${name} \\{[\\s\\S]*?type: "([^"]+)"`)
+    );
+    if (!body) throw new Error(`Discriminant for "${name}" not found in source`);
+    return body[1]!;
+  });
+}
+
+/** The macro names accepted by the compiler's `isMacroInput` guard. */
+function macroNameMembers(src: string): string[] {
+  const guard = src.match(
+    /export function isMacroInput[\s\S]*?return \(([\s\S]*?)\);/
+  );
+  if (!guard) throw new Error("isMacroInput guard not found in source");
+  return [...guard[1]!.matchAll(/macro === "([^"]+)"/g)].map((m) => m[1]!);
+}
+
+/** Every markdown file under the shipped skill tree, concatenated. */
+function readShippedSkillDocs(): string {
+  const docs: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".md")) docs.push(readFileSync(full, "utf8"));
+    }
+  };
+  walk(SKILL_DIR);
+  return docs.join("\n");
+}
+
+/** Whether `haystack` references `member` as a standalone token. */
+function referencesToken(haystack: string, member: string): boolean {
+  const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^A-Za-z0-9_])${escaped}([^A-Za-z0-9_]|$)`).test(
+    haystack
+  );
 }
 
 describe("Skill References, Guardrails & Parametric Circle Badges", () => {
@@ -833,6 +909,149 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       "uml-state",
     ]) {
       expect(indexMd).toContain(slug);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // M24 §4 — gating 1:1 skill↔schema parity (Decision 4 / Acceptance (b)):
+  // enumerate the closed surface from the schema/compiler/token source of truth
+  // and assert every member is referenced across the shipped skill docs, so no
+  // closed-surface concept can silently vanish from the distributed artifact.
+  // ---------------------------------------------------------------------------
+  it("enforces 1:1 skill↔schema parity across the closed surface (macros, constraints, field modes, shapes, markers, warnings, themes)", () => {
+    const schemaSrc = readRepoSource("packages/schema/udsg.types.ts");
+    const diagnosticsSrc = readRepoSource("packages/solver/diagnostics.ts");
+    const compilerSrc = readRepoSource("packages/compiler/macro-compiler.ts");
+    const themeSrc = readRepoSource("packages/tokens/theme-catalog.ts");
+
+    const surface: Record<string, { members: string[]; expected: number }> = {
+      macros: { members: macroNameMembers(compilerSrc), expected: 10 },
+      constraints: { members: constraintTypeMembers(schemaSrc), expected: 10 },
+      "field modes": {
+        members: stringUnionMembers(schemaSrc, "FieldMode"),
+        expected: 4,
+      },
+      "region shapes": {
+        members: parametricShapeMembers(schemaSrc),
+        expected: 9,
+      },
+      markers: {
+        members: stringUnionMembers(schemaSrc, "MarkerType"),
+        expected: 9,
+      },
+      "warning codes": {
+        members: stringUnionMembers(diagnosticsSrc, "LayoutWarningCode"),
+        expected: 10,
+      },
+      themes: {
+        members: stringUnionMembers(themeSrc, "BuiltInThemeId"),
+        expected: 4,
+      },
+    };
+
+    const docs = readShippedSkillDocs();
+
+    for (const [label, { members, expected }] of Object.entries(surface)) {
+      // The enumeration is non-empty, unique, and matches the closed-surface size.
+      expect(members.length, `${label}: count`).toBe(expected);
+      expect(new Set(members).size, `${label}: uniqueness`).toBe(expected);
+      for (const member of members) {
+        expect(
+          referencesToken(docs, member),
+          `${label}: "${member}" is not referenced in the shipped skill docs`
+        ).toBe(true);
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // M24 §4 — shipped clean-room rubric: doc coverage + external-user contract.
+  // The doc is intentionally UNSTAMPED (never added to the version-alignment
+  // test) and must carry no repo paths, solver symbols, probe ids, or process
+  // labels (AGENTS.md §1 item 5 / §5).
+  // ---------------------------------------------------------------------------
+  it("ships a harness-agnostic clean-room rubric (scoring dimensions + Family × Concern matrix + tiered suite) with no internal leakage", () => {
+    const evalMd = readFileSync(CLEAN_ROOM_EVAL_PATH, "utf8");
+
+    // The rubric measures artifact quality AND economy/discoverability.
+    expect(evalMd).toMatch(/Artifact quality/i);
+    expect(evalMd).toMatch(/Economy & discoverability/i);
+
+    // The five scoring dimensions (D1–D5), including the two objective economy dims.
+    for (const dim of ["**D1**", "**D2**", "**D3**", "**D4**", "**D5**"]) {
+      expect(evalMd).toContain(dim);
+    }
+    expect(evalMd).toMatch(/turns-to-clean-baseline/i);
+    expect(evalMd).toMatch(/patch_diagram.*count/i);
+    expect(evalMd).toMatch(/blind spot/i);
+
+    // The two-axis Family × Concern coverage matrix (same axes as the playbook).
+    expect(evalMd).toContain("family/*");
+    expect(evalMd).toContain("concern/*");
+    for (const family of ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9"]) {
+      expect(evalMd).toContain(`\`${family}\``);
+    }
+    for (const concern of ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]) {
+      expect(evalMd).toContain(`\`${concern}\``);
+    }
+
+    // The tiered suite + discoverability probes + a fixed regression anchor.
+    for (const tier of ["Tier 1", "Tier 2", "Tier 3"]) {
+      expect(evalMd).toContain(tier);
+    }
+    expect(evalMd).toMatch(/Discoverability probes/i);
+    expect(evalMd).toMatch(/Regression anchor/i);
+
+    // The clean-room interface is the four tools + SKILL.md only.
+    for (const tool of [
+      "create_diagram",
+      "patch_diagram",
+      "switch_theme",
+      "inspect_tokens",
+    ]) {
+      expect(evalMd).toContain(tool);
+    }
+
+    // Below-bar results / blind spots are recorded, never silently dropped.
+    expect(evalMd).toMatch(/never a silent hole/i);
+
+    // AGENTS.md §5 external-user contract: no release version, internal repo path,
+    // solver symbol, probe id, or process/schedule label.
+    for (const banned of [
+      "v1.3.7",
+      "v1.4.0",
+      "packages/",
+      "docs/",
+      "examples/",
+      "solveTopologicalField",
+      "solveTrackField",
+      "solveCartesianField",
+      "solvePolarField",
+      "evaluateField",
+      "straightenTopologicalChains",
+      "wrapFreeGroupContainers",
+      "assertReferentialIntegrity",
+      "ReferentialIntegrityError",
+      "P1.",
+      "P2.",
+      "P3.",
+      "P4.",
+      "P5.",
+      "P6.",
+      "P7.",
+      "materialized",
+      "battery",
+      "stress-test",
+      "milestone",
+      "out-of-repo",
+      "code-inspection",
+      "AGENTS.md",
+      "architecture-note",
+      "seed",
+      "Dagre",
+      "byte-identical",
+    ]) {
+      expect(evalMd).not.toContain(banned);
     }
   });
 });
