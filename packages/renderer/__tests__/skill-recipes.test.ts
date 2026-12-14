@@ -235,6 +235,14 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
     }
   });
 
+  // M24 §2 — recipes carry a transferable *why* (governing rule / avoided failure),
+  // not just literals: exactly one `**Why:**` marker per recipe (17 recipes).
+  it("annotates every recipe in references/udsg-recipes.md with a rationale (`**Why:**`) marker", () => {
+    const recipesMd = readFileSync(RECIPES_MD_PATH, "utf8");
+    const whyMarkers = (recipesMd.match(/\*\*Why:\*\*/g) ?? []).length;
+    expect(whyMarkers).toBe(17);
+  });
+
   it("enforces token-efficiency and visual guardrails in SKILL.md", () => {
     const skillMd = readFileSync(SKILL_MD_PATH, "utf8");
 

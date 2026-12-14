@@ -6,6 +6,8 @@ Use these compact, schema-valid `UniversalDiagramSceneGraph` (`version: "1.0.0"`
 
 ## 1. Polar Rings, Radial Mindmaps & Cyclic Pipelines
 
+**Why:** A cyclic process is an angular distribution wrapped around a radial axis, so the stages belong in one shared `polar` field rather than hand-placed around a circle. Because same-radius stages sit on a single circle, a connector that leaves its ports unset can be routed *along* that circle, so the arrowhead rides the ring's tangent instead of cutting the chord through the middle. Pinning the hub to a zero-radius inner track and the spokes to one outer track is what keeps the hub centered while the spokes stay evenly spaced.
+
 ### 1A. Circular Process Ring & Outer Satellite (`ring` macro; raw-`polar` fallback)
 
 **Preferred — the `ring` macro** composes an evenly spaced ring of numbered stage cards joined by **co-circular** connectors (each `arc` is clipped exactly at the shared solved circle, so arrowheads follow the ring tangent straight into the next card) plus optional outer **satellite** zones attached to one or more stages. Omit `ringRadius` for an auto tight non-overlapping ring; supply it for a fixed radius. See `references/macros-catalog.md` for the full schema.
@@ -237,6 +239,8 @@ Pin the central hub to a zero-radius inner track (`size: 0`, `alignInTrack: "sta
 
 ## 2. Flush `track` Swimlanes & 2D Matrices
 
+**Why:** A matrix is a `track` field read on two axes, so a cell is placed by its row and column track instead of by coordinates. Two bands may share an edge because the `zone.lane` role marks them as one grouped surface rather than free-standing cards, so the gap that normally separates cards is dropped between boundary bands; a rotated header is attached to its band (not contained by it) so it stays clear of the band's own content.
+
 Pin row/column bands with `semanticRole: "zone.lane"` and `alignInTrack: "stretch"` (which stacks adjacent bands flush with zero gap), attach rotated vertical row headers (`rotation: -90`), and place items at `(x, y)` track intersections:
 
 ```json
@@ -324,6 +328,8 @@ Pin row/column bands with `semanticRole: "zone.lane"` and `alignInTrack: "stretc
 
 ## 3. `cartesian` Pyramids & Sloped `trapezoid` Tiers
 
+**Why:** A pyramid is one silhouette whose width shrinks tier by tier. Expressing each tier's taper as a ratio makes its sloped edges meet the tier above, and centering the whole stack on one axis is what keeps the left and right slopes collinear — so the shape is described by its proportions, not by drawing its outline.
+
 Stack progressive `"trapezoid"` tiers inside an invisible `stack_v` (`align: "center"`) frame. Each tier uses `topWidthRatio` so its sloped sides line up with the tier above (narrow top → wide bottom), yielding a continuous pyramid with zero coordinate math:
 
 ```json
@@ -405,6 +411,8 @@ Stack progressive `"trapezoid"` tiers inside an invisible `stack_v` (`align: "ce
 
 ## 4. Nested `contain` Containers (Composite Architecture Cards)
 
+**Why:** A container's size is derived from what it holds, never declared: the outer zone grows to fit its inner sub-containers, and the layout is solved innermost-first so nested frames self-size outward. A container title is a reserved header band rather than a child, which is what lets the title sit above the content without ever overlapping it.
+
 Compose multi-level `ContainConstraint` trees (`stack_v` $\rightarrow$ `stack_h` / `grid`) where outer zones size bottom-up around inner sub-containers and circular milestone badges.
 
 > **Container header clearance:** To give a container a title that never overlaps its children, anchor the title `Glyph` to the container `Region` with `position: "top"` / `"top-left"` / `"top-right"`. Pass 1 reserves a top header band (title height + `space.sm`) and pushes child regions below it. The example below instead keeps its title inside the `stack_v` flow for brevity:
@@ -460,6 +468,8 @@ Compose multi-level `ContainConstraint` trees (`stack_v` $\rightarrow$ `stack_h`
 ---
 
 ## 5. Declarative Center Alignment (`AlignConstraint`)
+
+**Why:** Alignment is a single-axis constraint: it slides a member onto the anchor's axis but does not separate members that already share a row. That is why a non-overlapping ordering (a `distribute` or an `offset`) is applied first and the align is applied second — together they express *"place below and center"*. `entityIds[0]` is the fixed anchor, so list it first and let the others move.
 
 Align stacked cards of different widths on a shared vertical axis with zero coordinate math. A single `DistributeConstraint` gives the Regions a non-overlapping vertical order, then one `AlignConstraint` centers every member on the `entityIds[0]` anchor (`axis: "x"`, `mode: "center"`) — no `{ "dx", "dy" }` deltas and no manual `(x, y)` values. Swap `mode` to `"start"` or `"end"` to align leading or trailing edges instead, or point `axis` at `"y"` to align rows:
 
@@ -535,6 +545,8 @@ Align stacked cards of different widths on a shared vertical axis with zero coor
 
 ## 6. Hierarchical Org Charts & Decision Trees (`tree` macro)
 
+**Why:** A hierarchy is a recursive centering problem: each parent is centered over its own subtree (which is what keeps the connector to a middle child straight), and sibling subtrees pack tightly against each other. A multi-child fan-out is drawn as one shared trunk with a single crossbar rather than one stem per edge, which is why a balanced tree stays readable as it widens.
+
 The `tree` macro composes a **balanced hierarchy** in one call: each parent is centered by a bottom-up `HierarchyConstraint` (over the **middle child** for an odd fan-out, so its center connector is a straight run; over the children block midpoint for an even fan-out) while sibling subtrees pack with `gapToken` spacing, optional `tiers[]` become `zone.lane` depth bands with margin badges, and every multi-child fan-out automatically routes as a **unified shared trunk** (one stem + one crossbar) instead of split per-edge stems. Per-branch styling (`branchSemanticRole` / `branchTokenOverrides`) is inherited by every descendant, and `orientation: "LR"` flips the whole layout left-to-right.
 
 ```json
@@ -581,6 +593,8 @@ The `tree` macro composes a **balanced hierarchy** in one call: each parent is c
 
 ## 7. Compartment Boxes with Divider `Path`s (Class / Object / Reference)
 
+**Why:** A compartmented box is a single opaque surface with internal dividers, not a stack of boxes. Drawing the seams as paths that share the box's own two edges keeps each one a straight, warning-free chord; splitting the box into flush sub-regions would run a divider along a sibling's border, which the layout flags.
+
 Model a classifier/reference box as **one** `Region` sized bottom-up by a `stack_v` `ContainConstraint` of its compartment label lines, then draw the horizontal compartment seams as `linear` `Path`s whose **same-region** endpoints lock `port: "left"` / `port: "right"` at a matching `t` face fraction. A `linear` chord between a region's own opposing faces solves to a straight seam with `warnings: []`.
 
 > **Do not** stack flush child `Region`s *and* a seam `Path` — a divider that runs along a sibling child's border trips `SEGMENT_ON_BORDER`. Keep the box a single `Region` with `Path` dividers instead.
@@ -620,7 +634,9 @@ Model a classifier/reference box as **one** `Region` sized bottom-up by a `stack
 
 ---
 
-## 8. Border-Mounted Ports & Tabs (`MountConstraint`)
+## 8. Border-Mounted Ports & Tabs (`mount`)
+
+**Why:** A port that straddles a border is neither fully inside nor fully outside its host, so it cannot be an ordinary child. Declaring the straddle does two things at once: it reserves the port's inward footprint on the host so the port's label never collides with the host's own text, and it keeps the port a connectable routing target. The declared straddle is also why the host and its own port are allowed to overlap — a port over an *unrelated* card is still flagged.
 
 Pin a port/pin/tab `Region` to a host component's border with a `mount` constraint: `position` selects the parent edge, `at` (`0..1`) slides it along that edge (default `0.5`), and an optional additive `offset` nudges it. The mounted `Region` **straddles** the border and remains a fully connectable routing target (an `"auto"` port on a mounted `Region` attaches on `mount.position` for external targets; the inward opposite face is reserved for internal `part -> port` wiring). A wide labeled port's per-face inward footprint is reserved by the host (which grows outward on that face only), so a port label never overlaps the host's own header/name text; multiple ports sharing one edge reserve enough edge length to stay separated, and the port's outward half is reserved in the surrounding spacing so a straddling port keeps a full clear lane to the next rank. The declared parent↔port straddle is exempt from `REGION_OVERLAP` via containment ancestry — a port overlapping an **unrelated** card still warns. `mount.entityId` may itself be a `ContainConstraint.parentRegionId` (e.g. a `folded_corner` tab that contains its own label).
 
@@ -666,6 +682,8 @@ Pin a port/pin/tab `Region` to a host component's border with a `mount` constrai
 
 ## 9. Padded `zone.frame` Overlays (UML Combined Fragments & Guards)
 
+**Why:** A frame is a `derived` region whose bounds are computed from the things it encloses, so its padding has to push the frame edge past the frame's own stroke. A margin measured outward from the enclosed geometry is what guarantees the border sits clear of the content; padding that is too small leaves the edge drawn on top of what it frames.
+
 Build a fragment/region frame as a **single `derived`** `Region` (`semanticRole: "zone.frame"` — fill `none`, hairline solid border, sharp corners) spanned on **both axes** by one `IntervalConstraint` each. Set `paddingToken` so the frame edges sit well clear of the enclosed geometry (`> 4px`), and reference the enclosed `Region`s (their solved centers). Because the frame is a `zone.*` grouping surface, its guard label (anchored `position: "top"` or `"top-left"`) and any labels inside it are exempt from `LABEL_OVERLAP` — grouping-zone label transparency (see `references/udsg-spec.md`).
 
 ```json
@@ -710,6 +728,8 @@ Build a fragment/region frame as a **single `derived`** `Region` (`semanticRole:
 ---
 
 ## 10. UML Combined Fragments (`sequence` macro)
+
+**Why:** A combined fragment is a *time range* bound to the messages it wraps, not a box with coordinates: the frame is laid out around those messages. Because a fragment is a range, it can only span contiguous lifelines, and a message that skips the lifeline in between crosses it — which is why connections are kept between adjacent participants. A `ref` is different: it is a slot on the timeline, not a range, so it never contains messages.
 
 Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par` / `critical` / `break` / `ref` frames. Fragments emit a `zone.frame` box with a `cut_corner` pentagon tab (bottom-right cut, no crease), dashed operand dividers with guard labels, and an opaque centered `ref` label — all with deterministic IDs and **zero manual coordinates**. Connect **adjacent** participants only (a message that skips an intermediate lifeline emits `PATH_CROSSING`).
 
@@ -768,6 +788,8 @@ Lead with the `sequence` macro's `fragments[]` for `alt` / `opt` / `loop` / `par
 ---
 
 ## 11. UML Structural Classifiers (`structure` macro)
+
+**Why:** A classifier is a hierarchy of boxes: compartments are flush bands inside one border, nested nodes are held by their parent, and ports are mounted on the border. The relationship kind owns the visual grammar (a hollow triangle for inheritance, a filled diamond for composition), so the diagram is described by its semantics rather than by drawing each marker by hand.
 
 Lead with the `structure` macro for UML **structure** diagrams — the *class / interface / enum / object / package / component / deployment / profile / composite-structure* superfamily (`class` is the default `kind` and the routing alias for "class diagram"). Leaf classifiers become sharp compartmented boxes; `parent` nests node children inside a `package` / `component` / composite `class` / `node`; `ports[]` mount connectable sub-regions on a host border; `notes[]` attach folded-corner callouts. The ten relationship presets cover all UML structural links (`inheritance` → end `triangle_hollow`, `composition` → start `diamond`, `aggregation` → start `diamond_hollow`, `realization` / `dependency` / `deploy` → dashed), with optional multiplicities anchored at `t = 0.15` / `0.85`.
 
@@ -842,6 +864,8 @@ Lead with the `structure` macro for UML **structure** diagrams — the *class / 
 
 ## 12. UML Use Case Diagrams (`usecase` macro)
 
+**Why:** A use case diagram is defined by its system boundary: use cases live inside it and actors sit outside it, which is what ranks an actor to a side of the boundary. An empty boundary is rejected because a frame with nothing inside it is not a diagram.
+
 Lead with the `usecase` macro for UML **use case** diagrams. Actors render as transparent icon stacks (a `person` icon over a name), use cases as labelled `shape: "ellipse"` regions inside a dashed `zone.boundary` system frame, and relationships as orthogonal paths. Default direction is `"LR"` (actor-left / system-center / actor-right). A `side: "right"` actor is ranked to the right via an `usecase -> actor` edge.
 
 ```json
@@ -877,6 +901,8 @@ Lead with the `usecase` macro for UML **use case** diagrams. Actors render as tr
 ---
 
 ## 13. UML Activity Diagrams & Interaction Overviews (`activity` macro)
+
+**Why:** An activity is control flow over a graph, so it is described with flow nodes — a decision fans out, a merge rejoins, and a fork/join stays balanced. When a bar's ports are left unset the router is free to spread its fan-out across the bar, so the bar reads as one departure point rather than a bundle collapsed onto a single spot; locking a port is a request that is *honored* rather than weighed against the router's own preference for fewer bends.
 
 Lead with the `activity` macro for UML **activity** diagrams. It emits rounded `action`s, `decision` / `merge` diamonds, thin `fork` / `join` bars, an ink `initial` circle, a bullseye `final` and a crossed `finalFlow`, and opaque `ref` frames — a `ref` frame is the **Interaction Overview** node. Omit `start.port` / `end.port` on bar connectors so Pass 4 spreads them across the bar.
 
@@ -918,6 +944,8 @@ Lead with the `activity` macro for UML **activity** diagrams. It emits rounded `
 ---
 
 ## 14. UML State Machine Diagrams (`state` macro)
+
+**Why:** A statechart's power is hierarchy: a composite state is a nested diagram in its own right, shown behind a reserved header, and a transition resolves to the nearest shared parent so it can cross between levels without leaving the hierarchy. The same state shape is reused for pseudostates, with the `kind` carrying the difference.
 
 Lead with the `state` macro for UML **statecharts**. `state` nodes render rounded rects with `entry` / `exit` / `do` action lines; `initial` / `final` / `choice` / `history` (`H` / `H*`) are pseudostates; `composite` states nest a `permeable` `topological` child field behind a reserved header band. A self-transition defaults a right-face loop.
 
@@ -962,6 +990,8 @@ Lead with the `state` macro for UML **statecharts**. `state` nodes render rounde
 
 ## 15. UML Communication Diagrams (`communication` macro)
 
+**Why:** A communication diagram is a graph, not a timeline: ordering comes from the numbered sequence labels, not from position, so every message on one unordered pair collapses into a single link's stacked label. The two directions of a request/reply pair therefore render as one link, not two.
+
 Lead with the `communication` macro for UML **communication** diagrams. Participants render as transparent `actor` stick-figures or sharp underlined object rectangles (`‹stereotype›` + icon header rows), and every message on an unordered participant pair stacks into one link's multi-line label. Bidirectional request/reply pairs collapse to a single undirected link with `→` / `←` directional prefixes; a self-message stacks onto one right-face self-link.
 
 ```json
@@ -989,6 +1019,8 @@ Lead with the `communication` macro for UML **communication** diagrams. Particip
 ---
 
 ## 16. UML Timing Diagrams (`timing` macro)
+
+**Why:** A timing diagram is a state-over-time grid: a horizontal track lays out the ticks, and a stack of flush level bands gives each state a lane; a state is then a pulse bar spanning its tick interval at its level. The bands are flush because they *are* the y-axis — one grouped surface rather than cards that need space between them.
 
 Lead with the `timing` macro for UML **timing** diagrams. Each lifeline's `levels` stack as flush `zone.lane` bands; `states` render as rounded pulse bars spanning their `timeSteps[]` interval at the chosen level, vertical transitions join consecutive states, dotted tick gridlines span the lanes, and inter-lifeline `messages[]` arrow between the active pulses.
 
@@ -1037,6 +1069,8 @@ Lead with the `timing` macro for UML **timing** diagrams. Each lifeline's `level
 ---
 
 ## 17. Interaction Overviews (`activity` macro with multiple `ref` frames)
+
+**Why:** An interaction overview is an activity whose actions are references to other interactions. Reusing the activity graph is deliberate: the framework is control flow, so the same decision/merge/fork/join vocabulary applies, and the `ref` frames only mark which steps are detailed elsewhere.
 
 An **Interaction Overview** is an `activity` graph whose action nodes are `ref` frames. Orchestrate the referenced interactions with `initial` / `final` pseudostates, `decision` / `merge` diamonds, and `fork` / `join` bars — label the `decision` outflows with branch guards. This reuses the `activity` macro (there is no separate macro).
 
