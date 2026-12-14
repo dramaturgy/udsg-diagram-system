@@ -107,18 +107,23 @@ function macroNameMembers(src: string): string[] {
   return [...guard[1]!.matchAll(/macro === "([^"]+)"/g)].map((m) => m[1]!);
 }
 
-/** Every markdown file under the shipped skill tree, concatenated. */
-function readShippedSkillDocs(): string {
-  const docs: string[] = [];
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = resolve(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".md")) docs.push(readFileSync(full, "utf8"));
-    }
-  };
-  walk(SKILL_DIR);
-  return docs.join("\n");
+/**
+ * Concatenated content of the **canonical surface docs** — the shipped references
+ * that document the schema surface: `SKILL.md` + the core references
+ * (`udsg-spec.md`, `macros-catalog.md`, `semantic-roles.md`, `udsg-recipes.md`) +
+ * every recipe file. The advisory/soft docs (`quality-playbook.md`,
+ * `clean-room-eval.md`) and the corpus index are **excluded**, so a closed-surface
+ * member cannot be "documented" only in an advisory doc (M24 §4 review, F1).
+ */
+function readCanonicalSurfaceDocs(): string {
+  const canonical = [
+    "SKILL.md",
+    "references/udsg-spec.md",
+    "references/macros-catalog.md",
+    "references/semantic-roles.md",
+    "references/udsg-recipes.md",
+  ].map((rel) => readFileSync(resolve(SKILL_DIR, rel), "utf8"));
+  return [...canonical, readRecipesContent()].join("\n");
 }
 
 /** Whether `haystack` references `member` as a standalone token. */
@@ -949,7 +954,7 @@ describe("Skill References, Guardrails & Parametric Circle Badges", () => {
       },
     };
 
-    const docs = readShippedSkillDocs();
+    const docs = readCanonicalSurfaceDocs();
 
     for (const [label, { members, expected }] of Object.entries(surface)) {
       // The enumeration is non-empty, unique, and matches the closed-surface size.
